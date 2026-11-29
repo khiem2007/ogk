@@ -49,16 +49,21 @@ Mỗi grant gắn ID cố định, device, scope và thời hạn. Lệnh quá h
 
 Chuẩn hóa domain bằng IDNA ASCII, lowercase và bỏ dấu chấm cuối. Rule `example.test` khớp đúng domain và subdomain có ranh giới label; không khớp `badexample.test`.
 
-| Hard block match | Explicit allow match | Category result | Mode | Kết quả |
-|---|---|---|---|---|
-| Có | Bất kỳ | Bất kỳ | Bất kỳ | Block; hard block luôn thắng. |
-| Không | Có | Bất kỳ | Blocklist | Allow, trừ giới hạn schedule được cấu hình riêng. |
-| Không | Không | Category block | Blocklist | Block. |
-| Không | Không | Category allow | Allow. |
-| Không | Không | Không match | Blocklist | Allow theo mặc định. |
-| Không | Có | Bất kỳ | Allowlist | Allow trong schedule được cấu hình. |
-| Không | Không | Category allow | Allowlist | Allow trong schedule được cấu hình. |
-| Không | Không | Category block/không match | Allowlist | Block theo mặc định. |
+Protected allowlist từ catalog là bất biến và luôn được xét trước các rule cấu hình; hard block không thể ghi đè các mục bảo vệ. Với các rule cấu hình, hard block vẫn có ưu tiên cao nhất.
+
+| Protected match | Hard block match | Explicit allow match | Category result | Mode | Kết quả |
+|---|---|---|---|---|---|
+| Có | Bất kỳ | Bất kỳ | Bất kỳ | Bất kỳ | Allow; protected allowlist không thể bị override. |
+| Không | Có | Bất kỳ | Bất kỳ | Bất kỳ | Block. |
+| Không | Không | Có | Bất kỳ | Blocklist | Allow, trừ giới hạn schedule riêng nếu áp dụng. |
+| Không | Không | Không | Category block | Blocklist | Block. |
+| Không | Không | Không | Category allow | Blocklist | Allow. |
+| Không | Không | Không | Category restrict | Blocklist | Chỉ phân giải trong `restricted_schedule`. |
+| Không | Không | Không | Không match | Blocklist | Allow theo mặc định. |
+| Không | Không | Có | Bất kỳ | Allowlist | Allow trong schedule được cấu hình. |
+| Không | Không | Không | Category allow | Allowlist | Allow trong schedule được cấu hình. |
+| Không | Không | Không | Category restrict | Allowlist | Chỉ phân giải trong `restricted_schedule`. |
+| Không | Không | Không | Category block/không match | Allowlist | Block theo mặc định. |
 
 Nếu một category/domain được đánh dấu “Hạn chế”, chỉ phân giải trong web schedule tương ứng; DNS không đo thời gian người dùng ở trên trang. DoH, VPN, cache DNS và connection đã mở có thể vượt/trì hoãn rule. Không giải mã HTTPS, không lưu full URL/query history. Khi chưa enrollment/policy, không tự đổi DNS hoặc bật chặn.
 
