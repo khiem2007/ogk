@@ -1,6 +1,6 @@
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -130,7 +130,9 @@ def _utc_iso(value: datetime) -> str:
 
 
 def _db_datetime(value: datetime) -> datetime:
-    return value.replace(tzinfo=None)
+    if value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
 
 
 @router.post("/agent/heartbeat", response_model=HeartbeatResponse)

@@ -28,6 +28,19 @@ Tài sản cần bảo vệ: danh tính gia đình/trẻ, device secret, policy,
 - [ ] Secret không log/hardcode; credential agent local dùng DPAPI/ACL.
 - [ ] Payload/event/IPC có schema, allowlist, giới hạn kích thước và timestamp/replay guard.
 - [x] Enrollment replay/refresh replay/access expiry/device revoke có negative test.
-- [ ] Policy integrity và TLS pinning có negative test.
+- [x] Policy integrity và TLS pinning có negative test.
 - [ ] Không chế độ ẩn; nếu không thể hiện tray icon thì agent tự dừng an toàn và ghi lỗi tối thiểu.
 - [ ] Privacy/retention/delete-all được kiểm thử trên server và agent cache.
+
+## A11 — TLS and certificate pinning
+
+The agent transport accepts only HTTPS, uses the platform CA store (or an explicitly configured CA bundle), verifies the requested hostname, requires TLS 1.2+, and then checks a configured leaf-certificate SPKI SHA-256 pin. Active and backup pins support planned rotation; a mismatch fails closed with no HTTP fallback. Tests use a local CA to verify valid chain/hostname, pin acceptance, backup-pin acceptance, pin mismatch, and hostname mismatch.
+
+Deployment must keep the Nginx private key and server signing key outside source control and use read-only certificate mounts. The Compose listener exposes only TLS; the API container port remains internal. Windows DPAPI/ACL protection for agent credentials remains a separate B06/Windows-delivery item.
+
+## A12 — Backend integration review
+
+- Agent command notifications now authenticate with a bearer header; access tokens in WebSocket query strings are rejected. Nginx access logs omit query strings and request metadata that could contain sensitive browsing context; Uvicorn access logging is disabled.
+- Nginx overwrites `X-Forwarded-For` with the connecting peer address because login rate limiting consumes the forwarded address. This is safe for the current Compose topology where Nginx is the public entry point.
+- Backend tests cover ownership/CSRF, enrollment replay/expiry, event deduplication, request/grant idempotency, command expiry and ACK replay. See [A12 backend review evidence](evidence/A12-backend-review.md) for exact commands, results, and remaining validation gaps.
+- Static configuration checks passed, but live Compose/Nginx/TLS verification was unavailable because Docker and the Windows lab were unavailable. The agent HTTPS pinning transport remains independently tested and is not yet integrated into business sync call sites.

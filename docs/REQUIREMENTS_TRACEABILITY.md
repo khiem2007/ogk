@@ -38,11 +38,11 @@ Trạng thái trong bảng là trạng thái truy vết, không phải tuyên b�
 | F4.3 | Audit ai/lúc nào/IP/before/after; trẻ được xem | A08/A09/C07 | Chưa triển khai |
 | F5.1 | Argon2id/scrypt, mật khẩu ≥10, khóa 15 phút sau 5 lỗi, rate limit IP | A03 | Cần test auth |
 | F5.2 | Cookie HttpOnly/Secure/SameSite=Lax, 12 giờ, server logout, CSRF | A03 | Đã có trong kế hoạch, bổ sung ngưỡng |
-| F5.3 | TLS 1.2+, certificate pinning; access token 15 phút + refresh/revoke | A04/A11/B06 | Chưa triển khai |
+| F5.3 | TLS 1.2+, certificate pinning; access token 15 phút + refresh/revoke | A04/A11/B06 | Server TLS deployment và standalone agent pinning transport đã có test; chưa có business sync call site, live TLS và Windows DPAPI/ACL validation còn chờ |
 | F5.4 | AES-GCM cho trường nhạy cảm; khóa env/DPAPI; hash device secret | A02/A04/B06 | Chưa triển khai |
 | F5.5 | Role parent/child-view/admin và ownership chống IDOR | A03/A09/C07 | Kế hoạch cũ thiếu child-view/admin rõ ràng |
 | F5.6 | Child là Standard User; ProgramData chỉ SYSTEM/Admin được ghi | B01/B10 | Spike mới kiểm tra một phần; VM hai tài khoản chưa chạy |
-| F5.7 | STRIDE ≥8 gồm child attacker và stalkerware; không chế độ ẩn, không có icon thì agent tự dừng | `THREATMODEL.md`, B05/C05/A12 | Đã tạo bản nháp threat model; cần review/test |
+| F5.7 | STRIDE ≥8 gồm child attacker và stalkerware; không chế độ ẩn, không có icon thì agent tự dừng | `THREATMODEL.md`, B05/C05/A12 | Đã review threat model/backend controls trong A12; no-hide, tray visibility và fail-stop behavior còn cần B05/C05 verification |
 
 ## Phụ lục kỹ thuật mạng bắt buộc
 

@@ -1,18 +1,18 @@
 import asyncio
 import json
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from server.app.auth.agent import get_current_device
+from server.app.auth.agent import find_active_device_by_access_token, get_current_device
 from server.app.auth.dependencies import get_current_user, require_csrf
-from server.app.auth.security import hash_device_token, utc_now
+from server.app.auth.security import utc_now
 from server.app.db.session import get_db_session
-from server.app.models.entities import AuditLog, Child, Command, Device, DeviceAuthCredential, User
+from server.app.models.entities import AuditLog, Child, Command, Device, User
 from server.app.services.policy import get_owned_device
 
 router = APIRouter()
@@ -49,12 +49,12 @@ def _uuid(value: str, field: str) -> str:
 
 def _utc_iso(value: datetime) -> str:
     if value.tzinfo is not None:
-        value = value.replace(tzinfo=None)
+        value = value.astimezone(timezone.utc).replace(tzinfo=None)
     return value.isoformat(timespec="seconds") + "Z"
 
 
 def _db_now(value: datetime) -> datetime:
-    return value.replace(tzinfo=None) if value.tzinfo is not None else value
+    return value.astimezone(timezone.utc).replace(tzinfo=None) if value.tzinfo is not None else value
 
 
 def _normalize_expires(value: datetime) -> datetime:
@@ -285,17 +285,16 @@ def acknowledge_command(
 
 
 @router.websocket("/agent/commands/notify")
-async def command_notify(websocket: WebSocket, access_token: str, db: Session = Depends(get_db_session)) -> None:
+async def command_notify(websocket: WebSocket, db: Session = Depends(get_db_session)) -> None:
+    if "access_token" in websocket.query_params:
+        await websocket.close(code=4400)
+        return
+    authorization = websocket.headers.get("authorization", "")
+    scheme, separator, token = authorization.partition(" ")
     device = (
-        db.query(Device)
-        .join(DeviceAuthCredential, DeviceAuthCredential.device_id == Device.id)
-        .filter(
-            Device.token_hash == hash_device_token(access_token),
-            Device.revoked_at.is_(None),
-            DeviceAuthCredential.revoked_at.is_(None),
-            DeviceAuthCredential.access_expires_at > utc_now(),
-        )
-        .first()
+        find_active_device_by_access_token(db, token)
+        if separator and scheme.lower() == "bearer"
+        else None
     )
     if device is None:
         await websocket.close(code=4401)

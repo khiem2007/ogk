@@ -26,7 +26,7 @@ errors.extend(
 ignored_roots = {".git", ".venv", "venv", "node_modules", "runtime", "tmp"}
 for path in root.rglob("*.md"):
     relative = path.relative_to(root)
-    if relative.parts and relative.parts[0] in ignored_roots:
+    if ignored_roots.intersection(relative.parts):
         continue
     content = path.read_text(encoding="utf-8")
     for target in re.findall(r"\]\(([^)]+)\)", content):

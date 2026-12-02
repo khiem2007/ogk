@@ -1,6 +1,6 @@
 import json
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -152,6 +152,43 @@ def test_event_batch_lost_ack_retry_is_idempotent(
 
     db = TestSession()
     assert db.query(UsageInterval).filter_by(device_id=DEVICE_ID, event_id=event_id).count() == 1
+    db.close()
+
+
+def test_event_batch_normalizes_non_utc_timestamps(
+    sync_api: tuple[TestClient, sessionmaker[Session]],
+) -> None:
+    client, TestSession = sync_api
+    event = usage_event(str(uuid4()))
+    event["observed_at"] = "2026-11-27T17:00:00+07:00"
+    event["payload"] = {
+        "started_at": "2026-11-27T16:59:00+07:00",
+        "ended_at": "2026-11-27T17:00:00+07:00",
+        "active_seconds": 60,
+        "telemetry_quality": "measured",
+    }
+    blocked_event = usage_event(str(uuid4()))
+    blocked_event["event_type"] = "app.blocked"
+    blocked_event["observed_at"] = "2026-11-27T17:00:00+07:00"
+    blocked_event["payload"] = {
+        "rule_id": str(uuid4()),
+        "reason_code": "APP_BLOCKED",
+        "subject_type": "app",
+    }
+
+    response = client.post(
+        "/api/v1/agent/events/batch",
+        headers=auth_headers(),
+        json={"events": [event, blocked_event]},
+    )
+    assert response.status_code == 200
+
+    db = TestSession()
+    interval = db.query(UsageInterval).filter_by(event_id=event["event_id"]).one()
+    assert interval.start_utc == datetime(2026, 11, 27, 9, 59)
+    assert interval.end_utc == datetime(2026, 11, 27, 10, 0)
+    blocked = db.query(DeviceEvent).filter_by(event_id=blocked_event["event_id"]).one()
+    assert blocked.observed_at == datetime(2026, 11, 27, 10, 0)
     db.close()
 
 

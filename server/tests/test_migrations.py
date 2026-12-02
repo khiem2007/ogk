@@ -32,6 +32,9 @@ def test_upgrade_empty_database_creates_erd_schema(tmp_path: Path) -> None:
         assert any(set(item["column_names"]) == {"device_id", "event_id"} for item in event_constraints)
 
         with engine.connect() as connection:
+            assert connection.execute(
+                text("SELECT version_num FROM alembic_version")
+            ).scalar_one() == "20261128_005"
             assert connection.execute(text("PRAGMA foreign_keys")).scalar_one() == 1
             assert connection.execute(text("PRAGMA busy_timeout")).scalar_one() == 5000
             assert str(connection.execute(text("PRAGMA journal_mode")).scalar_one()).lower() == "wal"

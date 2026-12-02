@@ -6,16 +6,10 @@ from server.app.db.session import get_db_session
 from server.app.models.entities import Device, DeviceAuthCredential
 
 
-def get_current_device(
-    request: Request,
-    db: Session = Depends(get_db_session),
-) -> Device:
-    authorization = request.headers.get("Authorization", "")
-    scheme, separator, token = authorization.partition(" ")
-    if not separator or scheme.lower() != "bearer" or not token:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="DEVICE_AUTH_REQUIRED")
-
-    device = (
+def find_active_device_by_access_token(db: Session, token: str) -> Device | None:
+    if not token:
+        return None
+    return (
         db.query(Device)
         .join(DeviceAuthCredential, DeviceAuthCredential.device_id == Device.id)
         .filter(
@@ -26,6 +20,18 @@ def get_current_device(
         )
         .first()
     )
+
+
+def get_current_device(
+    request: Request,
+    db: Session = Depends(get_db_session),
+) -> Device:
+    authorization = request.headers.get("Authorization", "")
+    scheme, separator, token = authorization.partition(" ")
+    if not separator or scheme.lower() != "bearer" or not token:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="DEVICE_AUTH_REQUIRED")
+
+    device = find_active_device_by_access_token(db, token)
     if device is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="DEVICE_TOKEN_INVALID")
     return device

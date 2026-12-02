@@ -7,9 +7,11 @@ from server.app.api.policies import router as policies_router
 from server.app.api.requests import router as requests_router
 from server.app.api.sync import router as sync_router
 from server.app.api.reports import router as reports_router
+from server.app.config import validate_runtime_config
 from server.app.db.session import verify_database_pragmas
 
 app = FastAPI(title="OpenGuard Kids Server", version="0.1.0")
+app.add_event_handler("startup", validate_runtime_config)
 app.include_router(auth_router, prefix="/api/v1/auth")
 app.include_router(auth_router, prefix="/auth")
 app.include_router(devices_router, prefix="/api/v1")

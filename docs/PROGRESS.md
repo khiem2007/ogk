@@ -196,3 +196,24 @@
 - Đã cập nhật policy schema/tài liệu và bổ sung unit tests cho catalog, rule precedence, schedule, SafeSearch, UDP/TCP và upstream IPv4/IPv6.
 - Kiểm chứng: `python -m pytest -q` — 112 passed; `npm --prefix dashboard test` — 9 passed; `npm --prefix dashboard run typecheck` — PASS; `npm --prefix dashboard run build` — PASS. Python tests phát 4 deprecation warnings từ AnyIO/Starlette.
 - Chưa xác minh SafeSearch bằng `nslookup`/browser trên lab; chưa thay đổi DNS của Windows host. Đây là lõi proxy A10, chưa bao gồm adapter cấu hình/rollback DNS của B09 hoặc triển khai Windows service.
+
+## 2026-12-02 — TV1 triển khai A11: TLS deployment, certificate pinning và SQLite backup
+
+- Đã thêm Docker Compose cho FastAPI một worker và Nginx reverse proxy; chỉ public cổng 443, cấu hình TLS 1.2/1.3, WebSocket upgrade và volume riêng cho SQLite/backups. Docker build excludes env files, certificates, keys, runtime DBs and backups.
+- Production startup now requires a file-backed SQLite URL, enrollment pepper of at least 32 bytes, and valid Ed25519 signing key material; no production secret fallback is added.
+- Added reusable agent HTTPS transport requiring CA and hostname verification, TLS 1.2+, and a matching leaf SPKI SHA-256 active/backup pin. HTTP URLs and pin mismatch fail closed; no downgrade or insecure verification option exists. The existing repository has no agent HTTP sync call sites yet, so the transport is tested independently and still needs integration by the Windows sync task.
+- Added SQLite online backup and staged restore commands. They verify integrity, foreign keys, and Alembic revision; restore keeps a verified pre-restore copy and refuses a target with WAL/SHM sidecars.
+- Fixed Alembic SQLite migration connection commits so the revision is persisted; migration tests now assert the current revision, including repeat-upgrade coverage.
+- Validation: `python -m pytest -q` — **131 passed** (four existing dependency deprecation warnings); `python -m compileall -q agent server scripts` — PASS; `python scripts/check_structure.py` — PASS; `git diff --check` — PASS. Compose YAML parsed and topology checks confirmed the app port is internal and only 443 is published.
+
+## 2026-12-02 — TV1 A12: backend integration/security review
+
+- Đã rà soát ownership/CSRF, enrollment/token lifecycle, event dedup, request/grant transitions, command expiry/ACK và deployment proxy boundary.
+- Đã bỏ bearer token khỏi query của WebSocket agent; endpoint yêu cầu Authorization header và API contract đã được cập nhật.
+- Nginx access log chỉ ghi method + `$uri` (không ghi query/referrer/user-agent); Uvicorn access log tắt. Nginx ghi đè `X-Forwarded-For` bằng `$remote_addr` để client không giả IP dùng cho login rate-limit.
+- Đã sửa chuẩn hóa UTC cho timestamp event, expiry và ACK có timezone khác UTC; thêm regression test và kiểm tra command hết hạn không được giao cho agent.
+- Kiểm chứng backend: `python -m pytest server/tests agent/tests -q` — **135 passed**, 4 warning deprecation dependency; compileall, structure check, `git diff --check` đều PASS. Kiểm tra tĩnh deployment có 5 assertion PASS.
+- E2E C09: `cd dashboard && npx playwright test --reporter=list` — **17 failed** tại bước chờ password input; snapshot cho thấy Demo parent dashboard đã authenticated sẵn. Đây là lệch fixture/spec thuộc TV3, đã ghi handoff trong `docs/evidence/A12-backend-review.md`; không thay đổi phần TV3.
+- Chưa có Docker CLI/Windows VM/lab: chưa xác minh Compose live, Nginx/TLS thực, tích hợp agent HTTPS pinning với sync, Windows service/DNS hoặc phép đo packet/network. Agent HTTPS transport hiện được test độc lập và chưa có call site nghiệp vụ.
+- Đã ghi giải thích demo TCP/HTTPS/application ACK và ma trận evidence T01/T02/T08–T11 trong `docs/evidence/A12-backend-review.md`. A12 còn phụ thuộc kết quả UI E2E/lab và handoff các phần TV2/TV3; không tuyên bố nghiệm thu toàn hệ thống.
+- Docker CLI is unavailable in this environment, and no deployment certificate/host was provisioned; image build, live Compose startup, Nginx TLS handshake, and real certificate-rotation test remain **not run**. Local TLS tests cover trusted/untrusted CA, hostname mismatch, correct/backup/wrong pin, and env-based client setup.

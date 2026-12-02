@@ -23,7 +23,9 @@ build/
 *.log
 *.pem
 *.key
+*.crt
 secrets/
+deploy/certs/
 runtime/
 playwright-report/
 dashboard/e2e/results/

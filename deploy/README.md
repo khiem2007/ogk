@@ -1,9 +1,54 @@
-# deploy
+# Deployment
 
-Phụ trách: **TV1**.
+Compose runs one FastAPI worker with SQLite on a persistent volume behind Nginx. The app port is internal to the Compose network; only HTTPS port 443 is published. Nginx accepts TLS 1.2 and TLS 1.3. The mounted certificate must include the hostname used by agents.
 
-Compose backend/reverse proxy, HTTPS, một worker cho SQLite lab; chỉ thêm cấu hình chạy khi có app thật.
+## Configure and start
 
-Policy snapshots dùng Ed25519. Cấu hình `OGK_POLICY_SIGNING_KEY_ID` và `OGK_POLICY_SIGNING_PRIVATE_KEY` ở server; private key là base64 của seed 32 byte và không được commit hoặc ghi log. Agent cấu hình `OGK_POLICY_VERIFY_PUBLIC_KEYS` thành JSON map key ID → base64 raw public key; giữ key cũ trong map trong giai đoạn xoay key, rồi loại bỏ sau khi thiết bị đã nhận key mới. Không dùng key từ fixture/test trong deployment.
+1. Copy `.env.example` to `.env` in this directory and set unique production values. Keep `.env` and all key/certificate files out of source control.
+   - Generate an enrollment pepper with `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+   - Generate the Ed25519 seed with `python -c "import base64, secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"`. Set a stable `OGK_POLICY_SIGNING_KEY_ID`; provision the corresponding public key to agents using `OGK_POLICY_VERIFY_PUBLIC_KEYS`.
+   - `OGK_POLICY_SIGNING_PRIVATE_KEY` is a base64-encoded 32-byte seed. Production startup rejects missing or malformed database, pepper, or signing-key settings.
+2. Obtain a trusted certificate and private key for the deployment hostname. Place `fullchain.pem` and `privkey.pem` in `deploy/certs/`; Compose mounts this directory read-only. Do not use a test/fixture key for deployment.
+3. From the repository root, build and start:
 
-Trạng thái: TLS/reverse proxy và key provisioning cần hoàn thiện trong deploy task. Xem [bảng phân công](../docs/PHAN_CONG.md).
+   ```powershell
+   docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build
+   ```
+
+4. Confirm the application is healthy and inspect the TLS protocol:
+
+   ```powershell
+   docker compose --env-file deploy/.env -f deploy/docker-compose.yml ps
+   docker compose --env-file deploy/.env -f deploy/docker-compose.yml exec proxy nginx -T
+   openssl s_client -connect <hostname>:443 -servername <hostname> -tls1_2
+   ```
+
+The database volume is mounted at `/data/ogk.db`; migrations run at app startup before Uvicorn starts. Keep one worker while using SQLite. The app is not directly published, and the proxy has no plaintext HTTP listener.
+
+## Agent TLS pinning
+
+The agent transport requires an `https://` origin, normal certificate-chain and hostname validation, TLS 1.2 or newer, and at least one SHA-256 SPKI pin. Configure `OGK_AGENT_SERVER_URL` and `OGK_AGENT_SPKI_PINS` on the agent; the latter is a JSON array such as `["sha256/<active-pin>","sha256/<backup-pin>"]`. `OGK_AGENT_CA_BUNDLE` can select a managed CA bundle; it cannot disable verification.
+
+Compute the pin from the leaf certificate's public key with `python -m agent.net.pin_tool deploy/certs/fullchain.pem` and provision the active and backup pins before certificate rotation. Deploy a certificate whose SPKI matches one configured pin, verify agent connectivity, then remove the retired pin only after managed devices have received the replacement configuration. A CA/hostname error or pin mismatch fails closed; the transport does not retry over HTTP. Do not log request authorization headers or credential bodies.
+
+Policy snapshots use Ed25519 independently of TLS. For a signing-key rotation, distribute the new public key while retaining the old key ID in `OGK_POLICY_VERIFY_PUBLIC_KEYS`; remove the old key only after agents have received snapshots signed by the new key.
+
+## SQLite backup and restore
+
+Create a consistent online backup while the service is running. SQLite's backup API includes committed WAL data; the command verifies SQLite integrity, foreign keys, and the Alembic revision before publishing the backup. Compose provides a separate persistent `/backups` volume; use a new destination name:
+
+```powershell
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml exec app python -m server.app.db.backup backup --database /data/ogk.db --destination /backups/ogk-<unique-name>.sqlite3
+```
+
+Treat this volume as sensitive child/family data. Restrict host access and configure encrypted storage/backups at the infrastructure layer; do not save live data inside the image or repository.
+
+For restore, stop the app first so no process has the target database open. The command stages and verifies the restored database before atomic replacement, and retains a verified pre-restore backup beside the target:
+
+```powershell
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml stop app
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml run --rm app python -m server.app.db.backup restore --source /backups/ogk-<unique-name>.sqlite3 --database /data/ogk.db
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d app proxy
+```
+
+Review the command output and health check before treating recovery as complete. Protect backups with the host's access controls and encryption-at-rest policy; do not place live backups under a web-served directory.
