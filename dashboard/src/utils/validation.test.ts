@@ -46,12 +46,14 @@ describe('Domain catalog & normalization (C08 / F2.3 / NT6)', () => {
     for (const key of Object.keys(WEB_CATEGORY_META)) {
       expect(categoriesPresent.has(key as keyof typeof WEB_CATEGORY_META)).toBe(true);
     }
+    expect(DOMAIN_CATALOG.every((entry) => entry.sourceNote.trim().length > 0)).toBe(true);
   });
 
   it('includes NT6 protected allowlist domains', () => {
     const domains = new Set(DOMAIN_CATALOG.map((d) => d.domain));
     for (const p of PROTECTED_ALLOWLIST_ENTRIES) {
       expect(domains.has(p.domain)).toBe(true);
+      expect(p.protected).toBe(true);
     }
     expect(domains.has('tongdai111.vn')).toBe(true);
   });

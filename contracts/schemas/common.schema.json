@@ -27,6 +27,17 @@
                 "other"
             ]
         },
+        "web_category": {
+            "type": "string",
+            "enum": [
+                "education",
+                "entertainment",
+                "social",
+                "games",
+                "inappropriate",
+                "uncategorized"
+            ]
+        },
         "domain": {
             "type": "string",
             "maxLength": 253,

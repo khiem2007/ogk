@@ -89,6 +89,7 @@ sequenceDiagram
 
 - Schema files dùng JSON Schema Draft 2020-12, `schema_version: 1`; unknown properties bị reject trừ khi schema nói rõ.
 - Policy: `policy.schema.json`; command: `command.schema.json`; request: `request.schema.json`; grant: `grant.schema.json`; event: `event.schema.json`; IPC: `ipc_message.schema.json`; ACK: `command_ack.schema.json`.
+- Policy domain rules support `allow`, `block` and `restrict`; `domains.restricted_schedule` and `domains.safesearch_enabled` are optional for backwards compatibility. The protected allowlist is bundled with the agent catalog and cannot be changed by a parent policy.
 - Signing key server: `OGK_POLICY_SIGNING_KEY_ID` và `OGK_POLICY_SIGNING_PRIVATE_KEY` (base64 của Ed25519 seed 32 byte). Agent tin cậy nhiều key trong `OGK_POLICY_VERIFY_PUBLIC_KEYS` (JSON map `key_id` → base64 raw public key 32 byte) để hỗ trợ xoay key; không dùng private key ở agent.
 - Request: `pending → approved | rejected | expired`, chỉ một lần bằng conditional transaction.
 - Command: `queued → delivered → executed | failed`; `queued/delivered → expired` khi quá hạn. Không dùng `delivered` như bằng chứng tác động.

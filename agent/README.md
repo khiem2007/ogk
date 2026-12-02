@@ -1,13 +1,15 @@
 # agent
 
-Phụ trách: **TV2**.
+Phụ trách: **TV2**; DNS resolver A10 do **TV1** triển khai theo contract dùng chung.
 
-Agent Python: core thuần Python, Windows adapter, Tray và DNS. Chưa cài service hoặc thay DNS host.
+Agent Python gồm core thuần Python, Windows adapter, Tray và DNS. DNS core hiện có evaluator domain và proxy loopback UDP/TCP; chưa cài Windows service hoặc thay DNS host.
 
-## Cấu trúc dự kiến
+## Cấu trúc
 
-- `agent/dns/`: rule engine và proxy loopback UDP/TCP; không giải mã HTTPS.
-- Các adapter Windows sẽ được bổ sung trong `agent/windows/` khi có code.
+- `agent/core/`: policy, counter, clock và integrity.
+- `agent/dns/`: domain rules, SafeSearch DNS mapping, cache và loopback proxy; xem [DNS README](dns/README.md).
+- `agent/windows/`: checklist và các spike; B09 adapter transactional apply/rollback/restore chưa thuộc DNS core.
+- `agent/tray/`: Tray UI và IPC client.
 
 ## Kiểm thử
 
@@ -15,6 +17,6 @@ Agent Python: core thuần Python, Windows adapter, Tray và DNS. Chưa cài ser
 python -m pytest agent/tests -q
 ```
 
-Test core không import Windows API và không dùng `sleep` thật.
+Test core không import Windows API và không dùng `sleep` thật. DNS tests bind cổng loopback tạm thời và dùng upstream giả.
 
-Trạng thái: đã tạo cấu trúc; chưa triển khai chức năng. Xem [bảng phân công](../docs/PHAN_CONG.md).
+Xem [bảng phân công](../docs/PHAN_CONG.md) và [tiến độ thực tế](../docs/PROGRESS.md).

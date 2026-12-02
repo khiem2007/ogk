@@ -187,3 +187,12 @@
 - Đã thêm policy evaluator thuần Python cho precedence manual lock, app block/exception, lịch nửa mở, daily/category quota và grant; có ngưỡng cảnh báo 10/5/1 phút.
 - Đã thêm counter checkpoint SQLite chỉ tính sample active/unlocked/awake/fresh, dùng monotonic trong một tiến trình; bỏ qua gap khi sleep/restart và phát hiện wall-clock rollback.
 - Unit tests bao gồm precedence, giới hạn grant, restart, locked interval, clock rollback và sleep gap. Đây là nền core; B03 vẫn thiếu simulator/grace enforcement, B04 còn thiếu split interval tại local midnight/policy transition và server-time check. B05–B10 chưa có implementation production hoặc nghiệm thu Windows VM.
+
+## 2026-11-29 — TV2 triển khai A10: DNS proxy, dataset và SafeSearch
+
+- Đã tạo catalog JSON dùng chung cho agent và dashboard: 215 domain thuộc đủ 6 nhóm; protected allowlist có 6 domain.
+- Đã thêm policy evaluator domain với chuẩn hóa IDNA, precedence cho protected allowlist/allowlist/blocklist/category/schedule và hỗ trợ `restrict`.
+- Đã thêm DNS proxy UDP/TCP chỉ bind loopback, bounded cache, retry TCP khi response UDP bị truncate, SafeSearch mapping cho `www.google.com` và SERVFAIL khi upstream lỗi. Không ghi full query log.
+- Đã cập nhật policy schema/tài liệu và bổ sung unit tests cho catalog, rule precedence, schedule, SafeSearch, UDP/TCP và upstream IPv4/IPv6.
+- Kiểm chứng: `python -m pytest -q` — 112 passed; `npm --prefix dashboard test` — 9 passed; `npm --prefix dashboard run typecheck` — PASS; `npm --prefix dashboard run build` — PASS. Python tests phát 4 deprecation warnings từ AnyIO/Starlette.
+- Chưa xác minh SafeSearch bằng `nslookup`/browser trên lab; chưa thay đổi DNS của Windows host. Đây là lõi proxy A10, chưa bao gồm adapter cấu hình/rollback DNS của B09 hoặc triển khai Windows service.
