@@ -197,6 +197,7 @@
 - Đồng bộ `command.schema.json` với envelope API (`status` và `DELETE_ALL_DATA`); test xác nhận dữ liệu API đi qua shared schema.
 - Nối một chu kỳ sync cục bộ qua fake transport: heartbeat trước, xác minh/fetch policy, flush event, poll command, thi hành có xác nhận rồi ACK; heartbeat offline giữ hàng đợi, không báo applied version vượt cache đã xác minh. Chưa có scheduler 60 giây hoặc Windows service.
 - B05 thêm bộ chọn process thuần Python theo SID/session, tên hoặc SHA-256, loại PID được bảo vệ và tiến trình hệ thống; policy schema nhận hash tùy chọn. Chỉ test bộ chọn và hàm hash file, chưa có Windows process executor hay kiểm chứng kill app demo.
+- B07 thêm request outbox SQLite cho yêu cầu offline; replay cùng ID, chỉ xóa sau phản hồi khớp. `request.schema.json` nhận `false_positive` đúng như API hiện có. Chu kỳ sync fake transport đã kiểm thử cả đường gửi request; Tray thực chưa nối vào queue này.
 - B09 đã có transaction boundary DNS qua fake driver: preflight, backup, apply/verify, rollback, restore theo adapter GUID. Chưa có driver thay DNS Windows thật, SafeSearch browser/nslookup evidence hoặc VM.
 - B05 service/helper, phần còn lại B06 (enroll/token refresh/heartbeat), B07 (WebSocket/Windows executor), B08 Tray wiring và B10 packaging vẫn chưa hoàn thành hoặc nghiệm thu VM. Không xem các bài test fake driver/transport là nghiệm thu máy Windows.
 

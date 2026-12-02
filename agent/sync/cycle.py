@@ -11,6 +11,7 @@ from agent.core.server_time import ServerTimeGuard
 from agent.sync.commands import CommandExecutor, CommandInbox
 from agent.sync.outbox import EventOutbox, EventTransport
 from agent.sync.policy_cache import SignedPolicyCache
+from agent.sync.requests import RequestOutbox
 
 
 @dataclass(frozen=True)
@@ -18,6 +19,7 @@ class SyncResult:
     desired_policy_version: int
     policy_fetched: bool
     events_acknowledged: int
+    requests_acknowledged: int
     commands_received: int
     commands_processed: int
     commands_acknowledged: int
@@ -31,12 +33,14 @@ class AgentSyncCycle:
         event_outbox: EventOutbox,
         command_inbox: CommandInbox,
         time_guard: ServerTimeGuard,
+        request_outbox: RequestOutbox | None = None,
     ) -> None:
         self.transport = transport
         self.policy_cache = policy_cache
         self.event_outbox = event_outbox
         self.command_inbox = command_inbox
         self.time_guard = time_guard
+        self.request_outbox = request_outbox
 
     def run(
         self,
@@ -87,12 +91,13 @@ class AgentSyncCycle:
             if fetched["policy_version"] < desired:
                 raise ValueError("fetched policy is older than desired version")
         events_acknowledged = self.event_outbox.flush(self.transport, access_token)
+        requests_acknowledged = self.request_outbox.flush(self.transport, access_token) if self.request_outbox is not None else 0
         commands_received = self.command_inbox.poll(self.transport, access_token)
         if self.time_guard.suspect:
             raise RuntimeError("clock skew prevents command execution")
         commands_processed = self.command_inbox.process(executor)
         commands_acknowledged = self.command_inbox.flush_acks(self.transport, access_token)
         return SyncResult(
-            desired, policy_fetched, events_acknowledged,
+            desired, policy_fetched, events_acknowledged, requests_acknowledged,
             commands_received, commands_processed, commands_acknowledged,
         )

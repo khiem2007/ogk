@@ -12,6 +12,7 @@ from agent.sync.commands import CommandInbox, ExecutionResult
 from agent.sync.cycle import AgentSyncCycle
 from agent.sync.outbox import EventOutbox
 from agent.sync.policy_cache import SignedPolicyCache
+from agent.sync.requests import RequestOutbox
 
 
 START = datetime(2026, 12, 2, 10, tzinfo=timezone.utc)
@@ -39,6 +40,11 @@ class Transport:
         if path.endswith("/events/batch"):
             ids = [item["event_id"] for item in json.loads(body)["events"]]
             return 200, {}, json.dumps({"acknowledged_event_ids": ids}).encode()
+        if path.endswith("/agent/requests"):
+            item = json.loads(body)
+            return 200, {}, json.dumps({"request_id": item["request_id"],
+                                        "request_type": item["request_type"],
+                                        "status": "pending"}).encode()
         if path.endswith("/agent/commands"):
             return 200, {}, json.dumps({"commands": [self.command], "server_time": START.isoformat()}).encode()
         if path.endswith("/ack"):
@@ -62,6 +68,7 @@ def make_cycle(tmp_path):
     cache = SignedPolicyCache(tmp_path / "policy.db", SNAPSHOT["device_id"], KEYS)
     outbox = EventOutbox(tmp_path / "events.db")
     inbox = CommandInbox(tmp_path / "commands.db", clock, time_guard=guard)
+    requests = RequestOutbox(tmp_path / "requests.db")
     command = {
         "schema_version": 1,
         "command_id": str(uuid.uuid4()),
@@ -72,7 +79,7 @@ def make_cycle(tmp_path):
         "status": "delivered",
     }
     transport = Transport(command)
-    return AgentSyncCycle(transport, cache, outbox, inbox, guard), transport, clock
+    return AgentSyncCycle(transport, cache, outbox, inbox, guard, requests), transport, clock
 
 
 def test_cycle_heartbeat_policy_event_command_and_ack(tmp_path):
@@ -84,13 +91,20 @@ def test_cycle_heartbeat_policy_event_command_and_ack(tmp_path):
         "payload": {"started_at": (START - timedelta(minutes=1)).isoformat(),
                     "ended_at": START.isoformat(), "reason_code": "HELPER_UNAVAILABLE"},
     })
+    cycle.request_outbox.enqueue({
+        "schema_version": 1, "request_id": str(uuid.uuid4()),
+        "request_type": "false_positive", "created_at": START.isoformat(),
+        "reason": "Blocked by mistake", "payload": {"domain": "example.org"},
+    })
     executor = Executor()
     result = cycle.run(access_token="token", applied_policy_version=0,
                        agent_version="test", health={}, executor=executor)
     assert result.policy_fetched
-    assert (result.events_acknowledged, result.commands_processed, result.commands_acknowledged) == (1, 1, 1)
+    assert (result.events_acknowledged, result.requests_acknowledged,
+            result.commands_processed, result.commands_acknowledged) == (1, 1, 1, 1)
     assert [path for _, path, _ in transport.calls] == [
         "/api/v1/agent/heartbeat", "/api/v1/agent/policy", "/api/v1/agent/events/batch",
+        "/api/v1/agent/requests",
         "/api/v1/agent/commands", f"/api/v1/agent/commands/{transport.command['command_id']}/ack",
     ]
     assert transport.calls[0][2]["applied_policy_version"] == 0
@@ -100,6 +114,7 @@ def test_cycle_heartbeat_policy_event_command_and_ack(tmp_path):
     cycle.policy_cache.close()
     cycle.event_outbox.close()
     cycle.command_inbox.close()
+    cycle.request_outbox.close()
 
 
 def test_offline_cycle_preserves_durable_queues(tmp_path):
@@ -115,6 +130,7 @@ def test_offline_cycle_preserves_durable_queues(tmp_path):
     cycle.policy_cache.close()
     cycle.event_outbox.close()
     cycle.command_inbox.close()
+    cycle.request_outbox.close()
 
 
 def test_unverified_applied_version_is_not_reported_to_server(tmp_path):
@@ -126,3 +142,4 @@ def test_unverified_applied_version_is_not_reported_to_server(tmp_path):
     cycle.policy_cache.close()
     cycle.event_outbox.close()
     cycle.command_inbox.close()
+    cycle.request_outbox.close()
