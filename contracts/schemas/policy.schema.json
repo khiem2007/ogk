@@ -130,6 +130,10 @@
                                 "type": "string",
                                 "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\\.exe$"
                             },
+                            "executable_sha256": {
+                                "type": "string",
+                                "pattern": "^[a-fA-F0-9]{64}$"
+                            },
                             "category": {
                                 "$ref": "common.schema.json#/$defs/category"
                             },
