@@ -25,7 +25,8 @@
                 "LOCK_SESSION",
                 "CLEAR_MANUAL_LOCK",
                 "TEMPORARY_TIME_EXEMPTION",
-                "EXEMPT_UNTIL_LOCAL_DAY_END"
+                "EXEMPT_UNTIL_LOCAL_DAY_END",
+                "DELETE_ALL_DATA"
             ]
         },
         "issued_at": {
@@ -36,6 +37,10 @@
         },
         "payload": {
             "type": "object"
+        },
+        "status": {
+            "type": "string",
+            "enum": ["queued", "delivered"]
         }
     },
     "allOf": [
@@ -45,7 +50,8 @@
                     "command_type": {
                         "enum": [
                             "LOCK_SESSION",
-                            "CLEAR_MANUAL_LOCK"
+                            "CLEAR_MANUAL_LOCK",
+                            "DELETE_ALL_DATA"
                         ]
                     }
                 },

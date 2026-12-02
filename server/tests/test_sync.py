@@ -8,6 +8,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from agent.sync.outbox import EventOutbox
+
 from server.app.auth.security import hash_device_token, utc_now
 from server.app.db.session import get_db_session
 from server.app.main import app
@@ -153,6 +155,30 @@ def test_event_batch_lost_ack_retry_is_idempotent(
     db = TestSession()
     assert db.query(UsageInterval).filter_by(device_id=DEVICE_ID, event_id=event_id).count() == 1
     db.close()
+
+
+def test_agent_outbox_retries_lost_ack_against_real_api(
+    sync_api: tuple[TestClient, sessionmaker[Session]], tmp_path,
+) -> None:
+    client, TestSession = sync_api
+    event_id = str(uuid4())
+    outbox = EventOutbox(tmp_path / "outbox.db")
+    outbox.enqueue(usage_event(event_id))
+    # Server commits the event, but the agent loses the HTTP response.
+    first = client.post("/api/v1/agent/events/batch", headers=auth_headers(), json={"events": outbox.pending()})
+    assert first.status_code == 200
+
+    class TestTransport:
+        def request(self, method, path, *, body=None, headers=None):
+            response = client.request(method, path, content=body, headers=headers)
+            return response.status_code, dict(response.headers), response.content
+
+    assert outbox.flush(TestTransport(), ACCESS_TOKEN) == 1
+    assert outbox.pending() == []
+    db = TestSession()
+    assert db.query(UsageInterval).filter_by(device_id=DEVICE_ID, event_id=event_id).count() == 1
+    db.close()
+    outbox.close()
 
 
 def test_event_batch_normalizes_non_utc_timestamps(

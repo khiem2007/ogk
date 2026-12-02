@@ -8,7 +8,8 @@ Agent Python gồm core thuần Python, Windows adapter, Tray và DNS. DNS core 
 
 - `agent/core/`: policy, counter, clock và integrity.
 - `agent/dns/`: domain rules, SafeSearch DNS mapping, cache và loopback proxy; xem [DNS README](dns/README.md).
-- `agent/windows/`: checklist và các spike; B09 adapter transactional apply/rollback/restore chưa thuộc DNS core.
+- `agent/windows/`: checklist, các spike và biên giao dịch B09 với fake driver; chưa có Windows DNS driver thực.
+- `agent/sync/`: event outbox, signed policy cache và command inbox SQLite; xem [sync README](sync/README.md).
 - `agent/tray/`: Tray UI và IPC client.
 
 ## Kiểm thử

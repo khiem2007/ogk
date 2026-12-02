@@ -188,6 +188,16 @@
 - Đã thêm counter checkpoint SQLite chỉ tính sample active/unlocked/awake/fresh, dùng monotonic trong một tiến trình; bỏ qua gap khi sleep/restart và phát hiện wall-clock rollback.
 - Unit tests bao gồm precedence, giới hạn grant, restart, locked interval, clock rollback và sleep gap. Đây là nền core; B03 vẫn thiếu simulator/grace enforcement, B04 còn thiếu split interval tại local midnight/policy transition và server-time check. B05–B10 chưa có implementation production hoặc nghiệm thu Windows VM.
 
+## 2026-12-02 — TV2: tiếp tục B03/B04/B06
+
+- Counter tách interval đo được tại local midnight; chỉ gán app usage khi foreground không đổi giữa hai sample. Wall-clock jump và server-time skew vượt ngưỡng làm trạng thái degraded và không cộng usage.
+- Grace controller dùng monotonic: 60 giây sau chuyển allow→deny bởi lịch/quota; manual lock và app block không nhận grace. Đây là state machine thuần Python, chưa nối với Windows enforcement.
+- Event outbox SQLite lưu trước khi gửi, giới hạn batch 100, chỉ xóa ID được ACK. Integration test mất ACK với API A06 thật xác nhận replay không nhân usage interval.
+- B06 đã có signed policy cache SQLite: xác minh Ed25519/device/version trước khi lưu và khi đọc offline, không thay cache khi policy lỗi. B07 đã có command inbox SQLite: lưu intent/result, từ chối replay sai nội dung, kiểm tra expiry, ACK có thể thử lại sau restart; executor cần idempotent và xác nhận session trước khi trả thành công.
+- Đồng bộ `command.schema.json` với envelope API (`status` và `DELETE_ALL_DATA`); test xác nhận dữ liệu API đi qua shared schema.
+- B09 đã có transaction boundary DNS qua fake driver: preflight, backup, apply/verify, rollback, restore theo adapter GUID. Chưa có driver thay DNS Windows thật, SafeSearch browser/nslookup evidence hoặc VM.
+- B05 service/helper, phần còn lại B06 (enroll/token refresh/heartbeat), B07 (WebSocket/Windows executor), B08 Tray wiring và B10 packaging vẫn chưa hoàn thành hoặc nghiệm thu VM. Không xem các bài test fake driver/transport là nghiệm thu máy Windows.
+
 ## 2026-11-29 — TV2 triển khai A10: DNS proxy, dataset và SafeSearch
 
 - Đã tạo catalog JSON dùng chung cho agent và dashboard: 215 domain thuộc đủ 6 nhóm; protected allowlist có 6 domain.
