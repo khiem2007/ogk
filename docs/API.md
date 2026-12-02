@@ -54,7 +54,7 @@
 | `POST /agent/requests` | Device bearer | Tạo/nhận lại request theo stable request ID; server gắn device. |
 | `GET /agent/commands` | Device bearer | Poll queued commands cho đúng device; lệnh hết hạn trả/đánh dấu expired, không deliver để chạy muộn. |
 | `POST /agent/commands/{command_id}/ack` | Device bearer | Result `{status: executed|failed|expired, observed_at, result_code}`; idempotent, replay cùng kết quả không nhân audit, command phải thuộc token device. |
-| `WS /agent/commands/notify?access_token=...` | Device access token | Notification chỉ phát `command.created` với `command_id`; polling và queue vẫn là authority, reconnect không mất intent. |
+| `WS /agent/commands/notify` | `Authorization: Bearer <access_token>` | Không đặt token trong URL/query string. Notification chỉ phát `command.created` với `command_id`; polling và queue vẫn là authority, reconnect không mất intent. |
 
 Heartbeat 60s và command polling ~5s là target ban đầu; jitter/backoff và server load phải được đo. Agent luôn kết nối outbound; server không mở kết nối vào máy trẻ.
 

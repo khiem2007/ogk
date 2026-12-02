@@ -1,3 +1,4 @@
+import json
 from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
@@ -6,8 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
+from starlette.websockets import WebSocketDisconnect
 
 from server.app.auth.security import hash_device_token, hash_password, utc_now
+from server.app.api.commands import _PENDING_NOTIFICATIONS
 from server.app.db.session import get_db_session
 from server.app.main import app
 from server.app.models.entities import AuditLog, Child, Command, Device, DeviceAuthCredential, User
@@ -22,6 +25,7 @@ ACCESS_TOKEN = "test-device-access-token"
 @pytest.fixture
 def command_api(migrated_sqlite: tuple[Engine, sessionmaker[Session]]) -> Iterator[tuple[TestClient, sessionmaker[Session]]]:
     _, TestSession = migrated_sqlite
+    _PENDING_NOTIFICATIONS.clear()
     now = utc_now()
     db = TestSession()
     db.add(User(id=PARENT_ID, email="commands-parent@example.test", password_hash=hash_password("correct horse battery"), role="parent", created_at=now))
@@ -50,6 +54,7 @@ def command_api(migrated_sqlite: tuple[Engine, sessionmaker[Session]]) -> Iterat
         csrf = login.headers["X-CSRF-Token"]
         yield client, TestSession, {"X-CSRF-Token": csrf}
     app.dependency_overrides.clear()
+    _PENDING_NOTIFICATIONS.clear()
 
 
 def agent_headers() -> dict[str, str]:
@@ -70,6 +75,7 @@ def test_create_poll_ack_replay(command_api: tuple[TestClient, sessionmaker[Sess
     replay_create = client.post(f"/api/v1/devices/{DEVICE_ID}/commands", headers=csrf, json=body)
     assert replay_create.status_code == 201
     assert replay_create.json()["command_id"] == command_id
+    assert replay_create.json()["expires_at"] == created.json()["expires_at"]
 
     polled = client.get("/api/v1/agent/commands", headers=agent_headers())
     assert polled.status_code == 200
@@ -164,3 +170,109 @@ def test_ack_wrong_device_and_conflicting_result(command_api: tuple[TestClient, 
         json={"schema_version": 1, "command_id": command_id, "status": "failed", "observed_at": utc_now().isoformat() + "Z", "result_code": "LOCK_FAILED"},
     )
     assert conflict.status_code == 409
+
+
+def test_expired_command_is_not_delivered(
+    command_api: tuple[TestClient, sessionmaker[Session], dict[str, str]],
+) -> None:
+    client, TestSession, csrf = command_api
+    expires_at = (utc_now() + timedelta(minutes=5)).replace(tzinfo=timezone.utc).isoformat()
+    created = client.post(
+        f"/api/v1/devices/{DEVICE_ID}/commands",
+        headers=csrf,
+        json={"command_type": "LOCK_SESSION", "expires_at": expires_at, "payload": {}},
+    )
+    assert created.status_code == 201
+    command_id = created.json()["command_id"]
+
+    db = TestSession()
+    command = db.get(Command, command_id)
+    assert command is not None
+    command.expires_at = utc_now() - timedelta(seconds=1)
+    db.commit()
+    db.close()
+
+    polled = client.get("/api/v1/agent/commands", headers=agent_headers())
+    assert polled.status_code == 200
+    assert polled.json()["commands"] == []
+
+    db = TestSession()
+    command = db.get(Command, command_id)
+    assert command is not None
+    assert command.status == "expired"
+    assert json.loads(command.result_json)["result_code"] == "COMMAND_EXPIRED"
+    db.close()
+
+
+def test_websocket_uses_authorization_header_and_not_query_token(
+    command_api: tuple[TestClient, sessionmaker[Session], dict[str, str]],
+) -> None:
+    client, _, csrf = command_api
+    expires_at = (utc_now() + timedelta(minutes=5)).replace(tzinfo=timezone.utc).isoformat().replace("+00:00", "Z")
+    created = client.post(
+        f"/api/v1/devices/{DEVICE_ID}/commands",
+        headers=csrf,
+        json={"command_type": "LOCK_SESSION", "expires_at": expires_at, "payload": {}},
+    )
+    assert created.status_code == 201
+
+    with client.websocket_connect(
+        "/api/v1/agent/commands/notify",
+        headers=agent_headers(),
+    ) as websocket:
+        assert websocket.receive_json() == {
+            "type": "command.created",
+            "command_id": created.json()["command_id"],
+        }
+
+    with pytest.raises(WebSocketDisconnect) as disconnect:
+        with client.websocket_connect(
+            f"/api/v1/agent/commands/notify?access_token={ACCESS_TOKEN}"
+        ):
+            pass
+    assert disconnect.value.code == 4400
+
+
+def test_command_timestamps_normalize_non_utc_offsets(
+    command_api: tuple[TestClient, sessionmaker[Session], dict[str, str]],
+) -> None:
+    client, TestSession, csrf = command_api
+    expires_utc = (utc_now() + timedelta(minutes=5)).replace(microsecond=0)
+    local_offset = timezone(timedelta(hours=7))
+    expires_local = expires_utc.replace(tzinfo=timezone.utc).astimezone(local_offset)
+    created = client.post(
+        f"/api/v1/devices/{DEVICE_ID}/commands",
+        headers=csrf,
+        json={
+            "command_type": "LOCK_SESSION",
+            "expires_at": expires_local.isoformat(),
+            "payload": {},
+        },
+    )
+    assert created.status_code == 201
+    command_id = created.json()["command_id"]
+    expected_expiry = expires_utc.isoformat(timespec="seconds") + "Z"
+    assert created.json()["expires_at"] == expected_expiry
+
+    client.get("/api/v1/agent/commands", headers=agent_headers())
+    observed_utc = utc_now().replace(microsecond=0)
+    observed_local = observed_utc.replace(tzinfo=timezone.utc).astimezone(local_offset)
+    ack = client.post(
+        f"/api/v1/agent/commands/{command_id}/ack",
+        headers=agent_headers(),
+        json={
+            "schema_version": 1,
+            "command_id": command_id,
+            "status": "executed",
+            "observed_at": observed_local.isoformat(),
+            "result_code": "SESSION_STATE_CONFIRMED",
+        },
+    )
+    assert ack.status_code == 200
+
+    db = TestSession()
+    command = db.get(Command, command_id)
+    assert command is not None
+    assert command.resolved_at == observed_utc
+    assert json.loads(command.result_json)["observed_at"] == observed_utc.isoformat(timespec="seconds") + "Z"
+    db.close()

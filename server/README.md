@@ -38,4 +38,17 @@ python -m pytest -q
 python scripts/check_structure.py
 ```
 
+## Production and database recovery
+
+Production startup validates `OGK_DATABASE_URL`, the enrollment pepper, and the Ed25519 signing key. Do not run with a development fallback or commit deployment secrets. The Compose/Nginx setup, TLS 1.2+ policy, agent certificate pins, and certificate rotation steps are documented in [deploy/README.md](../deploy/README.md).
+
+Use the SQLite online backup command to include committed WAL data and verify the Alembic revision:
+
+```powershell
+python -m server.app.db.backup backup --database runtime/ogk.db --destination runtime/backups/ogk-unique.sqlite3
+python -m server.app.db.backup restore --source runtime/backups/ogk-unique.sqlite3 --database runtime/ogk.db
+```
+
+Stop the app before restore. Restore stages and checks the backup, retains a pre-restore copy, and only then replaces the target database. Store backups outside the repository with restricted access and encryption at rest.
+
 Xem [bảng phân công](../docs/PHAN_CONG.md) và [API v1](../docs/API.md). Auth parent, enrollment và device-token lifecycle đã được triển khai; Windows agent secure storage/pinning thuộc B06/A11.
