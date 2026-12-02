@@ -195,6 +195,7 @@
 - Event outbox SQLite lưu trước khi gửi, giới hạn batch 100, chỉ xóa ID được ACK. Integration test mất ACK với API A06 thật xác nhận replay không nhân usage interval.
 - B06 đã có signed policy cache SQLite: xác minh Ed25519/device/version trước khi lưu và khi đọc offline, không thay cache khi policy lỗi. B07 đã có command inbox SQLite: lưu intent/result, từ chối replay sai nội dung, kiểm tra expiry, ACK có thể thử lại sau restart; executor cần idempotent và xác nhận session trước khi trả thành công.
 - Đồng bộ `command.schema.json` với envelope API (`status` và `DELETE_ALL_DATA`); test xác nhận dữ liệu API đi qua shared schema.
+- Nối một chu kỳ sync cục bộ qua fake transport: heartbeat trước, xác minh/fetch policy, flush event, poll command, thi hành có xác nhận rồi ACK; heartbeat offline giữ hàng đợi, không báo applied version vượt cache đã xác minh. Chưa có scheduler 60 giây hoặc Windows service.
 - B09 đã có transaction boundary DNS qua fake driver: preflight, backup, apply/verify, rollback, restore theo adapter GUID. Chưa có driver thay DNS Windows thật, SafeSearch browser/nslookup evidence hoặc VM.
 - B05 service/helper, phần còn lại B06 (enroll/token refresh/heartbeat), B07 (WebSocket/Windows executor), B08 Tray wiring và B10 packaging vẫn chưa hoàn thành hoặc nghiệm thu VM. Không xem các bài test fake driver/transport là nghiệm thu máy Windows.
 

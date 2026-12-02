@@ -6,6 +6,7 @@ import json
 import sqlite3
 import uuid
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Protocol
@@ -15,8 +16,14 @@ from agent.core.server_time import ServerTimeGuard
 from agent.sync.outbox import EventTransport
 
 
+@dataclass(frozen=True)
+class ExecutionResult:
+    status: str  # executed or failed
+    result_code: str
+
+
 class CommandExecutor(Protocol):
-    def execute(self, command: Mapping[str, Any]) -> str:
+    def execute(self, command: Mapping[str, Any]) -> ExecutionResult:
         """Return a result code only after session-side effects are confirmed.
 
         The executor must be idempotent by command_id: a crash can occur after
@@ -130,10 +137,13 @@ class CommandInbox:
             else:
                 # Unexpected executor errors remain pending for retry. The
                 # executor handles idempotency if it already applied a change.
-                code = executor.execute(command)
+                execution = executor.execute(command)
+                if execution.status not in {"executed", "failed"}:
+                    raise ValueError("executor returned invalid status")
+                code = execution.result_code
                 if not isinstance(code, str) or not code or len(code) > 64 or any(c not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_" for c in code):
                     raise ValueError("executor returned invalid result code")
-                status = "executed"
+                status = execution.status
             result = {
                 "schema_version": 1,
                 "command_id": command_id,

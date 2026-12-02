@@ -8,7 +8,7 @@ from referencing import Registry, Resource
 from pathlib import Path
 
 from agent.core.clock import FakeClock
-from agent.sync.commands import CommandInbox
+from agent.sync.commands import CommandInbox, ExecutionResult
 
 
 START = datetime(2026, 12, 2, 10, tzinfo=timezone.utc)
@@ -32,7 +32,7 @@ class Executor:
 
     def execute(self, value):
         self.executed.append(value["command_id"])
-        return "SESSION_CONFIRMED"
+        return ExecutionResult("executed", "SESSION_CONFIRMED")
 
 
 class Transport:
@@ -122,3 +122,18 @@ def test_server_command_envelope_matches_shared_schema():
     validator = Draft202012Validator(schema, registry=registry, format_checker=FormatChecker())
     for kind in ("LOCK_SESSION", "DELETE_ALL_DATA"):
         assert validator.is_valid(command(kind=kind))
+
+
+def test_confirmed_failure_is_durable_and_acknowledged(tmp_path):
+    inbox = CommandInbox(tmp_path / "commands.db", FakeClock(START))
+    inbox.ingest(command())
+
+    class FailingExecutor:
+        def execute(self, value):
+            return ExecutionResult("failed", "SESSION_UNAVAILABLE")
+
+    assert inbox.process(FailingExecutor()) == 1
+    transport = Transport()
+    assert inbox.flush_acks(transport, "token") == 1
+    assert transport.acks[0]["status"] == "failed"
+    inbox.close()
