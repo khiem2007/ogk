@@ -12,6 +12,8 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: process.env.VITE_API_MODE === 'api' ? undefined : '**/08-live-api.spec.ts',
+  testMatch: process.env.VITE_API_MODE === 'api' ? '**/08-live-api.spec.ts' : '**/*.spec.ts',
   fullyParallel: false,  // Chạy tuần tự để tránh xung đột demo state
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
@@ -19,7 +21,7 @@ export default defineConfig({
   reporter: [['html', { outputFolder: 'playwright-report' }], ['list']],
 
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: 'http://127.0.0.1:5173',
     // Demo mode: không cần server backend thật
     // Dashboard tự động dùng DemoOgkClient khi VITE_API_MODE=demo
     screenshot: 'only-on-failure',
@@ -42,11 +44,11 @@ export default defineConfig({
   // Tự khởi động Vite dev server trước tests
   webServer: {
     command: 'npm run dev',
-    url: 'http://localhost:5173',
+    url: 'http://127.0.0.1:5173',
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,
     env: {
-      VITE_API_MODE: 'demo',
+      VITE_API_MODE: process.env.VITE_API_MODE || 'demo',
     },
   },
 });

@@ -2,8 +2,8 @@
 
 Đồ án quản lý thời gian và hoạt động sử dụng máy tính của trẻ trên Windows, có cấu hình từ xa và hoạt động khi mất mạng.
 
-**Trạng thái: đã có B01 spike và B02 core/tests của TV2; ứng dụng end-to-end chưa chạy được.**
-Không coi tài liệu, spike hay CI cấu trúc là đã hoàn thành các tính năng F1–F5.
+**Trạng thái (03/12/2026): Backend A01–A12, Agent Core/Sync/DNS, Dashboard (kết nối API thật `/api/v1` + Demo) và Tray PySide6 C01–C10 đã hoàn thiện và vượt qua kiểm thử tự động (168 Python tests, 14 Vitest, 22 Demo E2E + Live FastAPI E2E).**
+Nghiệm thu trên Windows VM sạch 2 tài khoản (B05–B10 service/DNS adapter), Docker/Nginx TLS thực tế, phụ lục đo M1–M6 và quay hình `demo/video.mp4` vẫn được ghi nhận rõ là chưa chạy lab.
 
 ## Tài liệu bắt đầu
 
@@ -14,7 +14,8 @@ Không coi tài liệu, spike hay CI cấu trúc là đã hoàn thành các tín
 - [Lịch Calendar để gửi nhóm](docs/calendar/README.md) — 26/10–29/11/2026, file `.ics` toàn nhóm và từng thành viên.
 - [Mục lục 9 ảnh tham chiếu](docs/reference/README.md).
 - [SRS](docs/SRS.md), [ERD](docs/ERD.md), [API v1](docs/API.md), [kiến trúc](docs/ARCHITECTURE.md), [các điểm cần chốt](docs/DECISIONS.md), [hợp đồng tích hợp](contracts/README.md).
-- [Quyền riêng tư](docs/PRIVACY.md), [threat model](docs/THREATMODEL.md), [khai báo AI](docs/AI_USAGE.md), [khung báo cáo kỹ thuật mạng](docs/BaoCaoKyThuatMang.md).
+- [Báo cáo tổng hợp đồ án (`docs/BaoCao.docx`)](docs/BaoCao.docx), [khung báo cáo kỹ thuật mạng M1–M6](docs/BaoCaoKyThuatMang.md) và [kịch bản quay video demo](demo/README.md).
+- [Quyền riêng tư](docs/PRIVACY.md), [threat model](docs/THREATMODEL.md), [khai báo AI](docs/AI_USAGE.md).
 - [Quy trình làm việc nhóm](CONTRIBUTING.md), [tiến độ thực tế](docs/PROGRESS.md), [checklist Windows](agent/windows/CHECKLIST.md).
 
 ## Cấu trúc
@@ -39,17 +40,53 @@ ogk/
   .github/                # mẫu issue/PR và kiểm tra cấu trúc
 ```
 
-## Kiểm tra bộ khung
+## Cài đặt và chạy kiểm thử trên máy sạch (≤ 15 phút)
 
-Chạy từ thư mục gốc repo, với Python 3:
+### 1. Python (Server + Agent + Tray)
+
+Yêu cầu Python 3.12–3.13 (khuyến nghị `uv`):
 
 ```powershell
-python scripts/check_structure.py
+uv venv .venv --python 3.13
+uv pip install --python .venv\Scripts\python.exe -r requirements-dev.txt
+
+# Khởi tạo database SQLite bằng Alembic
+.venv\Scripts\python.exe -m alembic -c server/alembic.ini upgrade head
+
+# Chạy kiểm thử cấu trúc & toàn bộ 168 unit/integration tests Python
+.venv\Scripts\python.exe scripts/check_structure.py
+$env:QT_QPA_PLATFORM='offscreen'
+.venv\Scripts\python.exe -m pytest server/tests agent/tests -q
+
+# Khởi chạy Backend FastAPI (dev)
+.venv\Scripts\python.exe -m uvicorn server.app.main:app --host 127.0.0.1 --port 8000
+
+# Khởi chạy Tray PySide6 (trong phiên người dùng của trẻ)
+.venv\Scripts\python.exe -m agent.tray.app
 ```
 
-Lệnh chỉ kiểm tra tài liệu và cấu trúc; không cài service, không thay DNS, không chạy app.
-Khi bắt đầu milestone triển khai, chủ module phải chọn và kiểm tra phiên bản dependency,
-commit lockfile, thêm lệnh setup/run/test/build vào README module. Hiện chưa có dependency runtime.
+### 2. Dashboard Web & Playwright E2E
+
+Yêu cầu Node.js 20+ và npm:
+
+```powershell
+cd dashboard
+npm ci
+
+# Unit tests (14 tests), TypeScript check & production build
+npm test
+npm run typecheck
+npm run build
+
+# Chạy Dashboard (mặc định Demo; đặt VITE_API_MODE=api để nối tới FastAPI 127.0.0.1:8000)
+npm run dev
+
+# Cài Firefox cho Playwright và chạy 22 E2E tests (Demo)
+npx playwright install firefox
+npx playwright test --reporter=list
+```
+
+Xem thêm chi tiết tại [dashboard/README.md](dashboard/README.md), [agent/tray/README.md](agent/tray/README.md) và [dashboard/e2e/README.md](dashboard/e2e/README.md).
 
 ## Phạm vi triển khai
 

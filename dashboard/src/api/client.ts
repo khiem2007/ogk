@@ -1,5 +1,6 @@
 import type {
   ApiErrorEnvelope,
+  AppCategory,
   AuditLogItem,
   AuthUser,
   ChildProfile,
@@ -11,9 +12,14 @@ import type {
   DeviceInfo,
   EnrollmentCodeResponse,
   PolicyDocument,
+  PolicySignature,
   PolicySnapshotResponse,
   ReportSummary,
+  RuleDecision,
+  ScheduleSlot,
+  TopUsageItem,
   UserRole,
+  WebCategory,
 } from '../types/ogk';
 import {
   computeNextCommandStatus,
@@ -21,6 +27,7 @@ import {
   DEMO_CHILD_VIEW_USER,
   type DemoStoreState,
 } from '../data/demoFixtures';
+import { PROTECTED_ALLOWLIST_ENTRIES, WEB_CATEGORY_META } from '../data/domainCatalog';
 
 export type ApiMode = 'demo' | 'api';
 
@@ -106,6 +113,317 @@ export interface OgkClient {
   completeDemoAgentPurge?(childId: string): Promise<DeleteAllStatus>;
 }
 
+const HEARTBEAT_ONLINE_THRESHOLD_MS = 180_000;
+const SHA256_REGEX = /^[a-fA-F0-9]{64}$/;
+const ZERO_SHA256 = '0'.repeat(64);
+const PROTECTED_DOMAINS = PROTECTED_ALLOWLIST_ENTRIES.map((e) => e.domain);
+
+const ERROR_MESSAGES_VI: Record<string, string> = {
+  PASSWORD_TOO_SHORT: 'Mật khẩu phải có ít nhất 10 ký tự theo tiêu chuẩn bảo mật F5.1.',
+  LOGIN_LOCKED: 'Tài khoản tạm khóa 15 phút do nhập sai mật khẩu quá 5 lần (F5.1).',
+  INVALID_CREDENTIALS: 'Email hoặc mật khẩu không đúng.',
+  ROLE_FORBIDDEN: 'Vai trò hiện tại không có quyền thực hiện thao tác này.',
+  CSRF_REQUIRED: 'Thiếu mã chống giả mạo CSRF (X-CSRF-Token). Vui lòng tải lại trang.',
+  CSRF_INVALID: 'Mã CSRF không khớp phiên hiện tại. Vui lòng đăng nhập lại.',
+  DEVICE_NOT_FOUND: 'Không tìm thấy thiết bị thuộc quyền sở hữu của bạn.',
+  CHILD_NOT_FOUND: 'Không tìm thấy hồ sơ trẻ thuộc quyền sở hữu của bạn.',
+  POLICY_NOT_FOUND: 'Thiết bị chưa có chính sách nào được lưu trên máy chủ.',
+  POLICY_SCHEMA_INVALID: 'Dữ liệu chính sách không khớp lược đồ hợp đồng v1 (policy.schema.json).',
+  VERSION_CONFLICT:
+    'Xung đột phiên bản (409 VERSION_CONFLICT): chính sách trên máy chủ đã thay đổi. Hãy tải lại trước khi lưu.',
+  REQUEST_ALREADY_DECIDED: 'Yêu cầu này đã được xử lý trước đó, không thể duyệt lại (T09).',
+  MANUAL_LOCK_ACTIVE: 'Thiết bị đang ở chế độ khóa thủ công; không thể cấp ngoại lệ ứng dụng.',
+  QUOTA_EXCEEDED: 'Thời lượng xin thêm vượt quá hạn mức còn lại của thiết bị.',
+  ENROLLMENT_CODE_INVALID: 'Mã ghép thiết bị không hợp lệ hoặc đã hết hạn.',
+  ENROLLMENT_RATE_LIMITED: 'Thử sai mã ghép quá nhiều lần, vui lòng chờ 15 phút.',
+  COMMAND_ALREADY_EXPIRED: 'Lệnh đã hết hạn trước khi gửi.',
+  COMMAND_PAYLOAD_INVALID: 'Tham số lệnh không hợp lệ theo allowlist.',
+  WEEK_START_MUST_BE_MONDAY: 'Ngày bắt đầu báo cáo tuần phải là Thứ 2.',
+};
+
+function readBrowserCookie(name: string): string | null {
+  if (typeof document === 'undefined' || !document.cookie) {
+    return null;
+  }
+  const target = `${encodeURIComponent(name)}=`;
+  for (const part of document.cookie.split(';')) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(target)) {
+      return decodeURIComponent(trimmed.slice(target.length));
+    }
+  }
+  return null;
+}
+
+function dedupStrings(items: readonly string[]): string[] {
+  return [...new Set(items.map((item) => item.trim().toLowerCase()).filter(Boolean))];
+}
+
+function formatJsonSummary(value: unknown): string {
+  if (value === null || value === undefined) {
+    return '—';
+  }
+  if (typeof value === 'string') {
+    return value;
+  }
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+export function getUtcDateIso(now: Date = new Date()): string {
+  const y = now.getUTCFullYear();
+  const m = String(now.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(now.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getUtcMondayIso(now: Date = new Date()): string {
+  const copy = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const day = copy.getUTCDay(); // 0=Sun..6=Sat
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  copy.setUTCDate(copy.getUTCDate() + diffToMonday);
+  return getUtcDateIso(copy);
+}
+
+/**
+ * Serialize Dashboard PolicyDocument into a strict contracts/schemas/policy.schema.json
+ * payload (`additionalProperties: false`) accepted by TV1's PUT /api/v1/devices/{id}/policy.
+ */
+export function serializePolicyForContract(policy: PolicyDocument): Record<string, unknown> {
+  const categoryDaily: Record<string, number> = {};
+  const allowedCategories: AppCategory[] = ['education', 'entertainment', 'games', 'other'];
+  for (const cat of allowedCategories) {
+    const val = policy.quotas.category_daily_seconds[cat];
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      categoryDaily[cat] = Math.max(0, Math.min(86400, Math.round(val)));
+    }
+  }
+
+  const apps = policy.apps.map((app) => {
+    const serialized: Record<string, unknown> = {
+      app_id: app.app_id,
+      executable_name: app.executable_name.trim(),
+      category: app.category,
+      decision: app.decision,
+    };
+    const sha = (app.executable_sha256 ?? '').trim();
+    if (sha && sha !== ZERO_SHA256 && SHA256_REGEX.test(sha)) {
+      serialized.executable_sha256 = sha.toLowerCase();
+    }
+    return serialized;
+  });
+
+  const schedule = policy.schedule.map((slot) => ({
+    day_of_week: slot.day_of_week,
+    start: slot.start,
+    end: slot.end,
+  }));
+
+  const restrictedSchedule = (policy.domains.restricted_schedule ?? []).map((slot) => ({
+    day_of_week: slot.day_of_week,
+    start: slot.start,
+    end: slot.end,
+  }));
+
+  const categoryRules = (policy.domains.category_rules ?? []).map((rule) => ({
+    category: rule.category,
+    decision: rule.decision,
+    domains: dedupStrings(rule.domains ?? []),
+  }));
+
+  return {
+    timezone: policy.timezone,
+    idle_threshold_seconds: Math.max(0, Math.min(86400, Math.round(policy.idle_threshold_seconds))),
+    manual_lock: Boolean(policy.manual_lock),
+    schedule,
+    quotas: {
+      total_daily_seconds: Math.max(0, Math.min(86400, Math.round(policy.quotas.total_daily_seconds))),
+      category_daily_seconds: categoryDaily,
+    },
+    apps,
+    domains: {
+      mode: policy.domains.mode,
+      hard_block: dedupStrings(policy.domains.hard_block ?? []),
+      explicit_allow: dedupStrings(policy.domains.explicit_allow ?? []),
+      restricted_schedule: restrictedSchedule,
+      safesearch_enabled: Boolean(policy.domains.safesearch_enabled),
+      category_rules: categoryRules,
+    },
+  };
+}
+
+export function formatApiErrorDetail(
+  status: number,
+  path: string,
+  parsed: unknown,
+): { code: string; message: string; requestId: string } {
+  const envelope = parsed as Partial<ApiErrorEnvelope> | null;
+  if (envelope?.error) {
+    return {
+      code: envelope.error.code,
+      message: envelope.error.message,
+      requestId: envelope.error.request_id,
+    };
+  }
+
+  const record = parsed as Record<string, unknown> | null;
+  if (record && 'detail' in record) {
+    const detail = record.detail;
+    if (typeof detail === 'string') {
+      return {
+        code: detail,
+        message: ERROR_MESSAGES_VI[detail] ?? `Lỗi máy chủ (${detail}) tại ${path}.`,
+        requestId: 'api',
+      };
+    }
+    if (detail && typeof detail === 'object' && !Array.isArray(detail)) {
+      const obj = detail as Record<string, unknown>;
+      const code = typeof obj.code === 'string' ? obj.code : `HTTP_${status}`;
+      if (code === 'VERSION_CONFLICT' && typeof obj.current_version === 'number') {
+        return {
+          code,
+          message: `Phiên bản chính sách trên máy chủ đã tăng lên v${obj.current_version}. Hãy tải lại bản mới nhất trước khi lưu.`,
+          requestId: 'api',
+        };
+      }
+      if (code === 'QUOTA_EXCEEDED' && typeof obj.remaining_seconds === 'number') {
+        return {
+          code,
+          message: `Thời lượng xin thêm vượt quá hạn mức còn lại (${Math.floor(obj.remaining_seconds / 60)} phút).`,
+          requestId: 'api',
+        };
+      }
+      return {
+        code,
+        message: ERROR_MESSAGES_VI[code] ?? `Server trả lỗi ${code} (${status}).`,
+        requestId: 'api',
+      };
+    }
+    if (Array.isArray(detail)) {
+      const first = detail[0] as Record<string, unknown> | undefined;
+      const msg = typeof first?.msg === 'string' ? first.msg : 'Dữ liệu gửi lên không hợp lệ.';
+      return {
+        code: 'VALIDATION_ERROR',
+        message: `Dữ liệu không hợp lệ: ${msg}`,
+        requestId: 'api',
+      };
+    }
+  }
+
+  return {
+    code: `HTTP_${status}`,
+    message: `Server trả lỗi HTTP ${status} tại ${path}.`,
+    requestId: 'api',
+  };
+}
+
+interface RawServerPolicySnapshot {
+  schema_version: 1;
+  device_id: string;
+  policy_version: number;
+  issued_at: string;
+  integrity_tag?: string;
+  signature?: PolicySignature;
+  policy: {
+    timezone: string;
+    idle_threshold_seconds: number;
+    manual_lock: boolean;
+    schedule: ScheduleSlot[];
+    quotas: {
+      total_daily_seconds: number;
+      weekend_daily_seconds?: number;
+      category_daily_seconds?: Partial<Record<AppCategory, number>>;
+    };
+    apps: Array<{
+      app_id: string;
+      display_name?: string;
+      executable_name: string;
+      executable_sha256?: string;
+      category: AppCategory;
+      decision: 'allow' | 'block';
+    }>;
+    domains: {
+      mode: 'blocklist' | 'allowlist';
+      hard_block?: string[];
+      explicit_allow?: string[];
+      protected_allowlist?: string[];
+      restricted_schedule?: ScheduleSlot[];
+      category_rules?: Array<{
+        category: WebCategory;
+        decision: RuleDecision;
+        domains?: string[];
+      }>;
+      safesearch_enabled?: boolean;
+      safesearch_verified_by_dns?: boolean;
+    };
+  };
+}
+
+function adaptServerPolicySnapshot(raw: RawServerPolicySnapshot): PolicySnapshotResponse {
+  const sig = raw.signature;
+  const integrityTag =
+    raw.integrity_tag ??
+    (sig ? `${sig.algorithm}:${sig.key_id}:${sig.value.slice(0, 12)}…` : 'unsigned');
+
+  const rawCategories = raw.policy.domains.category_rules ?? [];
+  const allCategories = Object.keys(WEB_CATEGORY_META) as WebCategory[];
+  const categoryRules = allCategories.map((cat) => {
+    const found = rawCategories.find((r) => r.category === cat);
+    return {
+      category: cat,
+      decision: found?.decision ?? WEB_CATEGORY_META[cat].default6To11,
+      domains: found?.domains ?? [],
+    };
+  });
+
+  return {
+    schema_version: 1,
+    device_id: raw.device_id,
+    policy_version: raw.policy_version,
+    issued_at: raw.issued_at,
+    integrity_tag: integrityTag,
+    signature: sig,
+    policy: {
+      timezone: raw.policy.timezone,
+      idle_threshold_seconds: raw.policy.idle_threshold_seconds,
+      manual_lock: raw.policy.manual_lock,
+      schedule: raw.policy.schedule ?? [],
+      quotas: {
+        total_daily_seconds: raw.policy.quotas.total_daily_seconds,
+        weekend_daily_seconds:
+          raw.policy.quotas.weekend_daily_seconds ?? raw.policy.quotas.total_daily_seconds,
+        category_daily_seconds: {
+          education: raw.policy.quotas.category_daily_seconds?.education ?? 7200,
+          entertainment: raw.policy.quotas.category_daily_seconds?.entertainment ?? 3600,
+          games: raw.policy.quotas.category_daily_seconds?.games ?? 1800,
+          other: raw.policy.quotas.category_daily_seconds?.other ?? 1800,
+        },
+      },
+      apps: (raw.policy.apps ?? []).map((app) => ({
+        app_id: app.app_id,
+        display_name: app.display_name ?? app.executable_name,
+        executable_name: app.executable_name,
+        executable_sha256: app.executable_sha256 ?? '',
+        category: app.category,
+        decision: app.decision,
+      })),
+      domains: {
+        mode: raw.policy.domains.mode,
+        hard_block: raw.policy.domains.hard_block ?? [],
+        explicit_allow: raw.policy.domains.explicit_allow ?? [],
+        protected_allowlist: raw.policy.domains.protected_allowlist ?? PROTECTED_DOMAINS,
+        restricted_schedule: raw.policy.domains.restricted_schedule ?? [],
+        category_rules: categoryRules,
+        safesearch_enabled: raw.policy.domains.safesearch_enabled ?? false,
+        safesearch_verified_by_dns: raw.policy.domains.safesearch_verified_by_dns ?? false,
+      },
+    },
+  };
+}
+
 /**
  * Real HTTP client targeting TV1's FastAPI endpoints under /api/v1 (same-origin).
  * Sends cookies via credentials: 'include' and attaches X-CSRF-Token on mutations.
@@ -118,6 +436,10 @@ export class HttpOgkClient implements OgkClient {
     this.csrfToken = token;
   }
 
+  private resolveCsrfToken(): string | null {
+    return this.csrfToken ?? readBrowserCookie('ogk_csrf');
+  }
+
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const method = (init.method ?? 'GET').toUpperCase();
     const headers = new Headers(init.headers);
@@ -127,8 +449,11 @@ export class HttpOgkClient implements OgkClient {
     if (init.body && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json');
     }
-    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && this.csrfToken) {
-      headers.set('X-CSRF-Token', this.csrfToken);
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+      const csrf = this.resolveCsrfToken();
+      if (csrf) {
+        headers.set('X-CSRF-Token', csrf);
+      }
     }
 
     let response: Response;
@@ -147,6 +472,11 @@ export class HttpOgkClient implements OgkClient {
       );
     }
 
+    const headerCsrf = response.headers.get('X-CSRF-Token');
+    if (headerCsrf) {
+      this.setCsrfToken(headerCsrf);
+    }
+
     if (response.status === 204) {
       return undefined as T;
     }
@@ -160,30 +490,47 @@ export class HttpOgkClient implements OgkClient {
     }
 
     if (!response.ok) {
-      const envelope = parsed as Partial<ApiErrorEnvelope> | null;
-      if (envelope?.error) {
-        throw new OgkApiError(
-          response.status,
-          envelope.error.code,
-          envelope.error.message,
-          envelope.error.request_id,
-        );
-      }
-      throw new OgkApiError(
-        response.status,
-        `HTTP_${response.status}`,
-        `Server trả lỗi HTTP ${response.status} tại ${path} (TV1 backend chưa triển khai endpoint này hoặc đang lỗi).`,
-      );
+      const errInfo = formatApiErrorDetail(response.status, path, parsed);
+      throw new OgkApiError(response.status, errInfo.code, errInfo.message, errInfo.requestId);
     }
 
     return parsed as T;
   }
 
+  private normalizeAuthUser(raw: {
+    id: string;
+    email: string;
+    role: UserRole;
+    child_id?: string | null;
+    display_name?: string;
+    csrf_token?: string;
+  }): AuthUser {
+    const csrf = raw.csrf_token ?? this.resolveCsrfToken() ?? '';
+    if (csrf) {
+      this.setCsrfToken(csrf);
+    }
+    const fallbackName = raw.email.includes('@') ? raw.email.split('@')[0] : raw.email;
+    return {
+      id: raw.id,
+      email: raw.email,
+      display_name: raw.display_name ?? fallbackName,
+      role: raw.role,
+      child_id: raw.child_id ?? null,
+      csrf_token: csrf,
+    };
+  }
+
   async getMe(): Promise<AuthUser | null> {
     try {
-      const user = await this.request<AuthUser>('/auth/me');
-      this.setCsrfToken(user.csrf_token);
-      return user;
+      const raw = await this.request<{
+        id: string;
+        email: string;
+        role: UserRole;
+        child_id?: string | null;
+        display_name?: string;
+        csrf_token?: string;
+      }>('/auth/me');
+      return this.normalizeAuthUser(raw);
     } catch (err) {
       if (err instanceof OgkApiError && err.status === 401) {
         return null;
@@ -193,12 +540,18 @@ export class HttpOgkClient implements OgkClient {
   }
 
   async login(email: string, password: string): Promise<AuthUser> {
-    const user = await this.request<AuthUser>('/auth/login', {
+    const raw = await this.request<{
+      id: string;
+      email: string;
+      role: UserRole;
+      child_id?: string | null;
+      display_name?: string;
+      csrf_token?: string;
+    }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    this.setCsrfToken(user.csrf_token);
-    return user;
+    return this.normalizeAuthUser(raw);
   }
 
   async logout(): Promise<void> {
@@ -206,103 +559,462 @@ export class HttpOgkClient implements OgkClient {
     this.setCsrfToken(null);
   }
 
-  listChildren(): Promise<ChildProfile[]> {
-    return this.request<ChildProfile[]>('/children');
+  async listChildren(): Promise<ChildProfile[]> {
+    const raw = await this.request<
+      Array<{
+        id: string;
+        display_name: string;
+        age_band?: string | null;
+        timezone: string;
+        consent_acknowledged_at?: string | null;
+        explanation_version?: string;
+      }>
+    >('/auth/children');
+    return raw.map((item) => {
+      const band =
+        item.age_band === '6-8' || item.age_band === '9-11' || item.age_band === '12-14'
+          ? item.age_band
+          : '9-11';
+      return {
+        id: item.id,
+        display_name: item.display_name,
+        age_band: band,
+        timezone: item.timezone,
+        consent_acknowledged_at: item.consent_acknowledged_at ?? null,
+        explanation_version: item.explanation_version ?? '1.0',
+      };
+    });
   }
 
-  createChild(input: {
+  async createChild(input: {
     display_name: string;
     age_band: '6-8' | '9-11' | '12-14';
     timezone: string;
   }): Promise<ChildProfile> {
-    return this.request<ChildProfile>('/children', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    });
+    try {
+      return await this.request<ChildProfile>('/children', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    } catch (err) {
+      if (err instanceof OgkApiError && (err.status === 404 || err.status === 405)) {
+        throw new OgkApiError(
+          err.status,
+          'ENDPOINT_NOT_IMPLEMENTED',
+          'Backend hiện chỉ cung cấp GET /api/v1/auth/children; tạo hồ sơ trẻ qua API cần mở rộng phía server (TV1).',
+        );
+      }
+      throw err;
+    }
   }
 
-  updateChild(
+  async updateChild(
     childId: string,
-    patch: Partial<Pick<ChildProfile, 'display_name' | 'age_band' | 'timezone' | 'consent_acknowledged_at'>>,
+    patch: Partial<
+      Pick<ChildProfile, 'display_name' | 'age_band' | 'timezone' | 'consent_acknowledged_at'>
+    >,
   ): Promise<ChildProfile> {
-    return this.request<ChildProfile>(`/children/${childId}`, {
-      method: 'PATCH',
-      body: JSON.stringify(patch),
+    try {
+      return await this.request<ChildProfile>(`/children/${childId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      });
+    } catch (err) {
+      if (err instanceof OgkApiError && (err.status === 404 || err.status === 405)) {
+        throw new OgkApiError(
+          err.status,
+          'ENDPOINT_NOT_IMPLEMENTED',
+          'Backend hiện chưa cung cấp PATCH /api/v1/children/{id}; cần mở rộng phía server (TV1).',
+        );
+      }
+      throw err;
+    }
+  }
+
+  async listDevices(): Promise<DeviceInfo[]> {
+    const raw = await this.request<
+      Array<{
+        id: string;
+        child_id: string;
+        name: string;
+        last_seen_at: string | null;
+        revoked?: boolean;
+        revoked_at?: string | null;
+        windows_sid?: string | null;
+        server_policy_version?: number;
+        applied_policy_version?: number | null;
+        manual_lock?: boolean;
+        clock_suspect?: boolean;
+      }>
+    >('/devices');
+    const nowMs = Date.now();
+    return raw.map((dev) => {
+      const isRevoked = Boolean(dev.revoked || dev.revoked_at);
+      const lastSeenMs = dev.last_seen_at ? Date.parse(dev.last_seen_at) : Number.NaN;
+      const isOnline =
+        !isRevoked && !Number.isNaN(lastSeenMs) && nowMs - lastSeenMs <= HEARTBEAT_ONLINE_THRESHOLD_MS;
+      return {
+        id: dev.id,
+        child_id: dev.child_id,
+        name: dev.name,
+        windows_sid: dev.windows_sid ?? null,
+        connectivity: isOnline ? 'online' : 'offline',
+        last_seen_at: dev.last_seen_at ?? '',
+        server_policy_version: dev.server_policy_version ?? 0,
+        applied_policy_version: dev.applied_policy_version ?? null,
+        policy_integrity_status:
+          dev.server_policy_version && dev.applied_policy_version === dev.server_policy_version
+            ? 'verified'
+            : 'pending',
+        revoked_at: isRevoked ? (dev.revoked_at ?? dev.last_seen_at ?? new Date().toISOString()) : null,
+        remaining_seconds_today: 0,
+        manual_lock: Boolean(dev.manual_lock),
+        clock_suspect: Boolean(dev.clock_suspect),
+      };
     });
   }
 
-  listDevices(): Promise<DeviceInfo[]> {
-    return this.request<DeviceInfo[]>('/devices');
-  }
-
-  createEnrollmentCode(childId: string, deviceName: string): Promise<EnrollmentCodeResponse> {
-    return this.request<EnrollmentCodeResponse>('/enrollment-codes', {
+  async createEnrollmentCode(childId: string, deviceName: string): Promise<EnrollmentCodeResponse> {
+    // TV1's EnrollmentCodeRequest uses extra="forbid" and accepts ONLY { child_id }.
+    const res = await this.request<{ code: string; expires_at: string }>('/enrollment-codes', {
       method: 'POST',
-      body: JSON.stringify({ child_id: childId, device_name: deviceName }),
+      body: JSON.stringify({ child_id: childId }),
     });
+    return {
+      code: res.code,
+      expires_at: res.expires_at,
+      child_id: childId,
+      device_name: deviceName.trim() || 'Thiết bị Windows mới',
+    };
   }
 
   revokeDevice(deviceId: string): Promise<void> {
     return this.request<void>(`/devices/${deviceId}/revoke`, { method: 'POST' });
   }
 
-  getPolicy(deviceId: string): Promise<PolicySnapshotResponse> {
-    return this.request<PolicySnapshotResponse>(`/devices/${deviceId}/policy`);
+  async getPolicy(deviceId: string): Promise<PolicySnapshotResponse> {
+    const raw = await this.request<RawServerPolicySnapshot>(`/devices/${deviceId}/policy`);
+    return adaptServerPolicySnapshot(raw);
   }
 
-  updatePolicy(
+  async updatePolicy(
     deviceId: string,
     expectedVersion: number,
     policy: PolicyDocument,
   ): Promise<PolicySnapshotResponse> {
-    return this.request<PolicySnapshotResponse>(`/devices/${deviceId}/policy`, {
+    const contractPolicy = serializePolicyForContract(policy);
+    const raw = await this.request<RawServerPolicySnapshot>(`/devices/${deviceId}/policy`, {
       method: 'PUT',
       headers: { 'If-Match': `"${expectedVersion}"` },
-      body: JSON.stringify({ expected_version: expectedVersion, policy }),
+      body: JSON.stringify({ expected_version: expectedVersion, policy: contractPolicy }),
     });
+    return adaptServerPolicySnapshot(raw);
   }
 
-  listRequests(): Promise<ChildRequestItem[]> {
-    return this.request<ChildRequestItem[]>('/requests');
+  async listRequests(): Promise<ChildRequestItem[]> {
+    const raw = await this.request<Array<Partial<ChildRequestItem>>>('/requests');
+    return raw.map((item) => ({
+      request_id: item.request_id ?? '',
+      device_id: item.device_id ?? '',
+      child_name: item.child_name ?? 'Hồ sơ trẻ',
+      request_type: item.request_type ?? 'time_extension',
+      created_at: item.created_at ?? '',
+      reason: item.reason ?? '',
+      status: item.status ?? 'pending',
+      decided_by: item.decided_by ?? null,
+      decided_at: item.decided_at ?? null,
+      payload: item.payload ?? {},
+      grant_preview: item.grant_preview,
+    }));
   }
 
-  decideRequest(
+  async decideRequest(
     requestId: string,
     decision: 'approved' | 'rejected',
   ): Promise<ChildRequestItem> {
-    return this.request<ChildRequestItem>(`/requests/${requestId}/decision`, {
+    const raw = await this.request<
+      Partial<ChildRequestItem> & {
+        grant?: { grant_id: string; valid_until: string; scope: Record<string, unknown> } | null;
+      }
+    >(`/requests/${requestId}/decision`, {
       method: 'POST',
       body: JSON.stringify({ decision }),
     });
+    return {
+      request_id: raw.request_id ?? requestId,
+      device_id: raw.device_id ?? '',
+      child_name: raw.child_name ?? 'Hồ sơ trẻ',
+      request_type: raw.request_type ?? 'time_extension',
+      created_at: raw.created_at ?? '',
+      reason: raw.reason ?? '',
+      status: raw.status ?? decision,
+      decided_by: raw.decided_by ?? null,
+      decided_at: raw.decided_at ?? null,
+      payload: raw.payload ?? {},
+      grant_preview: raw.grant
+        ? {
+            scope: JSON.stringify(raw.grant.scope),
+            valid_until: raw.grant.valid_until,
+          }
+        : raw.grant_preview,
+    };
   }
 
-  listCommands(deviceId: string): Promise<CommandItem[]> {
-    return this.request<CommandItem[]>(`/devices/${deviceId}/commands`);
+  async listCommands(deviceId: string): Promise<CommandItem[]> {
+    const raw = await this.request<
+      Array<{
+        command_id: string;
+        device_id?: string;
+        command_type: CommandType;
+        issued_at: string;
+        expires_at: string;
+        observed_at?: string | null;
+        status: CommandStatus;
+        result_code?: string | null;
+        payload?: Record<string, unknown>;
+      }>
+    >(`/devices/${deviceId}/commands`);
+    return raw.map((cmd) => ({
+      command_id: cmd.command_id,
+      device_id: cmd.device_id ?? deviceId,
+      command_type: cmd.command_type,
+      issued_at: cmd.issued_at,
+      expires_at: cmd.expires_at,
+      observed_at: cmd.observed_at ?? null,
+      status: cmd.status,
+      result_code: cmd.result_code ?? null,
+      payload: cmd.payload ?? {},
+    }));
   }
 
-  issueCommand(deviceId: string, commandType: CommandType): Promise<CommandItem> {
-    return this.request<CommandItem>(`/devices/${deviceId}/commands`, {
+  async issueCommand(deviceId: string, commandType: CommandType): Promise<CommandItem> {
+    const commandId = makeUuid();
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+    const payload: Record<string, unknown> =
+      commandType === 'TEMPORARY_TIME_EXEMPTION'
+        ? { grant_id: makeUuid(), duration_seconds: 900, scope: 'time_limits' }
+        : commandType === 'EXEMPT_UNTIL_LOCAL_DAY_END'
+          ? { grant_id: makeUuid(), scope: 'time_limits' }
+          : {};
+
+    const raw = await this.request<{
+      command_id: string;
+      device_id?: string;
+      command_type: CommandType;
+      issued_at: string;
+      expires_at: string;
+      observed_at?: string | null;
+      status: CommandStatus;
+      result_code?: string | null;
+      payload?: Record<string, unknown>;
+    }>(`/devices/${deviceId}/commands`, {
       method: 'POST',
-      body: JSON.stringify({ command_type: commandType }),
+      body: JSON.stringify({
+        command_id: commandId,
+        command_type: commandType,
+        expires_at: expiresAt,
+        payload,
+        dedup_key: commandId,
+      }),
+    });
+    return {
+      command_id: raw.command_id,
+      device_id: raw.device_id ?? deviceId,
+      command_type: raw.command_type,
+      issued_at: raw.issued_at,
+      expires_at: raw.expires_at,
+      observed_at: raw.observed_at ?? null,
+      status: raw.status,
+      result_code: raw.result_code ?? null,
+      payload: raw.payload ?? payload,
+    };
+  }
+
+  async getReport(deviceId: string, period: 'daily' | 'weekly'): Promise<ReportSummary> {
+    const query =
+      period === 'weekly'
+        ? `device_id=${encodeURIComponent(deviceId)}&week_start=${encodeURIComponent(getUtcMondayIso())}`
+        : `device_id=${encodeURIComponent(deviceId)}&date=${encodeURIComponent(getUtcDateIso())}`;
+
+    const raw = await this.request<{
+      device_id: string;
+      period?: 'daily' | 'weekly';
+      start_date?: string;
+      end_date?: string;
+      machine_total_seconds?: number;
+      measured_total_seconds?: number;
+      estimated_degraded_seconds?: number;
+      top_10_apps?: Array<{ app: string; seconds: number }>;
+      top_10_domains?: Array<{ domain: string; count: number }>;
+      top_apps?: TopUsageItem[];
+      top_domains?: TopUsageItem[];
+      block_counts?: {
+        total: number;
+        app: number;
+        domain: number;
+        top_apps?: Array<{ app_id: string; count: number }>;
+      };
+      request_summary?: { total: number; pending: number; approved: number; rejected: number };
+      missing_telemetry?: boolean;
+      gaps?: Array<{ observed_at: string; reason_code: string }>;
+      weekly_bars?: ReportSummary['weekly_bars'];
+    }>(`/reports/${period}?${query}`);
+
+    const totalMeasured = raw.machine_total_seconds ?? raw.measured_total_seconds ?? 0;
+    const appBlockMap = new Map<string, number>(
+      (raw.block_counts?.top_apps ?? []).map((item) => [item.app_id, item.count]),
+    );
+
+    const topApps: TopUsageItem[] = raw.top_10_apps
+      ? raw.top_10_apps.map((item) => ({
+          name: item.app,
+          category: 'other',
+          seconds: item.seconds,
+          blocked_count: appBlockMap.get(item.app) ?? 0,
+        }))
+      : (raw.top_apps ?? []);
+
+    const topDomains: TopUsageItem[] = raw.top_10_domains
+      ? raw.top_10_domains.map((item) => ({
+          name: item.domain,
+          category: 'web',
+          seconds: 0,
+          blocked_count: item.count,
+        }))
+      : (raw.top_domains ?? []);
+
+    const dateLabel =
+      raw.start_date && raw.end_date
+        ? raw.start_date === raw.end_date
+          ? `Ngày ${raw.start_date}`
+          : `${raw.start_date} – ${raw.end_date}`
+        : period === 'daily'
+          ? 'Hôm nay'
+          : 'Tuần hiện tại';
+
+    const defaultBars: ReportSummary['weekly_bars'] = raw.weekly_bars ?? [
+      {
+        label: period === 'daily' ? 'Hôm nay' : 'Tuần',
+        date: raw.start_date ?? getUtcDateIso(),
+        measured_seconds: totalMeasured,
+        estimated_degraded_seconds: raw.estimated_degraded_seconds ?? 0,
+      },
+    ];
+
+    return {
+      device_id: raw.device_id ?? deviceId,
+      period,
+      date_label: dateLabel,
+      measured_total_seconds: totalMeasured,
+      estimated_degraded_seconds: raw.estimated_degraded_seconds ?? 0,
+      telemetry_gaps_count: raw.gaps?.length ?? (raw.missing_telemetry ? 1 : 0),
+      blocked_attempts_count: raw.block_counts?.total ?? 0,
+      requests_count: raw.request_summary?.total ?? 0,
+      weekly_bars: defaultBars,
+      top_apps: topApps,
+      top_domains: topDomains,
+    };
+  }
+
+  async listAuditLogs(): Promise<AuditLogItem[]> {
+    const raw = await this.request<
+      | AuditLogItem[]
+      | {
+          items: Array<{
+            id: string;
+            actor_user_id?: string | null;
+            actor_label?: string;
+            actor_ip?: string;
+            action: string;
+            resource_type: string;
+            resource_id?: string;
+            before?: unknown;
+            after?: unknown;
+            before_summary?: string;
+            after_summary?: string;
+            created_at: string;
+          }>;
+        }
+    >('/audit');
+
+    const rows = Array.isArray(raw) ? raw : (raw?.items ?? []);
+    return rows.map((row) => {
+      if ('before_summary' in row && typeof row.before_summary === 'string') {
+        return row as AuditLogItem;
+      }
+      const serverRow = row as {
+        id: string;
+        actor_user_id?: string | null;
+        actor_label?: string;
+        actor_ip?: string;
+        action: string;
+        resource_type: string;
+        before?: unknown;
+        after?: unknown;
+        created_at: string;
+      };
+      return {
+        id: serverRow.id,
+        actor_label: serverRow.actor_label ?? serverRow.actor_user_id ?? 'Hệ thống',
+        actor_ip: serverRow.actor_ip ?? 'server-audit',
+        action: serverRow.action,
+        resource_type: serverRow.resource_type,
+        before_summary: formatJsonSummary(serverRow.before),
+        after_summary: formatJsonSummary(serverRow.after),
+        created_at: serverRow.created_at,
+      };
     });
   }
 
-  getReport(deviceId: string, period: 'daily' | 'weekly'): Promise<ReportSummary> {
-    return this.request<ReportSummary>(`/reports/${period}?device_id=${encodeURIComponent(deviceId)}`);
+  async getDeleteAllStatus(childId: string): Promise<DeleteAllStatus> {
+    try {
+      const raw = await this.request<{
+        items?: Array<{ resource_id?: string; created_at: string; after?: unknown }>;
+      }>('/audit?action=child.delete_all&limit=20');
+      const match = (raw.items ?? []).find((entry) => entry.resource_id === childId);
+      if (match) {
+        return {
+          status: 'server_deleted_pending_agent',
+          requested_at: match.created_at,
+          server_purged: true,
+          agent_cache_purged: false,
+          message:
+            'Đã ghi nhận xóa dữ liệu trên Server; kiểm tra lệnh DELETE_ALL_DATA để xác nhận Agent đã xóa cache cục bộ.',
+        };
+      }
+    } catch {
+      // Non-fatal: fall through to idle status if audit filter is unavailable.
+    }
+    return {
+      status: 'idle',
+      requested_at: null,
+      server_purged: false,
+      agent_cache_purged: false,
+      message: 'Chưa có yêu cầu xóa dữ liệu.',
+    };
   }
 
-  listAuditLogs(): Promise<AuditLogItem[]> {
-    return this.request<AuditLogItem[]>('/audit');
-  }
-
-  getDeleteAllStatus(childId: string): Promise<DeleteAllStatus> {
-    return this.request<DeleteAllStatus>(`/children/${childId}/data-deletion`);
-  }
-
-  requestDeleteAllChildData(childId: string): Promise<DeleteAllStatus> {
-    return this.request<DeleteAllStatus>(`/children/${childId}/data-deletion`, {
+  async requestDeleteAllChildData(childId: string): Promise<DeleteAllStatus> {
+    const res = await this.request<{
+      child_id: string;
+      status: string;
+      agent_cache_status: 'pending' | 'no_devices' | string;
+      command_ids: string[];
+      deleted_at: string;
+    }>(`/children/${childId}/delete-all`, {
       method: 'POST',
     });
+
+    const noDevices = res.agent_cache_status === 'no_devices';
+    return {
+      status: noDevices ? 'completed' : 'server_deleted_pending_agent',
+      requested_at: res.deleted_at,
+      server_purged: true,
+      agent_cache_purged: noDevices,
+      message: noDevices
+        ? 'Đã xóa toàn bộ dữ liệu trên Server (trẻ chưa có thiết bị ghép nên không cần lệnh xóa Agent).'
+        : `Đã xóa toàn bộ dữ liệu trên Server và đưa ${res.command_ids.length} lệnh DELETE_ALL_DATA vào hàng đợi cho Agent.`,
+    };
   }
 }
 
@@ -313,7 +1025,11 @@ export class HttpOgkClient implements OgkClient {
  */
 export class DemoOgkClient implements OgkClient {
   readonly mode: ApiMode = 'demo';
-  private state: DemoStoreState = createInitialDemoState();
+  private state: DemoStoreState;
+
+  constructor(options?: { startAuthenticated?: boolean }) {
+    this.state = createInitialDemoState(options?.startAuthenticated ?? false);
+  }
 
   setCsrfToken(_token: string | null): void {
     // Managed internally in demo store.
@@ -860,6 +1576,9 @@ export class DemoOgkClient implements OgkClient {
   }
 }
 
-export function createOgkClient(mode: ApiMode): OgkClient {
-  return mode === 'api' ? new HttpOgkClient() : new DemoOgkClient();
+export function createOgkClient(
+  mode: ApiMode,
+  options?: { startAuthenticated?: boolean },
+): OgkClient {
+  return mode === 'api' ? new HttpOgkClient() : new DemoOgkClient(options);
 }

@@ -1,43 +1,52 @@
 /**
  * dashboard/e2e/01-login.spec.ts
- * ==========================
- * T01: Password validation & login flow.
- *
- * Kiểm tra:
- * - Mật khẩu < 10 ký tự → hiển thị lỗi, không vào được dashboard
- * - Mật khẩu ≥ 10 ký tự → vào được Overview
- * - Demo mode toggle hoạt động
+ * ==============================
+ * T01: Login validation, mode switch, valid login/logout, child-view quick entry.
  */
 import { test, expect } from '@playwright/test';
 
-test.describe('Login flow', () => {
-  test('T01a: short password shows error', async ({ page }) => {
+test.describe('T01 — Login & Session Flow', () => {
+  test('T01a: password shorter than 10 chars is rejected and stays on login page', async ({ page }) => {
     await page.goto('/');
-    // Chờ form login xuất hiện
-    await page.waitForSelector('input[type="password"]', { timeout: 10000 });
-    await page.fill('input[type="password"]', 'short');
-    await page.click('button[type="submit"]');
-    // Phải có thông báo lỗi (không được vào dashboard)
-    const errorText = await page.locator('text=/ít nhất 10|mật khẩu/i').first().textContent({ timeout: 3000 }).catch(() => '');
-    // Hoặc form vẫn còn visible (chưa redirect)
-    const formStillVisible = await page.locator('input[type="password"]').isVisible();
-    expect(formStillVisible || errorText.length > 0).toBeTruthy();
+    const passwordInput = page.locator('input[type="password"]');
+    await expect(passwordInput).toBeVisible();
+
+    await passwordInput.fill('short');
+    await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+
+    await expect(page.getByRole('alert')).toContainText('ít nhất 10 ký tự');
+    await expect(passwordInput).toBeVisible();
+    await expect(page.getByRole('navigation')).toHaveCount(0);
   });
 
-  test('T01b: valid demo login → overview page', async ({ page }) => {
+  test('T01b: mode switch toggles between Demo and real API server cleanly', async ({ page }) => {
     await page.goto('/');
-    await page.waitForSelector('input[type="password"]', { timeout: 10000 });
-    // Click "Demo" mode nếu có
-    const demoBtn = page.locator('button', { hasText: /demo/i }).first();
-    if (await demoBtn.isVisible()) {
-      await demoBtn.click();
-    }
-    await page.fill('input[type="password"]', 'demo-password-ok');
-    await page.click('button[type="submit"]');
-    // Chờ sidebar hoặc overview xuất hiện
-    await page.waitForURL('**/', { timeout: 8000 }).catch(() => {});
-    // Kiểm tra có nội dung dashboard
-    const hasContent = await page.locator('nav, [data-testid="overview"], h1, h2').first().isVisible({ timeout: 5000 }).catch(() => false);
-    expect(hasContent).toBeTruthy();
+    const switchBtn = page.getByRole('button', { name: /Chuyển sang API Server thật/i });
+    await expect(switchBtn).toBeVisible();
+    await switchBtn.click();
+
+    await expect(page.getByText('Chế độ API Server thật (/api/v1, cookie HttpOnly + CSRF).')).toBeVisible();
+    await page.getByRole('button', { name: /Chuyển sang Chế độ Demo/i }).click();
+    await expect(page.getByText(/Chế độ Demo \/ Fixture/i).first()).toBeVisible();
+  });
+
+  test('T01c: valid demo login reaches Overview and logout returns to Login', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('input[type="password"]').fill('demo-password-ok');
+    await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+
+    await expect(page.getByRole('navigation')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Tổng quan — Bé An/i })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Đăng xuất' }).click();
+    await expect(page.locator('input[type="password"]')).toBeVisible();
+  });
+
+  test('T01d: child-view quick login opens read-only transparency view', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /Vào vai trò Trẻ xem/i }).click();
+
+    await expect(page.getByRole('status')).toContainText('Chế độ xem của trẻ');
+    await expect(page.getByRole('heading', { name: /Hôm nay em đã dùng gì/i })).toBeVisible();
   });
 });

@@ -1,76 +1,59 @@
 /**
  * dashboard/e2e/05-commands.spec.ts
- * ==============================
- * T10: Commands — LOCK_SESSION lifecycle.
- *
- * Kiểm tra QUAN TRỌNG (C06 invariant):
- * - Issue LOCK_SESSION → status hiển thị "queued" (KHÔNG phải "success")
- * - Advance to executed → chỉ lúc này mới xác nhận
- * - Test expired và failed paths
- *
- * Lý do: Không được hiện "success" toast trước khi agent gửi ACK `executed`.
+ * =================================
+ * T10: Command lifecycle (queued -> delivered -> executed | expired | failed).
+ * C06 invariant: NEVER show a "success/executed" toast before agent ACK `executed`.
  */
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
-test.describe('Commands & ACK', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/');
-    await page.waitForSelector('input[type="password"]', { timeout: 10000 });
-    const demoBtn = page.locator('button', { hasText: /demo/i }).first();
-    if (await demoBtn.isVisible()) await demoBtn.click();
-    await page.fill('input[type="password"]', 'demo-password-ok');
-    await page.click('button[type="submit"]');
-    await page.waitForTimeout(1500);
+test.describe('T10 — Remote Commands & ACK Invariants', () => {
+  test('T10a: LOCK_SESSION enters queued first without premature success toast', async ({
+    authedPage: page,
+  }) => {
+    await page.getByRole('button', { name: 'Điều khiển từ xa' }).click();
+    await expect(page.getByRole('heading', { name: /Điều khiển từ xa/i })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Khóa máy ngay' }).click();
+
+    const statusBanner = page.getByRole('status');
+    await expect(statusBanner).toContainText('trạng thái: queued');
+    await expect(statusBanner).toContainText('CHƯA thực thi');
+    await expect(statusBanner).not.toContainText(/thành công/i);
+
+    const firstRow = page.locator('tbody tr').first();
+    await expect(firstRow).toContainText('LOCK_SESSION');
+    await expect(firstRow).toContainText(/queued|Đang chờ/i);
+    await expect(firstRow).toContainText('Chưa có ACK');
   });
 
-  test('T10a: LOCK_SESSION shows queued first (no premature success)', async ({ page }) => {
-    const link = page.locator('a, button', { hasText: /lệnh|command/i }).first();
-    if (await link.isVisible()) {
-      await link.click();
-      await page.waitForTimeout(500);
-      // Tìm nút Lock / Khóa ngay
-      const lockBtn = page.locator('button', { hasText: /khóa|lock/i }).first();
-      if (await lockBtn.isVisible()) {
-        await lockBtn.click();
-        await page.waitForTimeout(500);
-        // Phải hiện "queued" hoặc "đang chờ" — KHÔNG phải "thành công" / "success"
-        const queuedEl = page.locator('text=/queued|đang chờ|đã gửi|pending/i').first();
-        const successEl = page.locator('text=/thành công|success ✅/i').first();
-        expect(await queuedEl.isVisible({ timeout: 2000 }).catch(() => false)).toBeTruthy();
-        // Tuyệt đối không có "thành công" trước khi executed
-        expect(await successEl.isVisible({ timeout: 500 }).catch(() => false)).toBeFalsy();
-      } else {
-        test.skip();
-      }
-    } else {
-      test.skip();
-    }
+  test('T10b: delivered != executed; ACK executed confirms LOCK_SESSION and sets manual lock', async ({
+    authedPage: page,
+  }) => {
+    await page.getByRole('button', { name: 'Điều khiển từ xa' }).click();
+    await page.getByRole('button', { name: 'Khóa máy ngay' }).click();
+
+    const firstRow = page.locator('tbody tr').first();
+    await firstRow.getByRole('button', { name: 'Agent nhận (delivered)' }).click();
+    await expect(firstRow).toContainText('DELIVERED_TO_AGENT');
+    await expect(firstRow).not.toContainText('SESSION_STATE_CONFIRMED');
+
+    await firstRow.getByRole('button', { name: 'ACK executed' }).click();
+    await expect(firstRow).toContainText('SESSION_STATE_CONFIRMED');
   });
 
-  test('T10b: advance to executed confirms command', async ({ page }) => {
-    const link = page.locator('a, button', { hasText: /lệnh|command/i }).first();
-    if (await link.isVisible()) {
-      await link.click();
-      await page.waitForTimeout(500);
-      const lockBtn = page.locator('button', { hasText: /khóa|lock/i }).first();
-      if (await lockBtn.isVisible()) {
-        await lockBtn.click();
-        await page.waitForTimeout(300);
-        // Click demo "advance" để simulate agent ACK
-        const advBtn = page.locator('button', { hasText: /advance|executed|thực thi/i }).first();
-        if (await advBtn.isVisible()) {
-          await advBtn.click();
-          await page.waitForTimeout(300);
-          const execEl = page.locator('text=/executed|đã thực thi/i').first();
-          expect(await execEl.isVisible({ timeout: 2000 }).catch(() => false)).toBeTruthy();
-        } else {
-          test.skip();
-        }
-      } else {
-        test.skip();
-      }
-    } else {
-      test.skip();
-    }
+  test('T10c: command can transition distinctly to expired and failed', async ({
+    authedPage: page,
+  }) => {
+    await page.getByRole('button', { name: 'Điều khiển từ xa' }).click();
+
+    await page.getByRole('button', { name: 'Gửi lệnh nghỉ 15p' }).click();
+    const expiredRow = page.locator('tbody tr').first();
+    await expiredRow.getByRole('button', { name: 'Hết hạn' }).click();
+    await expect(expiredRow).toContainText('EXPIRED_ON_AGENT');
+
+    await page.getByRole('button', { name: 'Gửi lệnh hủy khóa' }).click();
+    const failedRow = page.locator('tbody tr').first();
+    await failedRow.getByRole('button', { name: 'Thất bại' }).click();
+    await expect(failedRow).toContainText('IPC_UNAVAILABLE');
   });
 });

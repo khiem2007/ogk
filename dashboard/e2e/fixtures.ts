@@ -1,41 +1,28 @@
 /**
  * dashboard/e2e/fixtures.ts
- * =====================
- * Shared Playwright test fixtures cho OGK E2E suite.
+ * =========================
+ * Shared Playwright fixtures cho OGK E2E suite (C09).
  *
- * DemoPage fixture:
- * - Mở app ở chế độ Demo (VITE_API_MODE=demo)
- * - Đăng nhập tự động với tài khoản demo
- * - Trả về `page` đã authenticated sẵn
- *
- * Cách dùng trong spec:
- *   import { test, expect } from './fixtures';
- *   test('my test', async ({ authedPage }) => { ... });
+ * `authedPage`: mở Dashboard ở chế độ Demo, xác thực qua form Login thật
+ * (mật khẩu >= 10 ký tự), và chờ shell/sidebar hiển thị đầy đủ trước khi trả về.
  */
 
-import { test as base, expect, Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 
 export { expect };
 
 type OgkFixtures = {
-  /** Page đã đăng nhập sẵn vào demo account */
   authedPage: Page;
 };
 
 export const test = base.extend<OgkFixtures>({
   authedPage: async ({ page }, use) => {
-    // Vào trang login
     await page.goto('/');
-
-    // Điền thông tin demo
     const passwordInput = page.locator('input[type="password"]');
-    if (await passwordInput.isVisible()) {
-      await passwordInput.fill('demo-password-ok');
-      await page.locator('button[type="submit"]').click();
-      // Chờ sidebar xuất hiện (đã login)
-      await page.waitForSelector('nav', { timeout: 5000 }).catch(() => {});
-    }
-
+    await expect(passwordInput).toBeVisible({ timeout: 10_000 });
+    await passwordInput.fill('demo-password-ok');
+    await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+    await expect(page.getByRole('navigation')).toBeVisible({ timeout: 10_000 });
     await use(page);
   },
 });

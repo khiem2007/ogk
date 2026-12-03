@@ -230,3 +230,41 @@
 - Chưa có Docker CLI/Windows VM/lab: chưa xác minh Compose live, Nginx/TLS thực, tích hợp agent HTTPS pinning với sync, Windows service/DNS hoặc phép đo packet/network. Agent HTTPS transport hiện được test độc lập và chưa có call site nghiệp vụ.
 - Đã ghi giải thích demo TCP/HTTPS/application ACK và ma trận evidence T01/T02/T08–T11 trong `docs/evidence/A12-backend-review.md`. A12 còn phụ thuộc kết quả UI E2E/lab và handoff các phần TV2/TV3; không tuyên bố nghiệm thu toàn hệ thống.
 - Docker CLI is unavailable in this environment, and no deployment certificate/host was provisioned; image build, live Compose startup, Nginx TLS handshake, and real certificate-rotation test remain **not run**. Local TLS tests cover trusted/untrusted CA, hostname mismatch, correct/backup/wrong pin, and env-based client setup.
+
+
+## 2026-12-03 — TV3 hoàn thiện tích hợp API thật, nâng cấp Tray C05, sửa toàn bộ E2E C09 và bổ sung C10
+
+### Các hạng mục đã bổ sung & khắc phục (tracking chi tiết)
+
+1. **Đồng bộ Dashboard (`HttpOgkClient` & `App.tsx`) với FastAPI thật A03–A09 (C02–C04, C06–C08):**
+   - Sửa `dashboard/src/api/client.ts`: tự động đọc `X-CSRF-Token` từ response header và cookie `ogk_csrf`; gọi đúng `GET /api/v1/auth/children`; gửi đúng `{ child_id }` cho `POST /api/v1/enrollment-codes` (`extra="forbid"`); tính `connectivity` theo ngưỡng 180 giây của A06; thêm `serializePolicyForContract()` tuân thủ tuyệt đối `contracts/schemas/policy.schema.json` (`additionalProperties: false`) và hiển thị chữ ký `Ed25519`; gửi đủ `command_id`, `dedup_key`, `expires_at`, `payload` cho `POST /api/v1/devices/{id}/commands`; tính `week_start` luôn là Thứ 2 cho `GET /api/v1/reports/weekly`; giải mã phân trang `GET /api/v1/audit`; gọi đúng `POST /api/v1/children/{id}/delete-all`; parse đầy đủ lỗi FastAPI (`detail` string & structured `409 VERSION_CONFLICT` / `QUOTA_EXCEEDED`).
+   - Sửa `dashboard/src/App.tsx` & `AppsSchedulePage.tsx`: xử lý sạch quyền `child-view` (không gọi endpoint chỉ dành cho parent gây `403`), xử lý thiết bị mới chưa có policy (`404 POLICY_NOT_FOUND`), bỏ chuỗi giả SHA-256 toàn số 0, và khởi tạo `DemoOgkClient` ở trạng thái chưa đăng nhập mặc định (`startAuthenticated = false`) để khắc phục lỗi handoff A12.
+   - Bổ sung unit test cho `HttpOgkClient` & lockout `DemoOgkClient` trong `dashboard/src/utils/validation.test.ts` (**14 passed**).
+
+2. **Hoàn thiện PySide6 Tray (`agent/tray/`) & mở rộng kiểm thử (C05 / B08):**
+   - `agent/tray/ipc_client.py`: hỗ trợ **Windows Named Pipe** (`\\.\pipe\OpenGuardKidsIpc` qua `pywin32`), POSIX Unix socket và `mock`; giới hạn kích thước gói tin `4096` byte; kiểm tra NT2 đệ quy chặn `window_title`, `url`, `full_url`, `screenshot`, `keylog`, `device_token`, `access_token`, `refresh_token`; tạo message chuẩn `contracts/schemas/ipc_message.schema.json`.
+   - `agent/tray/models.py`: thêm `OfflineRequestStore` (SQLite) lưu bền vững yêu cầu offline qua restart; chuẩn hóa loại yêu cầu (`time_extension`, `app_exception`, `false_positive`); thêm trạng thái `online | degraded | offline` & kiểm tra telemetry quá hạn (`ADR-0001`); thêm `explain_reason_code()` hiển thị cả lý do và người đặt luật (`NT4`).
+   - `agent/tray/app.py`: trích xuất `ensure_tray_available()` fail-stop (`NT1`/`F5.7`); chuyển poll IPC sang `QThread` nền không làm đơ UI; chặn lỗi báo hết giờ giả trước khi nhận telemetry đầu tiên (`initialized=False`); đổi cảnh báo 10/5/1 phút & grace 60s sang non-blocking `showMessage`; từ chối nhập URL đầy đủ ở form báo chặn nhầm (`NT2`); thay stub thoát bằng `QInputDialog` xác thực qua IPC.
+   - Mở rộng `agent/tests/test_tray_state.py` lên **18 passed, 0 warnings** (bao gồm xác minh `jsonschema` Draft 2020-12 và kiểm thử vòng đời `OgkTrayApp` offscreen).
+
+3. **Sửa toàn bộ Playwright E2E (khắc phục 17/17 lỗi từ A12) & thêm Live API E2E (C09):**
+   - Viết lại toàn bộ `dashboard/e2e/fixtures.ts` và 7 spec `01` → `07`: loại bỏ 100% `test.skip()` và `.catch(() => false)`, bổ sung kiểm thử đầy đủ T01–T16 (kể cả lỗi mạng/khôi phục, mobile `390×844`, điều hướng phím `Tab`).
+   - Thêm `dashboard/e2e/08-live-api.spec.ts` chạy trực tiếp Firefox thật ↔ Vite proxy ↔ FastAPI thật + SQLite + Alembic + Ed25519 + CSRF cho cả `parent` và `child-view`.
+
+4. **Hoàn thiện tài liệu C10 & review chéo:**
+   - Tạo `docs/BaoCao.docx` (báo cáo tổng hợp đồ án, phân công & tỷ trọng, kết quả kiểm thử thật và giới hạn trung thực), `demo/README.md` (kịch bản & shot list quay video 5–7 phút), `docs/evidence/C05-tray-tests.md`.
+   - Cập nhật `README.md` (hướng dẫn cài & chạy máy sạch ≤15 phút), `dashboard/README.md`, `agent/tray/README.md`, `dashboard/e2e/README.md`, `docs/evidence/C01`, `C02`, `C09`, `docs/PRIVACY.md`, `docs/THREATMODEL.md`, `docs/DECISIONS.md`, `docs/adr/ADR-0001` & `ADR-0002` (ghi nhận review TV3), `docs/REQUIREMENTS_TRACEABILITY.md`, `docs/AI_USAGE.md`.
+
+### Kết quả kiểm chứng toàn diện 2026-12-03
+
+- **Python (`server/tests` + `agent/tests`):** `pytest server/tests agent/tests -q` — **168 passed, 0 failed** (gồm **18/18** tray tests, T01–T02, T08–T11, DNS proxy & TLS pinning).
+- **Dashboard Unit & Build:** `npm --prefix dashboard test` — **14 passed**; `npm run typecheck` — **0 errors**; `npm run build` — **PASS (322.71 kB)**.
+- **Playwright E2E (Demo — Firefox 159.0):** `npx playwright test --reporter=list` — **22 passed, 0 failed, 0 skipped (20.4s)**.
+- **Playwright E2E (Live FastAPI API):** `VITE_API_MODE=api npx playwright test --reporter=list` — **1 passed (8 chặng liên hoàn trong 3.3s)**.
+- **Structure & Compile:** `python scripts/check_structure.py` — **PASS**; `compileall` — **PASS**.
+
+### Hạng mục còn phụ thuộc môi trường Lab / Windows VM (không thuộc lỗi mã TV3)
+
+- `demo/video.mp4` chưa quay hình cuối (cần Windows VM đóng gói B10 từ TV2 để quay đủ Service + DNS thật; kịch bản sẵn sàng tại `demo/README.md`).
+- `docs/BaoCaoKyThuatMang.pdf` (M1–M6) chưa xuất PDF cuối vì còn chờ số đo thực tế ≥30 mẫu và ảnh Wireshark trên Windows VM từ TV1/TV2.
+- Endpoint `POST /api/v1/children` và `PATCH /api/v1/children/{id}` chưa được mở phía backend TV1 (UI đã xử lý thông báo rõ ràng `ENDPOINT_NOT_IMPLEMENTED` thay vì lỗi 404 khó hiểu).

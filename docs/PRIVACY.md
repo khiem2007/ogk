@@ -1,6 +1,6 @@
 # Quyền riêng tư và tối thiểu dữ liệu
 
-Trạng thái: **bản thiết kế ban đầu; phải cập nhật theo schema thực tế trước khi nộp**.
+Trạng thái: **đã đồng bộ với schema thực tế A01–A12 & C01–C10 ngày 03/12/2026** (retention 90 ngày, redaction audit, NT2 Tray IPC guard và nút xóa dữ liệu 2 bước đã được kiểm thử tự động trên server + Live API E2E; phần xóa cache cục bộ trên Windows Service thật còn chờ nghiệm thu VM B05–B10).
 
 OpenGuard Kids là công cụ đồng hành minh bạch, không phải phần mềm theo dõi lén. Không thu thập URL đầy đủ, tiêu đề cửa sổ, nội dung gõ phím, tin nhắn/email/tài liệu, ảnh chụp màn hình, webcam hoặc nội dung trang.
 

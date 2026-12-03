@@ -181,7 +181,7 @@ export function AppsSchedulePage({
       app_id: crypto.randomUUID(),
       display_name: newAppName.trim() || exe,
       executable_name: exe,
-      executable_sha256: sha || '0'.repeat(64),
+      executable_sha256: sha,
       category: newAppCategory,
       decision: 'block',
     };
@@ -474,7 +474,7 @@ export function AppsSchedulePage({
                     </td>
                     <td>
                       <code style={{ fontSize: '0.75rem' }}>
-                        {app.executable_sha256.slice(0, 16)}…
+                        {app.executable_sha256 ? `${app.executable_sha256.slice(0, 16)}…` : 'Chưa gắn hash'}
                       </code>
                     </td>
                     <td>
