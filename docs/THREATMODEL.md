@@ -1,6 +1,6 @@
 # Threat model OpenGuard Kids
 
-Trạng thái: **bản STRIDE ban đầu; cần cập nhật theo implementation và checklist ASVS trước release**.
+Trạng thái: **đã cập nhật theo kiểm chứng tự động A01–A12, B02–B09 core và C01–C10 ngày 03/12/2026** (các mục Windows VM ACL/DPAPI và Docker/Nginx live giữ nguyên trạng thái chưa đánh dấu cho tới khi nghiệm thu lab).
 
 Tài sản cần bảo vệ: danh tính gia đình/trẻ, device secret, policy, usage metadata, audit log, lệnh khẩn, DNS gốc và ranh giới quyền giữa parent/child/admin/LocalSystem.
 
@@ -23,14 +23,14 @@ Tài sản cần bảo vệ: danh tính gia đình/trẻ, device secret, policy,
 
 - [x] Mọi API ghi có CSRF; cookie HttpOnly/Secure/SameSite=Lax, session 12 giờ và logout server-side.
 - [x] Password Argon2id/scrypt, ≥10 ký tự; 5 lần sai khóa 15 phút; rate limit theo `(email, IP)`.
-- [ ] Mọi query theo `owner_id`/scope; không dựa vào việc ẩn nút UI.
+- [x] Mọi query theo `owner_id`/scope; không dựa vào việc ẩn nút UI (đã có integration test IDOR backend A03–A09 + live `child-view` E2E C09).
 - [x] Enrollment/access/refresh secret không lưu plaintext; enrollment verifier dùng HMAC pepper từ environment, device token lưu hash.
-- [ ] Secret không log/hardcode; credential agent local dùng DPAPI/ACL.
-- [ ] Payload/event/IPC có schema, allowlist, giới hạn kích thước và timestamp/replay guard.
+- [ ] Secret không log/hardcode; credential agent local dùng DPAPI/ACL (server/Nginx đã xác minh; DPAPI/ACL agent Windows chờ B06/B10 VM).
+- [x] Payload/event/IPC có schema, allowlist, giới hạn kích thước (4096 byte IPC, batch ≤100 event) và timestamp/replay guard (đã xác minh ở server tests, `spike_ipc_pipe.py` và `test_tray_state.py`).
 - [x] Enrollment replay/refresh replay/access expiry/device revoke có negative test.
 - [x] Policy integrity và TLS pinning có negative test.
-- [ ] Không chế độ ẩn; nếu không thể hiện tray icon thì agent tự dừng an toàn và ghi lỗi tối thiểu.
-- [ ] Privacy/retention/delete-all được kiểm thử trên server và agent cache.
+- [x] Không chế độ ẩn; nếu không thể hiện tray icon thì agent tự dừng an toàn (`ensure_tray_available` / `test_tray_state.py`; còn cần kiểm chứng live trên Windows VM B05/B08).
+- [ ] Privacy/retention/delete-all được kiểm thử trên server và agent cache (server retention/delete-all + Live API E2E đã pass; xóa cache Windows service thật chờ B10 VM).
 
 ## A11 — TLS and certificate pinning
 

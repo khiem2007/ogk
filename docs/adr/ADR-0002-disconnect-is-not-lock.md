@@ -1,6 +1,6 @@
 # ADR-0002: WTS disconnect không đồng nghĩa khóa màn hình (D04)
 
-- Trạng thái: **Proposed — nhánh API đã được cài đặt, hành vi cần kiểm chứng Windows VM**
+- Trạng thái: **Proposed — TV3 đã review UI/Command ACK `delivered ≠ executed` (2026-12-03); còn chờ kiểm chứng Windows VM**
 - Ngày: 2026-11-02
 - Chủ trì: TV2
 

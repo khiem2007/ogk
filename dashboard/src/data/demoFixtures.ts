@@ -137,14 +137,14 @@ function makeDefaultPolicy(timezone: string): PolicyDocument {
   };
 }
 
-export function createInitialDemoState(): DemoStoreState {
+export function createInitialDemoState(startAuthenticated = false): DemoStoreState {
   const nowIso = '2026-11-26T16:10:00Z';
   const anPolicy = makeDefaultPolicy('Asia/Ho_Chi_Minh');
   const minhPolicy = makeDefaultPolicy('Asia/Ho_Chi_Minh');
   minhPolicy.quotas.total_daily_seconds = 5400;
 
   return {
-    currentUser: DEMO_PARENT_USER,
+    currentUser: startAuthenticated ? { ...DEMO_PARENT_USER } : null,
     failedLoginAttempts: 0,
     lockedUntilMs: null,
     simulateNetworkError: false,
@@ -204,7 +204,7 @@ export function createInitialDemoState(): DemoStoreState {
         device_id: DEVICE_AN_ID,
         policy_version: 3,
         issued_at: '2026-11-26T15:00:00Z',
-        integrity_tag: 'hmac-sha256:demo-verified-v3-a3e1f4d0',
+        integrity_tag: 'Ed25519:demo-key-1:verified-v3-a3e1f4d0',
         policy: anPolicy,
       },
       [DEVICE_MINH_ID]: {
@@ -212,7 +212,7 @@ export function createInitialDemoState(): DemoStoreState {
         device_id: DEVICE_MINH_ID,
         policy_version: 2,
         issued_at: '2026-11-26T14:20:00Z',
-        integrity_tag: 'hmac-sha256:demo-pending-v2-b4f2e5e1',
+        integrity_tag: 'Ed25519:demo-key-1:pending-v2-b4f2e5e1',
         policy: minhPolicy,
       },
     },

@@ -25,26 +25,31 @@ npm run dev
 |----------|--------|----------|
 | `VITE_API_MODE` | `demo` (không cần server) hoặc `api` (kết nối thật) | `demo` |
 
-## Chạy Unit Tests (Vitest)
+## Chạy Unit Tests (Vitest) & Typecheck
 
 ```bash
 npm test
-# Dự kiến: 9+ tests PASS
+# Kết quả thực tế: 14 passed (validation 7×48, catalog 215 domains, DemoOgkClient & HttpOgkClient)
+npm run typecheck
 ```
 
 ## Build Production
 
 ```bash
 npm run build
-# Output: dist/ (~282 kB JS, ~87 kB gzip)
+# Output: dist/ (~323 kB JS, ~91 kB gzip)
 ```
 
-## Chạy E2E Tests (Playwright)
+## Chạy E2E Tests (Playwright — Firefox)
 
 ```bash
-# Từ thư mục gốc dự án
-cd dashboard && npx playwright test
-# Hoặc với HTML report:
+# 22 ca E2E chế độ Demo (Vite tự khởi động trên 127.0.0.1:5173)
+cd dashboard && npx playwright test --reporter=list
+
+# E2E tích hợp trực tiếp với FastAPI thật của TV1 (cần server chạy ở 127.0.0.1:8000)
+VITE_API_MODE=api npx playwright test --reporter=list
+
+# Hoặc xem HTML report:
 npx playwright test --reporter=html
 ```
 

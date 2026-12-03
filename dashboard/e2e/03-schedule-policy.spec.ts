@@ -1,58 +1,53 @@
 /**
  * dashboard/e2e/03-schedule-policy.spec.ts
- * =====================================
- * T03: Schedule 7×48 matrix & policy version conflict.
- *
- * Kiểm tra:
- * - Cross-midnight overlap → error
- * - Save policy → version increment
- * - 409 version conflict handled gracefully
+ * ========================================
+ * T03: Schedule 7x48 matrix (336 cells), validation, save version bump & 409 conflict.
  */
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
-test.describe('Schedule & Policy', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/');
-    await page.waitForSelector('input[type="password"]', { timeout: 10000 });
-    const demoBtn = page.locator('button', { hasText: /demo/i }).first();
-    if (await demoBtn.isVisible()) await demoBtn.click();
-    await page.fill('input[type="password"]', 'demo-password-ok');
-    await page.click('button[type="submit"]');
-    await page.waitForTimeout(1500);
+test.describe('T03 — Schedule 7×48 & Policy Versioning', () => {
+  test('T03a: renders 336 matrix cells, rejects cross-midnight & overlap, saves new version', async ({
+    authedPage: page,
+  }) => {
+    await page.getByRole('button', { name: 'Ứng dụng & Khung giờ' }).click();
+    await expect(page.getByRole('grid', { name: /Ma trận lịch 7 ngày nhân 48 slot/i })).toBeVisible();
+
+    const cells = page.locator('.matrix-cell');
+    await expect(cells).toHaveCount(336);
+
+    // Cross-midnight slot must be rejected
+    await page.getByLabel('Giờ bắt đầu').fill('22:00');
+    await page.getByLabel('Giờ kết thúc').fill('06:00');
+    await page.getByRole('button', { name: 'Thêm khung giờ' }).click();
+    await expect(page.getByRole('alert')).toContainText('qua nửa đêm');
+
+    // Overlapping slot on Monday (default 08:00-20:00) must be rejected
+    await page.getByLabel('Giờ bắt đầu').fill('18:00');
+    await page.getByLabel('Giờ kết thúc').fill('21:00');
+    await page.getByRole('button', { name: 'Thêm khung giờ' }).click();
+    await expect(page.getByRole('alert')).toContainText('bị trùng');
+
+    // Valid non-overlapping slot on Monday 20:30-21:30 succeeds and saves v3 -> v4
+    await page.getByLabel('Giờ bắt đầu').fill('20:30');
+    await page.getByLabel('Giờ kết thúc').fill('21:30');
+    await page.getByRole('button', { name: 'Thêm khung giờ' }).click();
+    await expect(page.getByRole('alert')).toContainText('Đã thêm khung');
+
+    await page.getByRole('button', { name: /Lưu chính sách \(từ v3\)/i }).click();
+    await expect(page.getByRole('button', { name: /Lưu chính sách \(từ v4\)/i })).toBeVisible();
   });
 
-  test('T03a: schedule page loads 7×48 grid', async ({ page }) => {
-    const link = page.locator('a, button', { hasText: /lịch|schedule|apps|ứng dụng/i }).first();
-    if (await link.isVisible()) {
-      await link.click();
-      await page.waitForTimeout(500);
-      // Matrix phải có nhiều cells (7 ngày × 48 slot = 336)
-      const cells = page.locator('[data-slot], .matrix-cell, td, [class*="slot"]');
-      const count = await cells.count();
-      // Chấp nhận ≥ 10 cells (có thể render khác nhau)
-      expect(count).toBeGreaterThan(10);
-    } else {
-      test.skip();
-    }
-  });
+  test('T03b: stale policy save triggers 409 VERSION_CONFLICT without overwriting', async ({
+    authedPage: page,
+  }) => {
+    await page.getByRole('button', { name: 'Ứng dụng & Khung giờ' }).click();
+    await expect(page.getByRole('button', { name: /Lưu chính sách \(từ v3\)/i })).toBeVisible();
 
-  test('T03b: version conflict (409) shows user-friendly message', async ({ page }) => {
-    const link = page.locator('a, button', { hasText: /lịch|schedule|apps/i }).first();
-    if (await link.isVisible()) {
-      await link.click();
-      await page.waitForTimeout(500);
-      // Click demo version bump để tạo conflict
-      const conflictBtn = page.locator('button', { hasText: /conflict|xung đột|version|phiên bản/i }).first();
-      if (await conflictBtn.isVisible()) {
-        await conflictBtn.click();
-        await page.waitForTimeout(300);
-        const msgEl = page.locator('text=/conflict|xung đột|409|version/i').first();
-        expect(await msgEl.isVisible({ timeout: 2000 }).catch(() => false)).toBeTruthy();
-      } else {
-        test.skip();
-      }
-    } else {
-      test.skip();
-    }
+    await page.getByRole('button', { name: /test 409 Conflict/i }).click();
+    await expect(page.getByRole('alert')).toContainText('409 VERSION_CONFLICT');
+
+    // Attempting to save from stale v3 must return conflict error
+    await page.getByRole('button', { name: /Lưu chính sách \(từ v3\)/i }).click();
+    await expect(page.getByRole('alert')).toContainText('đã tăng lên v4');
   });
 });

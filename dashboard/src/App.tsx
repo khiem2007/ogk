@@ -85,7 +85,13 @@ export function App() {
   };
 
   const loadDeviceScopedData = useCallback(
-    async (activeClient: OgkClient, childId: string, deviceId: string, period: 'daily' | 'weekly') => {
+    async (
+      activeClient: OgkClient,
+      childId: string,
+      deviceId: string,
+      period: 'daily' | 'weekly',
+      role?: UserRole,
+    ) => {
       const [reqs, audits, del] = await Promise.all([
         activeClient.listRequests(),
         activeClient.listAuditLogs(),
@@ -104,14 +110,48 @@ export function App() {
       setDeleteStatus(del);
 
       if (deviceId) {
+        const readOnlyChild = role === 'child-view';
+        const policyPromise = readOnlyChild
+          ? Promise.resolve<PolicySnapshotResponse | null>(null)
+          : activeClient.getPolicy(deviceId).catch((err: unknown) => {
+              if (
+                typeof err === 'object' &&
+                err !== null &&
+                'status' in err &&
+                (err as { status: number }).status === 404
+              ) {
+                return null;
+              }
+              throw err;
+            });
+        const commandsPromise = readOnlyChild
+          ? Promise.resolve<CommandItem[]>([])
+          : activeClient.listCommands(deviceId);
+        const reportPromise = activeClient.getReport(deviceId, period);
+
         const [pol, cmds, rep] = await Promise.all([
-          activeClient.getPolicy(deviceId),
-          activeClient.listCommands(deviceId),
-          activeClient.getReport(deviceId, period),
+          policyPromise,
+          commandsPromise,
+          reportPromise,
         ]);
         setPolicySnapshot(pol);
         setCommands(cmds);
         setReport(rep);
+
+        if (pol && activeClient.mode === 'api') {
+          setDevices((prev) =>
+            prev.map((d) =>
+              d.id === deviceId
+                ? {
+                    ...d,
+                    server_policy_version: pol.policy_version,
+                    manual_lock: pol.policy.manual_lock,
+                    policy_integrity_status: pol.signature ? 'verified' : d.policy_integrity_status,
+                  }
+                : d,
+            ),
+          );
+        }
       } else {
         setPolicySnapshot(null);
         setCommands([]);
@@ -122,7 +162,12 @@ export function App() {
   );
 
   const refreshAll = useCallback(
-    async (activeClient: OgkClient, preferredChildId?: string, preferredDeviceId?: string) => {
+    async (
+      activeClient: OgkClient,
+      preferredChildId?: string,
+      preferredDeviceId?: string,
+      activeRole?: UserRole,
+    ) => {
       setGlobalError(null);
       try {
         const [kids, devs] = await Promise.all([
@@ -143,12 +188,18 @@ export function App() {
           '';
         setSelectedDeviceId(nextDeviceId);
 
-        await loadDeviceScopedData(activeClient, nextChildId, nextDeviceId, reportPeriod);
+        await loadDeviceScopedData(
+          activeClient,
+          nextChildId,
+          nextDeviceId,
+          reportPeriod,
+          activeRole ?? user?.role,
+        );
       } catch (err) {
         setGlobalError(err instanceof Error ? err.message : 'Lỗi tải dữ liệu từ server.');
       }
     },
-    [loadDeviceScopedData, reportPeriod, selectedChildId, selectedDeviceId],
+    [loadDeviceScopedData, reportPeriod, selectedChildId, selectedDeviceId, user?.role],
   );
 
   useEffect(() => {
@@ -160,7 +211,7 @@ export function App() {
         if (!active) return;
         setUser(me);
         if (me) {
-          await refreshAll(client);
+          await refreshAll(client, undefined, undefined, me.role);
         }
       } catch (err) {
         if (!active) return;
@@ -196,7 +247,7 @@ export function App() {
     setSelectedDeviceId(nextDev);
     setGlobalError(null);
     try {
-      await loadDeviceScopedData(client, nextChildId, nextDev, reportPeriod);
+      await loadDeviceScopedData(client, nextChildId, nextDev, reportPeriod, user?.role);
     } catch (err) {
       setGlobalError(err instanceof Error ? err.message : 'Không tải được dữ liệu trẻ.');
     }
@@ -206,7 +257,7 @@ export function App() {
     setSelectedDeviceId(nextDeviceId);
     setGlobalError(null);
     try {
-      await loadDeviceScopedData(client, selectedChildId, nextDeviceId, reportPeriod);
+      await loadDeviceScopedData(client, selectedChildId, nextDeviceId, reportPeriod, user?.role);
     } catch (err) {
       setGlobalError(err instanceof Error ? err.message : 'Không tải được dữ liệu thiết bị.');
     }
@@ -228,7 +279,10 @@ export function App() {
     try {
       const loggedIn = await client.login(email, password);
       setUser(loggedIn);
-      await refreshAll(client);
+      if (loggedIn.role === 'child-view') {
+        setActiveTab('reports');
+      }
+      await refreshAll(client, undefined, undefined, loggedIn.role);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Đăng nhập thất bại.');
     }
@@ -242,7 +296,7 @@ export function App() {
     if (role === 'child-view') {
       setActiveTab('reports');
     }
-    await refreshAll(client);
+    await refreshAll(client, undefined, undefined, switched.role);
   }
 
   async function handleLogout() {
@@ -279,7 +333,7 @@ export function App() {
           <span className="pill pill-public">Đang chạy công khai</span>
           <span className={`pill ${apiMode === 'demo' ? 'pill-demo' : 'pill-api'}`}>
             {apiMode === 'demo'
-              ? 'Chế độ Demo / Fixture (chưa kết nối API TV1)'
+              ? 'Chế độ Demo / Fixture (dữ liệu mô phỏng cục bộ)'
               : 'API Server (/api/v1)'}
           </span>
           {user && (

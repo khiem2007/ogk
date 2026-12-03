@@ -1,64 +1,49 @@
 /**
  * dashboard/e2e/02-children-pairing.spec.ts
- * ======================================
- * T02: Child profile & enrollment code.
- *
- * Kiểm tra:
- * - Tạo child profile → enrollment code 8 ký tự xuất hiện
- * - Code expire → hiển thị lỗi (T02 expired code)
- * - Demo claim simulation
+ * =========================================
+ * T02: Child profile isolation, 8-char enrollment code, expiry & one-time use.
  */
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
-test.describe('Children & Device Pairing', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/');
-    await page.waitForSelector('input[type="password"]', { timeout: 10000 });
-    const demoBtn = page.locator('button', { hasText: /demo/i }).first();
-    if (await demoBtn.isVisible()) await demoBtn.click();
-    await page.fill('input[type="password"]', 'demo-password-ok');
-    await page.click('button[type="submit"]');
-    await page.waitForTimeout(1500);
+test.describe('T02 — Children & Device Pairing', () => {
+  test('T02a: create child profile and generate 8-char enrollment code', async ({ authedPage: page }) => {
+    await page.getByRole('button', { name: 'Trẻ & Thiết bị' }).click();
+    await expect(page.getByRole('heading', { name: 'Hồ sơ trẻ trong gia đình' })).toBeVisible();
+
+    await page.getByLabel('Tên hồ sơ trẻ mới').fill('Bé Lan (E2E)');
+    await page.getByRole('button', { name: 'Tạo hồ sơ trẻ' }).click();
+    await expect(page.getByRole('alert')).toContainText('Đã tạo hồ sơ trẻ mới');
+    await expect(page.getByRole('listitem').filter({ hasText: 'Bé Lan (E2E)' })).toBeVisible();
+
+    await page.getByLabel('Tên thiết bị cần ghép').fill('PC-E2E-01');
+    await page.getByRole('button', { name: 'Tạo mã ghép' }).click();
+
+    const alertText = await page.getByRole('alert').textContent();
+    expect(alertText).toMatch(/[A-HJ-NP-Z2-9]{8}/);
   });
 
-  test('T02a: enrollment code is 8 chars', async ({ page }) => {
-    // Điều hướng đến trang Children/Devices
-    const link = page.locator('a, button', { hasText: /trẻ|thiết bị|children|devices|cấu hình/i }).first();
-    if (await link.isVisible()) await link.click();
-    await page.waitForTimeout(500);
+  test('T02b: expired enrollment code is rejected with clear error', async ({ authedPage: page }) => {
+    await page.getByRole('button', { name: 'Trẻ & Thiết bị' }).click();
+    await page.getByRole('button', { name: 'Tạo mã ghép' }).click();
 
-    // Click nút generate code
-    const genBtn = page.locator('button', { hasText: /tạo mã|enrollment|mã đăng ký|generate/i }).first();
-    if (await genBtn.isVisible()) {
-      await genBtn.click();
-      await page.waitForTimeout(500);
-      // Tìm code hiển thị (8 ký tự alphanumeric)
-      const codeEl = page.locator('text=/[A-Z0-9]{8}/').first();
-      const codeText = await codeEl.textContent({ timeout: 3000 }).catch(() => '');
-      // Code phải có 8 ký tự (có thể nằm trong chuỗi dài hơn)
-      expect(/[A-Z0-9]{8}/.test(codeText)).toBeTruthy();
-    } else {
-      // Trang chưa render → pass với skip
-      test.skip();
-    }
+    await page.getByRole('button', { name: 'Đánh dấu mã hết hạn' }).click();
+    await expect(page.getByRole('alert')).toContainText('hết hạn');
+
+    await page.getByRole('button', { name: 'Mô phỏng Agent ghép bằng mã' }).click();
+    await expect(page.getByRole('alert')).toContainText('quá hạn 10 phút');
   });
 
-  test('T02b: expired code shows error', async ({ page }) => {
-    const link = page.locator('a, button', { hasText: /trẻ|thiết bị|children|devices/i }).first();
-    if (await link.isVisible()) await link.click();
-    await page.waitForTimeout(500);
+  test('T02c: valid enrollment code succeeds once and rejects replay', async ({ authedPage: page }) => {
+    await page.getByRole('button', { name: 'Trẻ & Thiết bị' }).click();
+    await page.getByLabel('Tên thiết bị cần ghép').fill('PC-OneTime-E2E');
+    await page.getByRole('button', { name: 'Tạo mã ghép' }).click();
 
-    // Click nút demo expire
-    const expireBtn = page.locator('button', { hasText: /expire|hết hạn/i }).first();
-    if (await expireBtn.isVisible()) {
-      await expireBtn.click();
-      await page.waitForTimeout(300);
-      // Phải hiện thông báo lỗi hoặc "hết hạn"
-      const errEl = page.locator('text=/hết hạn|expired|lỗi|error/i').first();
-      const errVisible = await errEl.isVisible({ timeout: 2000 }).catch(() => false);
-      expect(errVisible).toBeTruthy();
-    } else {
-      test.skip();
-    }
+    await page.getByRole('button', { name: 'Mô phỏng Agent ghép bằng mã' }).click();
+    await expect(page.getByRole('alert')).toContainText('Ghép thiết bị thành công');
+    await expect(page.getByRole('cell', { name: /PC-OneTime-E2E/ })).toBeVisible();
+
+    // Replay same code must be rejected (T02 one-time consumption)
+    await page.getByRole('button', { name: 'Mô phỏng Agent ghép bằng mã' }).click();
+    await expect(page.getByRole('alert')).toContainText('chỉ dùng một lần');
   });
 });

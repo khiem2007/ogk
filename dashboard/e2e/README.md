@@ -2,58 +2,43 @@
 
 ## Yêu cầu
 
-- Node.js 18+, npm
-- Firefox (đã có sẵn tại `/usr/bin/firefox`)
-- Dashboard dependencies đã install (`cd dashboard && npm install`)
-
-## Cài đặt Playwright
-
-```bash
-cd dashboard
-npm install --save-dev @playwright/test
-npx playwright install firefox
-```
+- Node.js 20+, npm
+- Dashboard dependencies (`cd dashboard && npm ci`)
+- Playwright Firefox (`npx playwright install firefox`)
 
 ## Chạy E2E Tests
 
-```bash
-# Từ thư mục dashboard (Vite server tự khởi động)
-npx playwright test
+```powershell
+cd dashboard
 
-# Với HTML report
-npx playwright test --reporter=html
-open playwright-report/index.html
+# 1. Chạy toàn bộ 22 test cases chế độ Demo (Vite tự khởi động trên 127.0.0.1:5173)
+npx playwright test --reporter=list
 
-# Chạy 1 file cụ thể
-npx playwright test e2e/01-login.spec.ts
+# 2. Chạy E2E tích hợp trực tiếp với FastAPI backend thật của TV1 (cần FastAPI ở 127.0.0.1:8000)
+$env:VITE_API_MODE='api'
+npx playwright test --reporter=list
+
+# Xem báo cáo HTML
+npx playwright show-report
 ```
 
 ## Cấu hình
 
-Xem: [`dashboard/playwright.config.ts`](../playwright.config.ts)
-- baseURL: `http://localhost:5173`
-- Browser: Firefox only
-- `VITE_API_MODE=demo` (không cần backend)
-- Screenshot on failure
+Xem [`dashboard/playwright.config.ts`](../playwright.config.ts):
+- `baseURL`: `http://127.0.0.1:5173`
+- Browser: Firefox (headless)
+- Chế độ mặc định (`VITE_API_MODE=demo`): chạy 7 file (`01` → `07`, tổng 22 ca, **0 skipped**, không bỏ qua assertion)
+- Chế độ tích hợp (`VITE_API_MODE=api`): chạy `08-live-api.spec.ts` kiểm chứng toàn luồng thật với FastAPI + SQLite + Ed25519 + CSRF
 
-## Danh sách Test Cases
+## Danh sách Test Cases (22 Demo + 1 Live API)
 
-| File | Test ID | Mô tả |
-|------|---------|--------|
-| `01-login.spec.ts` | T01a | Password < 10 chars → error |
-| `01-login.spec.ts` | T01b | Valid login → overview |
-| `02-children-pairing.spec.ts` | T02a | Enrollment code 8-char |
-| `02-children-pairing.spec.ts` | T02b | Expired code → error |
-| `03-schedule-policy.spec.ts` | T03a | 7×48 matrix loads |
-| `03-schedule-policy.spec.ts` | T03b | 409 conflict handled |
-| `04-requests.spec.ts` | T09a | Approve → status approved |
-| `04-requests.spec.ts` | T09b | Double-approve → error (atomic) |
-| `05-commands.spec.ts` | T10a | LOCK → queued (no premature success) |
-| `05-commands.spec.ts` | T10b | Advance → executed confirmed |
-| `06-webfilter.spec.ts` | T11a | 200+ domain entries |
-| `06-webfilter.spec.ts` | T11b | NT6 protected domain locked |
-| `06-webfilter.spec.ts` | T11c | SafeSearch unverified warning |
-| `07-reports-childview.spec.ts` | T12 | Child-view hides edit buttons |
-| `07-reports-childview.spec.ts` | T13 | Delete-all 2-step confirm |
-| `07-reports-childview.spec.ts` | T14 | Mobile 390×844 no overflow |
-| `07-reports-childview.spec.ts` | T15 | Tab keyboard navigation |
+| File | Test IDs | Mô tả |
+|------|----------|-------|
+| `01-login.spec.ts` | T01a–T01d | Mật khẩu < 10 ký tự bị chặn; chuyển Demo/API; đăng nhập → Overview → đăng xuất; vào nhanh `child-view` |
+| `02-children-pairing.spec.ts` | T02a–T02c | Tạo hồ sơ trẻ & mã ghép 8 ký tự; mã hết hạn bị từ chối; ghép 1 lần thành công & từ chối dùng lại |
+| `03-schedule-policy.spec.ts` | T03a–T03b | Ma trận 7×48 (đủ 336 ô), chặn qua nửa đêm & trùng giờ, lưu tăng phiên bản; xử lý xung đột `409 VERSION_CONFLICT` |
+| `04-requests.spec.ts` | T09a–T09b | Duyệt yêu cầu atomic (`pending → approved`, xóa nút duyệt tránh duyệt trùng); từ chối báo chặn nhầm |
+| `05-commands.spec.ts` | T10a–T10c | `LOCK_SESSION` vào `queued` (không toast thành công sớm); `delivered ≠ executed` → `SESSION_STATE_CONFIRMED`; `expired` & `failed` |
+| `06-webfilter.spec.ts` | T11a–T11c | Bảng 215 miền / 6 nhóm + tìm kiếm & lọc; NT6 khóa cứng `tongdai111.vn`; cảnh báo SafeSearch chưa xác minh lab |
+| `07-reports-childview.spec.ts` | T12–T16 | `child-view` NT5 ẩn toàn bộ thao tác sửa; Delete-all 2 bước + purge; mô phỏng lỗi mạng & khôi phục; mobile `390×844` không tràn ngang; điều hướng phím `Tab` |
+| `08-live-api.spec.ts` | Live API | 8 chặng liên hoàn trực tiếp với FastAPI thật của TV1 (Login/CSRF, Enrollment, Policy Ed25519 v1→v2, Request Approve, Command `LOCK_SESSION`, Reports/Audit, `child-view`, Delete-all) |
