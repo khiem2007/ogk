@@ -8,7 +8,7 @@ from server.app.db.session import get_db_session
 from server.app.models.entities import AuthSession, User
 
 
-async def get_current_user(
+def get_current_user(
     request: Request,
     db: Session = Depends(get_db_session),
 ) -> User:

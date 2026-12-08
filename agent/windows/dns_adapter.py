@@ -63,6 +63,13 @@ def load_backup(path: Path) -> DNSState:
     )
 
 
+def same_configuration(actual: DNSState, expected: DNSState) -> bool:
+    """DHCP-supplied addresses may legitimately change while DNS is managed."""
+    return actual.adapter_guid==expected.adapter_guid and all(
+        current.mode==original.mode and (original.mode=='dhcp' or current.servers==original.servers)
+        for current,original in ((actual.ipv4,expected.ipv4),(actual.ipv6,expected.ipv6)))
+
+
 def activate_loopback(driver: DNSDriver, adapter_guid: str, backup_path: Path) -> None:
     """Back up before changing DNS; restore exactly on apply/verify failure."""
     if not driver.proxy_healthy() or not driver.proxy_port_53_ready() or not driver.upstream_safe():
@@ -82,7 +89,7 @@ def activate_loopback(driver: DNSDriver, adapter_guid: str, backup_path: Path) -
             raise RuntimeError("DNS loopback verification failed")
     except Exception:
         driver.apply(original)
-        if driver.read(adapter_guid) != original:
+        if not same_configuration(driver.read(adapter_guid),original):
             raise RuntimeError("DNS rollback verification failed")
         raise
 
@@ -92,5 +99,5 @@ def restore_dns(driver: DNSDriver, adapter_guid: str, backup_path: Path) -> None
     if original.adapter_guid != adapter_guid:
         raise ValueError("DNS backup is for a different adapter")
     driver.apply(original)
-    if driver.read(adapter_guid) != original:
+    if not same_configuration(driver.read(adapter_guid),original):
         raise RuntimeError("DNS restore verification failed")

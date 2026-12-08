@@ -1,0 +1,258 @@
+"""Main-thread policy, command, request and measured-event integration."""
+from __future__ import annotations
+from datetime import datetime,timedelta,timezone
+import json
+from pathlib import Path
+import queue
+import sqlite3
+import time
+from uuid import uuid4,uuid5,NAMESPACE_DNS
+from zoneinfo import ZoneInfo
+
+from agent.core.clock import SystemClock
+from agent.core.engine import evaluate
+from agent.core.enforcement import GraceController
+from agent.core.policy_adapter import core_policy
+from agent.core.models import Decision,ReasonCode
+from agent.sync.commands import ExecutionResult,_parse_time
+from agent.sync.effects import CommandEffects
+from agent.sync.outbox import EventOutbox
+from agent.sync.requests import RequestOutbox
+from agent.sync.worker import SyncBridge,SyncWorker
+from agent.windows.process_rules import AppBlockRule
+
+
+class Coordinator:
+    def __init__(self,config,state,counter,broker,stop):
+        self.config,self.state,self.counter,self.broker=config,state,counter,broker
+        self.clock=SystemClock()
+        self.bridge=SyncBridge()
+        self.effects=CommandEffects(state/'effects.sqlite',self.clock,config.get('timezone','Asia/Bangkok'))
+        self.bridge.effects_path=state/'effects.sqlite'
+        self.bridge.deleted=self.effects.deleted
+        self.bridge.delete_acknowledged=self.effects.deleted and not (state/'credentials.dpapi').exists()
+        self.worker=SyncWorker(config['server'],state,self.bridge,stop)
+        self.grace=GraceController(self.clock)
+        self.policy=None
+        self.pending_lock=None
+        self.boot=str(uuid4())
+        self.sequence=0
+        self.events=EventOutbox(state/'events.sqlite')
+        self.last_gap=None
+        self.last_clock_event=0
+        self.delete_hook=None
+        self.counter.server_time_guard=self.bridge.time_guard
+        self.broker.request_sink=self.submit_request
+
+    def start(self):
+        if not self.bridge.delete_acknowledged:
+            self.worker.start()
+
+    def submit_request(self,payload):
+        with self.bridge.lock:
+            if self.bridge.deleted:
+                raise PermissionError('Device data has been deleted')
+        kind=payload.get('request_type')
+        allowed={'time_extension':{'amount_seconds','local_date'},'app_exception':{'app_id','duration_seconds'},'false_positive':{'domain'}}
+        if kind not in allowed or set(payload)-allowed[kind]-{'request_id','request_type','reason'}:
+            raise ValueError('Invalid request type or fields')
+        data={key:payload[key] for key in allowed[kind] if key in payload}
+        if kind=='app_exception' and self.policy:
+            apps=self.policy['policy'].get('apps',[])
+            # The shared Tray accepts an executable name. Resolve its stable
+            # local lookup UUID to the actual signed policy app identifier.
+            match=next((app for app in apps if data.get('app_id') in
+                (app['app_id'],str(uuid5(NAMESPACE_DNS,app['executable_name'].lower())))),None)
+            if match is None:
+                raise ValueError('Application is not present in the verified policy')
+            data['app_id']=match['app_id']
+        if kind=='false_positive' and 'domain' in data:
+            from agent.dns.domain import normalize_domain
+            data['domain']=normalize_domain(data['domain'])
+        request={'schema_version':1,'request_id':payload['request_id'],'request_type':kind,
+            'created_at':self.clock.now_utc().isoformat(),'reason':payload['reason'],'payload':data}
+        # This callback runs on the pipe thread: use its own SQLite connection.
+        store=RequestOutbox(self.state/'requests.sqlite')
+        try:
+            previous=store.connection.execute('SELECT body FROM requests WHERE request_id=?',(request['request_id'],)).fetchone()
+            if previous:
+                request['created_at']=json.loads(previous[0])['created_at']
+            store.enqueue(request)
+        finally:
+            store.close()
+        self.bridge.wake.set()
+
+    def event(self,kind,payload):
+        self.sequence+=1
+        observed=self.bridge.time_guard.estimated_server_time if self.bridge.time_guard.suspect else None
+        self.events.enqueue({'schema_version':1,'event_id':str(uuid4()),'boot_id':self.boot,'sequence':self.sequence,
+            'observed_at':(observed or self.clock.now_utc()).isoformat(),'event_type':kind,'payload':payload})
+
+    def observe_health(self,fresh):
+        now=self.bridge.time_guard.estimated_server_time or self.clock.now_utc()
+        if not fresh and self.last_gap is None:
+            self.last_gap=now
+        elif fresh and self.last_gap is not None:
+            if now>=self.last_gap:
+                self.event('telemetry.gap',{'started_at':self.last_gap.isoformat(),'ended_at':now.isoformat(),'reason_code':'HELPER_UNAVAILABLE'})
+            self.last_gap=None
+        if (self.counter.clock_rollback_detected or self.bridge.time_guard.suspect) and time.monotonic()-self.last_clock_event>60:
+            self.event('telemetry.gap',{'started_at':(now-timedelta(seconds=1)).isoformat(),'ended_at':now.isoformat(),'reason_code':'CLOCK_SUSPECT'})
+            self.last_clock_event=time.monotonic()
+
+    def ingest_policy(self):
+        with self.bridge.lock:
+            snapshot=self.bridge.policy
+            values=list(self.bridge.grants) if self.bridge.grants is not None else None
+            device=self.bridge.device_id
+        if snapshot is not None and (self.policy is None or snapshot['policy_version']!=self.policy['policy_version']):
+            core_policy(snapshot)  # Reject semantic conversion errors before apply.
+            from agent.dns.rules import DomainPolicy
+            DomainPolicy.from_mapping(snapshot['policy'].get('domains',{'mode':'blocklist'}),snapshot['policy']['timezone'])
+            self.policy=snapshot
+            self.effects.policy_changed(snapshot['policy_version'])
+            self.counter.zone=ZoneInfo(snapshot['policy']['timezone'])
+            self.effects.zone=self.counter.zone
+            self.counter.idle_threshold_seconds=snapshot['policy'].get('idle_threshold_seconds',300)
+            self.counter.reset_observation()
+            with self.bridge.lock:
+                self.bridge.applied_version=snapshot['policy_version']
+        if device and values is not None:
+            self.effects.update_server_grants(values,device)
+
+    def app(self,executable):
+        if self.policy:
+            return next((app for app in self.policy['policy'].get('apps',[]) if app['executable_name'].casefold()==(executable or '').casefold()),None)
+        return None
+
+    def rules(self):
+        if not self.policy:
+            return ()
+        exceptions={g.app_id for g in self.effects.grants() if g.scope=='APP_EXCEPTION'} if not self.bridge.time_guard.suspect and not self.counter.clock_rollback_detected else set()
+        return tuple(AppBlockRule(app['app_id'],app['executable_name'],app.get('executable_sha256'))
+            for app in self.policy['policy'].get('apps',[]) if app['decision']=='block' and app['app_id'] not in exceptions)
+
+    def delete_data(self):
+        # A policy response already in flight must not recreate cleared data.
+        # The independent command thread remains available to persist the ACK.
+        self.worker.pause_data()
+        if self.delete_hook is not None:
+            self.delete_hook()
+        self.counter.connection.execute('PRAGMA secure_delete=ON')
+        self.counter.connection.execute('DELETE FROM usage')
+        self.counter.connection.execute('DELETE FROM state')
+        self.counter.connection.commit()
+        self.counter.connection.execute('VACUUM')
+        self.counter.reset_observation()
+        for name,table in (('events.sqlite','events'),('requests.sqlite','requests'),('policy.sqlite','policy_cache')):
+            path=self.state/name
+            if path.exists():
+                with sqlite3.connect(path) as connection:
+                    connection.execute('PRAGMA secure_delete=ON')
+                    connection.execute('DELETE FROM '+table)
+                    connection.commit()
+                    connection.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+                    connection.execute('VACUUM')
+        self.policy=None
+        import logging
+        for handler in logging.getLogger().handlers:
+            if getattr(handler,'baseFilename',None) and Path(handler.baseFilename).parent==self.state:
+                handler.acquire()
+                try:
+                    handler.flush()
+                    handler.stream.seek(0)
+                    handler.stream.truncate(0)
+                finally:
+                    handler.release()
+                for index in range(1,4):
+                    Path(str(handler.baseFilename)+'.'+str(index)).unlink(missing_ok=True)
+        with self.bridge.lock:
+            self.bridge.policy=None
+            self.bridge.applied_version=0
+            self.bridge.deleted=True
+
+    def commands(self,sample,session,helper_pid):
+        now=self.clock.now_utc()
+        if self.pending_lock:
+            command,future,target_pid=self.pending_lock
+            if now>=_parse_time(command['expires_at']) or helper_pid!=target_pid:
+                if not future.done():
+                    future.set_result(ExecutionResult('failed','SESSION_LOCK_NOT_CONFIRMED'))
+                self.pending_lock=None
+            elif sample and sample['locked']:
+                result=self.effects.apply(command,session_locked=True)
+                if not future.done():
+                    future.set_result(result)
+                self.pending_lock=None
+        while self.pending_lock is None:
+            try:
+                command,future=self.bridge.commands.get_nowait()
+            except queue.Empty:
+                break
+            if not future.set_running_or_notify_cancel():
+                continue
+            try:
+                if self.bridge.time_guard.suspect or self.counter.clock_rollback_detected:
+                    future.set_result(ExecutionResult('failed','CLOCK_SUSPECT'))
+                elif now>=_parse_time(command['expires_at']):
+                    future.set_result(ExecutionResult('failed','COMMAND_EXPIRED'))
+                elif command['command_type']=='LOCK_SESSION' and not (sample and sample['locked']):
+                    if sample and session and sample['session_active']:
+                        self.pending_lock=(command,future,helper_pid)
+                    else:
+                        future.set_result(ExecutionResult('failed','CHILD_SESSION_UNAVAILABLE'))
+                else:
+                    future.set_result(self.effects.apply(command,session_locked=bool(sample and sample['locked']),delete_data=self.delete_data))
+            except Exception as exc:
+                future.set_exception(exc)
+        with self.broker.lock:
+            self.broker.status['lock_command']=({'command_id':self.pending_lock[0]['command_id'],
+                'expires_at':self.pending_lock[0]['expires_at']} if self.pending_lock else None)
+
+    def decision(self,sample):
+        if not self.policy or self.effects.deleted:
+            return None
+        now=self.clock.now_utc()
+        grants=() if self.bridge.time_guard.suspect or self.counter.clock_rollback_detected else self.effects.grants()
+        model=core_policy(self.policy,manual_lock=self.effects.manual_override,grants=grants)
+        app=self.app(sample.get('foreground_executable') if sample else None)
+        day=now.astimezone(self.counter.zone).date().isoformat()
+        category=app.get('category') if app else None
+        category_used=sum(self.counter.seconds(day,item['app_id']) for item in self.policy['policy'].get('apps',[]) if item.get('category')==category) if category else 0
+        result=evaluate(model,now=now,daily_used_seconds=self.counter.seconds(day),category_used_seconds=category_used,
+            app_id=app['app_id'] if app else None,category_id=category)
+        if self.bridge.time_guard.suspect or self.counter.clock_rollback_detected:
+            result=Decision(False,ReasonCode.CLOCK_SUSPECT)
+        step=self.grace.observe(result)
+        with self.broker.lock:
+            remaining=result.remaining_seconds
+            if remaining is None and model.daily_quota_seconds is not None:
+                remaining=max(0,model.daily_quota_seconds-self.counter.seconds(day))
+            self.broker.status.update(quota_seconds=model.daily_quota_seconds or 0,remaining_seconds=remaining,
+                quota_available=model.daily_quota_seconds is not None,reason_code=result.reason_code.value,
+                grace_remaining_seconds=step.grace_remaining_seconds,manual_lock=model.manual_lock,rule_owner='Phụ huynh')
+            desired=None
+            if self.pending_lock:
+                desired={'command_id':self.pending_lock[0]['command_id'],'expires_at':self.pending_lock[0]['expires_at']}
+            elif sample and not sample['locked'] and (not step.effective_allowed and result.reason_code.value!='APP_BLOCKED' or self.bridge.time_guard.suspect or self.counter.clock_rollback_detected):
+                desired={'command_id':str(uuid4()),'expires_at':(now+timedelta(seconds=3)).isoformat()}
+            self.broker.status['lock_command']=desired
+        return step
+
+    def usage_event(self,previous,now,credited,sample):
+        if credited and not self.effects.deleted:
+            for start,end,app_id,amount in self.counter.credited_intervals:
+                app=next((item for item in self.policy['policy'].get('apps',[]) if item['app_id']==app_id),None) if self.policy else None
+                payload={'started_at':start.isoformat(),'ended_at':end.isoformat(),'active_seconds':amount,'telemetry_quality':'measured'}
+                if app:
+                    payload.update(app_id=app['app_id'],category=app.get('category','other'))
+                self.event('usage.interval',payload)
+
+    def close(self):
+        self.worker.close()
+        erase_credentials=self.effects.deleted and self.bridge.delete_acknowledged
+        self.effects.close()
+        self.events.close()
+        if erase_credentials:
+            (self.state/'credentials.dpapi').unlink(missing_ok=True)
+            (self.state/'credentials.refresh-pending').unlink(missing_ok=True)

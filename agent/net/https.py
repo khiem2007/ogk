@@ -9,6 +9,8 @@ import http.client
 import json
 import os
 import ssl
+import threading
+import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -85,6 +87,7 @@ class PinnedHTTPSClient:
         self._context.minimum_version = ssl.TLSVersion.TLSv1_2
         if self._context.verify_mode != ssl.CERT_REQUIRED or not self._context.check_hostname:
             raise RuntimeError("HTTPS certificate and hostname verification must remain enabled")
+        self._local = threading.local()
 
     def request(
         self,
@@ -94,6 +97,10 @@ class PinnedHTTPSClient:
         body: bytes | None = None,
         headers: Mapping[str, str] | None = None,
     ) -> tuple[int, dict[str, str], bytes]:
+        return self.request_with_intent(method,path,body=body,headers=headers)
+
+    def request_with_intent(self,method,path,*,body=None,headers=None,before_send=None):
+        """Persist sensitive mutation intent after TLS verification, before HTTP."""
         parsed_path = urlsplit(path)
         if (
             not path.startswith("/")
@@ -105,6 +112,45 @@ class PinnedHTTPSClient:
         if not method or any(character.isspace() for character in method):
             raise ValueError("HTTP method is invalid")
 
+        connection = getattr(self._local, 'connection', None)
+        if connection is not None and (
+            connection.sock is None or time.monotonic() - self._local.created_at >= 60
+        ):
+            self.close()
+            connection = None
+        if connection is None:
+            connection = self.verified_connection()
+            self._local.connection = connection
+            self._local.created_at = time.monotonic()
+        try:
+            if before_send is not None:
+                before_send()
+            connection.request(method.upper(), path, body=body, headers=dict(headers or {}))
+            response = connection.getresponse()
+            if response.length is not None and response.length > 2 * 1024 * 1024:
+                raise ValueError('HTTPS response too large')
+            data=response.read(2 * 1024 * 1024 + 1)
+            if len(data)>2 * 1024 * 1024:
+                raise ValueError('HTTPS response too large')
+            result = response.status, dict(response.getheaders()), data
+            if response.will_close:
+                self.close()
+            return result
+        except BaseException:
+            # Never automatically retry an ambiguous mutation or reuse a socket
+            # after an incomplete response. The caller owns durable retries.
+            self.close()
+            raise
+
+    def close(self):
+        """Release this thread's verified HTTP keep-alive connection."""
+        connection = getattr(self._local, 'connection', None)
+        self._local.connection = None
+        if connection is not None:
+            connection.close()
+
+    def verified_connection(self):
+        """Verify CA, hostname and pin before any HTTP/WebSocket credentials."""
         connection = http.client.HTTPSConnection(
             self._host,
             self._port,
@@ -124,11 +170,12 @@ class PinnedHTTPSClient:
                 for expected in self._pins
             ):
                 raise CertificatePinError("Server certificate SPKI does not match a configured pin")
-            connection.request(method.upper(), path, body=body, headers=dict(headers or {}))
-            response = connection.getresponse()
-            return response.status, dict(response.getheaders()), response.read()
-        finally:
+            # http.client must never reconnect implicitly and bypass pin checks.
+            connection.auto_open = 0
+            return connection
+        except Exception:
             connection.close()
+            raise
 
 
 def load_pinned_client_from_env(

@@ -1,25 +1,35 @@
-# Checklist Windows — tất cả chưa chạy
+# Checklist Windows — nghiệm thu toàn hệ thống
 
 Ghi mỗi ca: commit, Windows build, account/SID, adapter, steps, expected, actual,
 pass/fail/blocked, link evidence. Chỉ dùng VM lab và app thử nghiệm không chứa dữ liệu cần lưu.
 
-- [ ] Service Session 0, helper trong SID/session trẻ; foreground/idle đúng phiên.
-- [ ] Telemetry không chứa window title/URL/nội dung; Tray luôn hiện, không icon thì agent dừng.
-- [ ] IPC từ SID khác, stale timestamp, oversized/invalid payload bị từ chối.
-- [ ] Foreground đổi app; idle/lock/sleep không bị cộng nhầm; restart khôi phục quota.
-- [ ] Kill Tray: degraded, helper restart có backoff; báo thời gian ước lượng và thiếu app telemetry.
-- [ ] Khóa qua helper; fallback disconnect được ghi đúng trạng thái; manual lock còn sau unlock.
-- [ ] Không chặn process hệ thống hoặc phiên phụ huynh.
-- [ ] App test đổi tên vẫn nhận diện bằng SHA-256; block hiện lý do và người đặt luật.
-- [ ] Mất mạng 10 phút: policy vẫn áp dụng; reconnect dedup event/grant/command.
-- [ ] Lệnh hết hạn và replay/crash quanh ACK không tạo tác động muộn hoặc kéo dài miễn hạn.
-- [ ] DNS UDP/TCP, domain boundary, IPv4/IPv6, cache và upstream timeout.
-- [ ] SafeSearch pass bằng `nslookup` và browser; protected allowlist trường học/111/cứu hộ không bị block.
-- [ ] Port 53 bận/proxy lỗi: không đổi adapter; rollback hoạt động.
-- [ ] Cài/gỡ khôi phục chính xác DHCP/static DNS ban đầu; không tự forward loopback.
-- [ ] VM sạch: install → enroll → restart → demo → uninstall; policy ≤60s, command <5s, khóa lịch ≤5s, usage ±30s/giờ.
-- [ ] M4: CPU/RAM, DNS p50/p95 và policy latency, mỗi phép đo ≥30 mẫu.
-- [ ] M5: mất mạng, server dừng, agent bị kill; ghi expected/actual/recovery time.
-- [ ] M6: lùi giờ 3h không tăng quota, có clock event và đối chiếu server ở heartbeat.
+B05 service/helper/IPC/app enforcement đã chạy riêng trên VM; xem [bằng chứng B05](../../docs/evidence/B05-windows-service-2026-12-06.md). B06–B10 đã tích hợp và có bản đóng gói. Các dòng dưới là ca nghiệm thu toàn luồng; chỉ đánh dấu khi có quan sát thực tế tương ứng.
+
+- [x] [Windows] Service LocalSystem Session 0, helper đúng Child SID/session; foreground/idle đúng phiên.
+- [x] [Windows + source/tests] Tray công khai; thiếu icon thì dừng; không title/URL/nội dung trong telemetry.
+- [x] [Windows + protocol tests] Từ chối SID/PID khác, stale timestamp, oversized/invalid/replay IPC.
+- [x] [Core/tests + Windows restart] Counter giữ quota qua restart; idle/locked không được tính như active.
+- [ ] [Hardware] Sleep/resume S3 trên phần cứng thật.
+- [x] [Windows] Kill helper: degraded, supervisor tạo helper mới; không giả usage bằng 0 hoặc đoán khoảng thiếu.
+- [x] [Windows] Native LOCK_SESSION có WTS xác nhận trước ACK, 3,620s trên binary đã ghi hash.
+- [ ] [Windows] Ép điều kiện để quan sát nhánh fallback disconnect; không suy từ unit thành native pass.
+- [x] [Windows] App Parent/System được giữ; demo đổi tên vẫn bị chặn bằng SHA-256.
+- [x] [Tray tests + status] Có reason code và người đặt luật trong thông báo block.
+- [x] [Unit/live TLS] Expiry, replay/crash/lost ACK không tạo tác động muộn hoặc kéo dài grant.
+- [x] [Windows + DNS tests] DNS UDP/TCP hai family, domain boundary, cache, timeout và socket ownership.
+- [x] [Windows] SafeSearch qua nslookup/Windows stub và Edge: Filtering on có khóa cho `www.google.com`.
+- [x] [DNS rule tests] Protected allowlist trường học/111/cứu hộ; không coi lookup miền giả là network pass.
+- [x] [Driver tests + elevated VM transactions] Preflight/rollback; DHCP/static DNS được khôi phục, không forward loopback.
+- [x] [Windows] Install → enroll → stop/restart → demo → DELETE ACK → uninstall DNS restore → reinstall cùng device.
+- [ ] [Platform] Windows reboot hoàn toàn không giám sát: `/r` đã kẹt, phải cold start; autostart sau phục hồi đã quan sát.
+- [x] [Windows] 30 policy samples ≤60s và 30 command samples <5s.
+- [ ] [Windows] Native khóa ngoài lịch sau grace ≤5s; ca riêng đang chuẩn bị.
+- [ ] [Windows] Usage sai số ≤±30s trong đủ một giờ active; lượt trước dừng khi helper thay PID, chưa đạt.
+- [x] [M4] Đủ 30 mẫu mỗi pha CPU/RAM/DNS và policy; ghi rõ giới hạn/đường đi khác nhau và raw samples.
+- [ ] [M5] Hai outage 10 phút và đối chiếu backlog sau reconnect; service kill/recovery riêng đã quan sát 52,363s.
+- [x] [M6] Thật sự lùi UTC 3h, không cộng usage khi suspect, có CLOCK_SUSPECT event; khôi phục/đối chiếu server.
+
+Kết quả hiện tại và hash binary: [bàn giao TV2](../../docs/evidence/TV2-handoff-2026-12-07.md).
+Các ô có nhãn test chỉ chứng minh phạm vi unit/integration tương ứng; không thay bằng chứng hardware/network.
 
 Các ca T01–T23 đầy đủ xem PROJECT_BRIEF mục 10. Mock không thay bằng chứng Windows/network.

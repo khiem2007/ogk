@@ -3,7 +3,7 @@
 Phụ trách: **TV2**. Các script cần **Windows VM + CPython**. Cài dependency:
 
 ```powershell
-py -3 -m pip install -r requirements-windows-spikes.txt
+py -3 -m pip install -r agent/spikes/requirements-windows-spikes.txt
 ```
 
 Tất cả script mặc định là dry-run/read-only. Có thể ghi rõ `--dry-run`. Chỉ hai thao tác làm thay đổi trạng thái máy là ngắt phiên và khôi phục DNS; cả hai đều cần `--execute` cùng token xác nhận.
@@ -38,13 +38,13 @@ Mỗi mẫu ghi HWND, PID, process name/path, session của helper/process và i
 Dry-run dựng DACL LocalSystem + tài khoản trẻ, kiểm payload tối đa 4096 byte, UUID trùng và timestamp lệch quá 30 giây:
 
 ```powershell
-py -3 agent/spikes/spike_ipc_pipe.py --dry-run --child-account .\Child
+py -3 agent/spikes/spike_ipc_pipe.py --dry-run --child-account Child
 ```
 
 Thử live: server chạy trong terminal elevated/System; client chạy trong phiên trẻ:
 
 ```powershell
-py -3 agent/spikes/spike_ipc_pipe.py --execute --role server --child-account .\Child
+py -3 agent/spikes/spike_ipc_pipe.py --execute --role server --child-account Child
 py -3 agent/spikes/spike_ipc_pipe.py --execute --role client
 ```
 

@@ -11,7 +11,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Callable
 
-from dnslib import CNAME, DNSHeader, DNSRecord, DNSError, QTYPE, RCODE, RR
+from dnslib import CNAME, DNSHeader, DNSQuestion, DNSRecord, DNSError, QTYPE, RCODE, RR
 
 from agent.dns.domain import normalize_domain
 from agent.dns.rules import DomainPolicy, DomainRuleEvaluator
@@ -122,6 +122,7 @@ class DNSProxy:
         max_cache_entries: int = 512,
         max_cache_ttl: int = 300,
         upstream_resolver: UpstreamResolver | None = None,
+        on_block: Callable[[str], None] | None = None,
     ) -> None:
         try:
             upstream_ip = ipaddress.ip_address(upstream_host)
@@ -144,6 +145,7 @@ class DNSProxy:
         self.upstream_host = str(upstream_ip)
         self.upstream_port = upstream_port
         self.policy = policy
+        self.on_block = on_block
         self.timeout = timeout
         self.evaluator = DomainRuleEvaluator()
         self.cache = DNSResponseCache(max_cache_entries, max_cache_ttl)
@@ -181,8 +183,7 @@ class DNSProxy:
         response.header.rcode = RCODE.NXDOMAIN
         return response.pack()
 
-    @staticmethod
-    def _safesearch_reply(request: DNSRecord) -> bytes:
+    def _safesearch_reply(self, request: DNSRecord, protocol: str) -> bytes:
         response = request.reply(ra=1)
         response.add_answer(
             RR(
@@ -193,6 +194,23 @@ class DNSProxy:
                 rdata=CNAME(GOOGLE_SAFESEARCH_TARGET),
             )
         )
+        if request.q.qtype != QTYPE.CNAME:
+            # Windows' stub resolver needs the terminal address in the same
+            # recursive answer. A CNAME-only response can fail getaddrinfo even
+            # though nslookup displays the expected alias.
+            target=DNSRecord(q=DNSQuestion(GOOGLE_SAFESEARCH_TARGET,
+                request.q.qtype,request.q.qclass))
+            resolved=DNSRecord.parse(self._forward(target.pack(),protocol))
+            if resolved.header.rcode != RCODE.NOERROR:
+                return self._error_reply(request,RCODE.SERVFAIL)
+            for record in resolved.rr:
+                response.add_answer(record)
+            for record in resolved.auth:
+                response.add_auth(record)
+            for record in resolved.ar:
+                response.add_ar(record)
+            if resolved.rr:
+                response.rr[0].ttl=min(response.rr[0].ttl,min(record.ttl for record in resolved.rr))
         return response.pack()
 
     def handle_wire(self, query_data: bytes, protocol: str) -> bytes:
@@ -215,6 +233,11 @@ class DNSProxy:
                 return self._error_reply(request, RCODE.REFUSED)
             decision = self.evaluator.evaluate(query_domain, policy)
             if not decision.allowed:
+                if self.on_block is not None:
+                    try:
+                        self.on_block(query_domain)
+                    except Exception as error:
+                        LOGGER.warning('DNS block notification failed (%s)',type(error).__name__)
                 return self._blocked_reply(request)
         else:
             query_domain = None
@@ -223,7 +246,11 @@ class DNSProxy:
             and policy.safesearch_enabled
             and query_domain == GOOGLE_SEARCH_DOMAIN
         ):
-            return self._safesearch_reply(request)
+            return self._safesearch_reply(request,protocol)
+        return self._forward(query_data,protocol)
+
+    def _forward(self,query_data: bytes,protocol: str) -> bytes:
+        request=DNSRecord.parse(query_data)
         cached = self.cache.get(query_data, protocol)
         if cached is not None:
             return cached
@@ -248,14 +275,30 @@ class DNSProxy:
         return response_data
 
 
-class _UDPServer(socketserver.ThreadingUDPServer):
-    allow_reuse_address = True
+class _ExclusiveWindowsBind:
+    # On Windows SO_REUSEADDR permits another user to hijack an occupied port.
+    allow_reuse_address = not hasattr(socket, 'SO_EXCLUSIVEADDRUSE')
+
+    def server_bind(self):
+        if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+class _UDPServer(_ExclusiveWindowsBind, socketserver.ThreadingUDPServer):
     daemon_threads = True
 
 
-class _TCPServer(socketserver.ThreadingTCPServer):
-    allow_reuse_address = True
+class _TCPServer(_ExclusiveWindowsBind, socketserver.ThreadingTCPServer):
     daemon_threads = True
+
+
+class _UDPServer6(_UDPServer):
+    address_family = socket.AF_INET6
+
+
+class _TCPServer6(_TCPServer):
+    address_family = socket.AF_INET6
 
 
 class _UDPHandler(socketserver.BaseRequestHandler):
@@ -300,8 +343,8 @@ class DNSProxyServer:
             address = ipaddress.ip_address(host)
         except ValueError as error:
             raise ValueError("listen host must be a loopback IP address") from error
-        if address.version != 4 or not address.is_loopback:
-            raise ValueError("DNS proxy may only bind to an IPv4 loopback address")
+        if not address.is_loopback:
+            raise ValueError("DNS proxy may only bind to a loopback address")
         if not 0 <= port <= 65535:
             raise ValueError("listen port must be between 0 and 65535")
         self.proxy = proxy
@@ -320,10 +363,11 @@ class DNSProxyServer:
     def start(self) -> tuple[str, int]:
         if self._udp_server is not None:
             raise RuntimeError("DNS proxy server is already running")
-        udp_server = _UDPServer((self.host, self.port), _UDPHandler)
+        ipv6 = ipaddress.ip_address(self.host).version == 6
+        udp_server = (_UDPServer6 if ipv6 else _UDPServer)((self.host, self.port), _UDPHandler)
         actual_port = udp_server.server_address[1]
         try:
-            tcp_server = _TCPServer((self.host, actual_port), _TCPHandler)
+            tcp_server = (_TCPServer6 if ipv6 else _TCPServer)((self.host, actual_port), _TCPHandler)
         except OSError:
             udp_server.server_close()
             raise

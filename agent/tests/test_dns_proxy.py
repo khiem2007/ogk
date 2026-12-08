@@ -3,7 +3,7 @@ import struct
 from collections.abc import Callable
 
 import pytest
-from dnslib import A, CNAME, DNSRecord, QTYPE, RCODE, RR
+from dnslib import A, AAAA, CNAME, DNSRecord, QTYPE, RCODE, RR
 
 from agent.dns.proxy import DNSProxy, DNSProxyServer, DNSResponseCache
 from agent.dns.rules import DomainPolicy
@@ -80,21 +80,51 @@ def test_proxy_blocks_hard_block_without_upstream_query() -> None:
     assert calls == []
 
 
-def test_safesearch_maps_google_search_to_forced_hostname() -> None:
+@pytest.mark.parametrize(('kind','address','rdata'),[
+    ('A','216.239.38.120',A),('AAAA','2001:4860:4802:32::78',AAAA)])
+def test_safesearch_returns_complete_forced_address_chain(kind,address,rdata) -> None:
     calls: list[bool] = []
+    def upstream(query_data,tcp,timeout):
+        query=DNSRecord.parse(query_data)
+        assert str(query.q.qname) in ('forcesafesearch.google.com.','www.google.com.')
+        assert query.q.qtype==QTYPE.reverse[kind]
+        calls.append(tcp)
+        response=query.reply(ra=1)
+        response.add_answer(RR(query.q.qname,query.q.qtype,ttl=60,rdata=rdata(address)))
+        return response.pack()
     proxy = DNSProxy(
         upstream_host="1.1.1.1",
         policy=DomainPolicy("blocklist", safesearch_enabled=True),
-        upstream_resolver=make_upstream(calls),
+        upstream_resolver=upstream,
     )
-    query = DNSRecord.question("www.google.com", "A")
+    query = DNSRecord.question("www.google.com", kind)
 
     response = DNSRecord.parse(proxy.handle_wire(query.pack(), "udp"))
 
     assert response.header.rcode == RCODE.NOERROR
     assert response.rr[0].rtype == QTYPE.CNAME
     assert str(response.rr[0].rdata) == "forcesafesearch.google.com."
-    assert calls == []
+    assert response.rr[1].rtype==QTYPE.reverse[kind]
+    assert str(response.rr[1].rdata)==address
+    assert response.rr[0].ttl==60
+    assert calls == [False]
+    # Cache the upstream target, without caching the policy-dependent rewrite.
+    proxy.handle_wire(query.pack(),'udp')
+    assert calls == [False]
+    proxy.policy=DomainPolicy('blocklist',safesearch_enabled=False)
+    proxy.handle_wire(query.pack(),'udp')
+    assert calls == [False,False]
+
+
+def test_safesearch_target_failure_does_not_fall_back_to_unfiltered_google():
+    calls=[]
+    def offline(query_data,tcp,timeout):
+        calls.append(str(DNSRecord.parse(query_data).q.qname))
+        raise socket.timeout()
+    proxy=DNSProxy(upstream_host='1.1.1.1',policy=DomainPolicy('blocklist',safesearch_enabled=True),upstream_resolver=offline)
+    response=DNSRecord.parse(proxy.handle_wire(DNSRecord.question('www.google.com').pack(),'udp'))
+    assert response.header.rcode==RCODE.SERVFAIL
+    assert calls==['forcesafesearch.google.com.']
 
 
 def test_safesearch_disabled_forwards_ordinary_google_answer() -> None:
@@ -195,8 +225,25 @@ def test_proxy_rejects_loopback_upstream_and_non_loopback_listener() -> None:
     proxy = DNSProxy(upstream_host="1.1.1.1", upstream_resolver=make_upstream([]))
     with pytest.raises(ValueError, match="loopback"):
         DNSProxyServer(proxy, host="0.0.0.0")
-    with pytest.raises(ValueError, match="IPv4 loopback"):
-        DNSProxyServer(proxy, host="::1")
+    with pytest.raises(ValueError, match="loopback"):
+        DNSProxyServer(proxy, host="::")
+
+
+def test_ipv6_loopback_listener_answers_udp_and_tcp() -> None:
+    proxy = DNSProxy(upstream_host="1.1.1.1", upstream_resolver=make_upstream([]))
+    try:
+        server = DNSProxyServer(proxy, host="::1", port=0)
+        server.start()
+    except OSError as error:
+        pytest.skip(f"IPv6 loopback unavailable: {error}")
+    try:
+        for tcp in (False, True):
+            query = DNSRecord.question("example.com")
+            response = DNSRecord.parse(query.send("::1", server.address[1], tcp=tcp, ipv6=True, timeout=2))
+            assert response.header.id == query.header.id
+            assert response.header.qr
+    finally:
+        server.close()
 
 
 def test_ipv6_upstream_uses_ipv6_socket(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -232,3 +279,34 @@ def test_malformed_dns_packet_returns_formerr() -> None:
 
     assert response.header.id == 0x1234
     assert response.header.rcode == RCODE.FORMERR
+
+
+@pytest.mark.skipif(not hasattr(socket,'SO_EXCLUSIVEADDRUSE'),reason='Windows socket ownership check')
+@pytest.mark.parametrize('kind',[socket.SOCK_DGRAM,socket.SOCK_STREAM])
+def test_another_reuse_socket_cannot_hijack_the_dns_listener(kind):
+    proxy=DNSProxy(upstream_host='1.1.1.1',upstream_resolver=make_upstream([]))
+    with DNSProxyServer(proxy,port=0) as server:
+        with socket.socket(socket.AF_INET,kind) as other:
+            other.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+            with pytest.raises(OSError):
+                other.bind(server.address)
+
+
+def test_only_denied_domains_are_sent_to_the_local_notification_sink():
+    notices=[]
+    policy=DomainPolicy('blocklist',hard_block=('blocked.example.test',))
+    proxy=DNSProxy(upstream_host='1.1.1.1',policy=policy,upstream_resolver=make_upstream([]),on_block=notices.append)
+    denied=DNSRecord.parse(proxy.handle_wire(DNSRecord.question('CHILD.blocked.example.test.').pack(),'udp'))
+    assert denied.header.rcode==RCODE.NXDOMAIN
+    proxy.handle_wire(DNSRecord.question('allowed.example.test').pack(),'udp')
+    assert notices==['child.blocked.example.test']
+
+
+def test_notification_failure_preserves_block_and_does_not_log_domain(caplog):
+    domain='private.blocked.example.test'
+    def failed_notice(value):
+        raise RuntimeError(value)
+    proxy=DNSProxy(upstream_host='1.1.1.1',policy=DomainPolicy('blocklist',hard_block=('blocked.example.test',)),on_block=failed_notice)
+    denied=DNSRecord.parse(proxy.handle_wire(DNSRecord.question(domain).pack(),'udp'))
+    assert denied.header.rcode==RCODE.NXDOMAIN
+    assert domain not in caplog.text

@@ -1,6 +1,14 @@
 import pytest
 
 from agent.windows.dns_adapter import DNSFamily, DNSState, activate_loopback, load_backup, restore_dns
+from agent.windows.dns_adapter import same_configuration
+
+
+def test_dhcp_restore_verifies_source_without_freezing_an_old_dhcp_lease():
+    before=DNSState('adapter',DNSFamily('dhcp',('10.0.2.3',)),DNSFamily('static',('2001:db8::53',)))
+    after=DNSState('adapter',DNSFamily('dhcp',('10.0.2.4',)),before.ipv6)
+    assert same_configuration(after,before)
+    assert not same_configuration(DNSState('adapter',DNSFamily('static',('10.0.2.4',)),before.ipv6),before)
 
 
 ORIGINAL = DNSState("adapter-1", DNSFamily("dhcp", ("192.0.2.1",)), DNSFamily("static", ("2001:db8::53",)))

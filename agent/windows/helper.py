@@ -1,0 +1,220 @@
+"""Visible Tray and foreground/idle collector in the supervised child session."""
+from __future__ import annotations
+import ctypes
+from ctypes import wintypes
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import sys
+import time
+import logging
+from logging.handlers import RotatingFileHandler
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
+
+from agent.tray.ipc_client import IPCClient, IPCOfflineError
+from agent.windows.pipe import exchange, identity, PIPE_NAME
+from agent.windows.session_events import SessionSignals,register_notifications,query_session_locked
+
+
+def unlocked_desktop():
+    user = ctypes.WinDLL('user32', use_last_error=True)
+    user.OpenInputDesktop.argtypes = [wintypes.DWORD,wintypes.BOOL,wintypes.DWORD]
+    user.OpenInputDesktop.restype = wintypes.HANDLE
+    user.CloseDesktop.argtypes = [wintypes.HANDLE]
+    user.GetUserObjectInformationW.argtypes = [wintypes.HANDLE,ctypes.c_int,wintypes.LPVOID,wintypes.DWORD,ctypes.POINTER(wintypes.DWORD)]
+    desktop = user.OpenInputDesktop(0,False,1)
+    if not desktop:
+        return False
+    try:
+        name = ctypes.create_unicode_buffer(256)
+        needed = wintypes.DWORD()
+        return bool(user.GetUserObjectInformationW(desktop,2,name,ctypes.sizeof(name),ctypes.byref(needed))) and name.value.casefold()=='default'
+    finally:
+        user.CloseDesktop(desktop)
+
+
+def collect_sample(visible):
+    import win32gui, win32process, win32ts, psutil
+    class LASTINPUTINFO(ctypes.Structure):
+        _fields_=[('cbSize',wintypes.UINT),('dwTime',wintypes.DWORD)]
+    info=LASTINPUTINFO()
+    info.cbSize=ctypes.sizeof(info)
+    if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(info)):
+        raise ctypes.WinError()
+    idle=((ctypes.windll.kernel32.GetTickCount() & 0xffffffff)-info.dwTime) & 0xffffffff
+    session=win32ts.ProcessIdToSessionId(os.getpid())
+    unlocked=unlocked_desktop()
+    locked=query_session_locked(session) is True or not unlocked
+    foreground=None
+    if not locked:
+        window=win32gui.GetForegroundWindow()
+        if window:
+            _,pid=win32process.GetWindowThreadProcessId(window)
+            try:
+                if win32ts.ProcessIdToSessionId(pid)==session:
+                    foreground=psutil.Process(pid).name()[:128]
+            except (psutil.Error,OSError):
+                pass
+    return {'sampled_at':datetime.now(timezone.utc).isoformat(), 'monotonic_ms':int(time.monotonic()*1000),
+            'session_active':win32ts.WTSQuerySessionInformation(0,session,win32ts.WTSConnectState)==0,
+            'locked':locked,'sleeping':False,'idle_seconds':min(604800,idle//1000),
+            'tray_visible':visible,'foreground_executable':foreground}
+
+
+class HelperIPC(IPCClient):
+    def __init__(self):
+        sid,session,_=identity(os.getpid())
+        super().__init__(socket_path=PIPE_NAME,session_id=session,child_sid=sid)
+        self.visible=False
+        self.signals=SessionSignals()
+
+    def _sample(self):
+        sample=collect_sample(self.visible)
+        sample['locked']=sample['locked'] or self.signals.locked
+        sample['sleeping']=self.signals.sleeping
+        return sample
+
+    def _report(self,sample):
+        message=self.build_message('telemetry.sample',sample)
+        result=exchange(json.dumps(message,separators=(',',':')).encode())
+        if 'error' in result:
+            raise IPCOfflineError('HELPER_SUPERSEDED' if result['error']=='PermissionError' else 'Service rejected helper telemetry')
+        return result
+
+    def receive(self):
+        import pywintypes
+        try:
+            sample=self._sample()
+            result=self._report(sample)
+            lock=result.get('payload',{}).get('lock_command')
+            if lock and datetime.now(timezone.utc)<datetime.fromisoformat(lock['expires_at'].replace('Z','+00:00')):
+                if not sample['locked']:
+                    if ctypes.windll.user32.LockWorkStation():
+                        # The native call requests a lock asynchronously. Send
+                        # confirmation as soon as an actual locked observation
+                        # arrives, without waiting another one-second UI tick.
+                        deadline=time.monotonic()+2
+                        while time.monotonic()<deadline:
+                            time.sleep(.05)
+                            confirmed=self._sample()
+                            if confirmed['locked']:
+                                result=self._report(confirmed)
+                                break
+            return result
+        except (OSError,ValueError,RuntimeError,pywintypes.error) as exc:
+            logging.warning('telemetry_exchange_failed %s',str(exc))
+            raise IPCOfflineError(type(exc).__name__) from exc
+
+    def _send_windows_pipe(self,data):
+        import pywintypes
+        try:
+            result=exchange(data)
+            if 'error' in result:
+                raise IPCOfflineError('B05 does not enable this request type yet')
+            self._response=result
+        except (OSError,pywintypes.error) as exc:
+            raise IPCOfflineError(type(exc).__name__) from exc
+
+
+def _run():
+    from PySide6.QtCore import QTimer,Slot
+    from PySide6.QtWidgets import QSystemTrayIcon
+    from agent.tray.app import OgkTrayApp
+    from agent.tray.models import TrayState
+    ipc=HelperIPC()
+    class B05Tray(OgkTrayApp):
+        last_block = 0
+
+        @Slot(str)
+        def _handle_ipc_offline(self,reason):
+            if reason=='HELPER_SUPERSEDED':
+                # A restarted trusted service owns a different helper PID.
+                # Stop the orphan instead of leaving a second collector/Tray.
+                self.quit()
+            else:
+                super()._handle_ipc_offline(reason)
+
+        def _tick(self):
+            # The service owns measured usage and grace. Idle/locked time must
+            # never be consumed by a second countdown in the display process.
+            self.state.check_staleness(time.monotonic())
+            self._update_menu()
+            self._update_icon(self.state.warning_level)
+            if self._ipc_worker is not None and not self._ipc_poll_pending:
+                self._ipc_poll_pending=True
+                self._poll_requested.emit()
+
+        def handle_ipc_message(self,message):
+            # Only a verified service policy supplies quota and grace state.
+            self._ipc_poll_pending=False
+            payload=message.get('payload',{})
+            self.state.connectivity=payload.get('connectivity','degraded')
+            self.state.online=self.state.connectivity=='online'
+            self.state.last_telemetry_monotonic=time.monotonic()
+            if payload.get('quota_available') and isinstance(payload.get('remaining_seconds'),int):
+                self.state.initialized=True
+                self.state.quota_seconds=payload['quota_seconds']
+                self.state.remaining_seconds=payload['remaining_seconds']
+            else:
+                self.state.initialized=False
+                self.state.quota_seconds=0
+                self.state.remaining_seconds=0
+            level=self.state.compute_warning_level() if self.state.initialized else 0
+            if level==4 and not payload.get('grace_remaining_seconds'):
+                level=0
+            self.state.warning_level=level
+            if self.state.remaining_seconds>600:
+                self._warned.clear()
+            if level and level not in self._warned:
+                self._warned.add(level)
+                self._show_warning(level)
+            self.state.manual_lock=payload.get('manual_lock',False)
+            if not self.state.manual_lock and self.state.remaining_seconds>0:
+                self._hide_blocking()
+            sequence=payload.get('block_sequence',0)
+            if sequence>self.last_block:
+                self.last_block=sequence
+                self.show_block_notice(payload.get('last_block_reason','APP_BLOCKED'),target=payload.get('target',''),rule_owner=payload.get('rule_owner','Phụ huynh'))
+            if self.state.connectivity=='online':
+                self._flush_pending_requests()
+            self._update_menu()
+            self._update_icon(level)
+
+    queue_path=Path(os.environ['LOCALAPPDATA'])/'OpenGuardKidsB05'/'requests.sqlite'
+    queue_path.parent.mkdir(parents=True,exist_ok=True)
+    app=B05Tray(ipc=ipc,state=TrayState(queue_db_path=queue_path))
+    notifications=register_notifications(app,ipc.signals)
+    timer=QTimer(app)
+    def visible():
+        ipc.visible=app._tray.isVisible() and QSystemTrayIcon.isSystemTrayAvailable()
+        if not ipc.visible:
+            app.quit()
+    timer.timeout.connect(visible)
+    timer.start(250)
+    visible()
+    try:
+        return app.exec()
+    finally:
+        notifications[2]()
+        ipc.visible=False
+        if app._ipc_thread is not None:
+            app._ipc_thread.quit()
+            app._ipc_thread.wait(5000)
+        app.state.close()
+
+
+def main():
+    logdir=Path(os.environ['LOCALAPPDATA'])/'OpenGuardKidsB05'
+    logdir.mkdir(parents=True,exist_ok=True)
+    logging.basicConfig(level=logging.WARNING,handlers=[RotatingFileHandler(logdir/'helper.log',maxBytes=256*1024,backupCount=1,encoding='utf-8')])
+    try:
+        return _run()
+    except Exception:
+        logging.exception('helper_failed')
+        raise
+
+
+if __name__=='__main__':
+    raise SystemExit(main())

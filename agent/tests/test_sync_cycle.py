@@ -103,9 +103,9 @@ def test_cycle_heartbeat_policy_event_command_and_ack(tmp_path):
     assert (result.events_acknowledged, result.requests_acknowledged,
             result.commands_processed, result.commands_acknowledged) == (1, 1, 1, 1)
     assert [path for _, path, _ in transport.calls] == [
-        "/api/v1/agent/heartbeat", "/api/v1/agent/policy", "/api/v1/agent/events/batch",
-        "/api/v1/agent/requests",
+        "/api/v1/agent/heartbeat", "/api/v1/agent/policy",
         "/api/v1/agent/commands", f"/api/v1/agent/commands/{transport.command['command_id']}/ack",
+        "/api/v1/agent/events/batch", "/api/v1/agent/requests",
     ]
     assert transport.calls[0][2]["applied_policy_version"] == 0
     assert cycle.policy_cache.load() == SNAPSHOT

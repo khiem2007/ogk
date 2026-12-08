@@ -101,6 +101,9 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
         created_at=now,
     )
     db.add(auth_session)
+    # A real HTTP client can send its next request before the dependency
+    # finalizer runs. Never issue a cookie for an uncommitted session.
+    db.commit()
 
     secure_cookie = os.getenv("OGK_ENV", "development").lower() in {"production", "prod"}
     response.set_cookie(

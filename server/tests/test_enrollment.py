@@ -297,3 +297,44 @@ def test_access_expiry_and_device_revoke(
         headers={"Authorization": f"Bearer {refreshed['access_token']}"},
     ).status_code == 401
     assert client.get("/api/v1/devices").json()[0]["revoked"] is True
+
+
+def test_reenroll_same_child_sid_preserves_device_and_replaces_token_family(enrolled_api):
+    client,sessions,_,child=enrolled_api
+    sid='S-1-5-21-111-222-333-1002'
+    def register(name):
+        response=client.post('/api/v1/agent/enroll',json={'code':create_code(client,child),'name':name,'windows_sid':sid})
+        assert response.status_code==201,response.text
+        return response.json()
+    first=register('First authorization')
+    with sessions() as db:
+        device=db.get(Device,first['device_id'])
+        device.applied_policy_version=9
+        credential_id=db.query(DeviceAuthCredential).one().id
+        db.commit()
+    second=register('Reauthorized')
+    assert second['device_id']==first['device_id']
+    with sessions() as db:
+        assert db.query(Device).count()==1
+        assert db.get(Device,second['device_id']).applied_policy_version==9
+        assert db.query(DeviceAuthCredential).one().id!=credential_id
+    assert client.post('/api/v1/agent/refresh',json={'refresh_token':first['refresh_token']}).status_code==401
+    assert client.get('/api/v1/agent/me',headers={'Authorization':'Bearer '+second['access_token']}).status_code==200
+    assert client.get('/api/v1/agent/me',headers={'Authorization':'Bearer '+first['access_token']}).status_code==401
+
+
+def test_reenroll_cannot_reassign_another_child_sid(enrolled_api):
+    from uuid import uuid4
+    client,sessions,parent,child=enrolled_api
+    sid='S-1-5-21-111-222-333-1002'
+    original=client.post('/api/v1/agent/enroll',json={'code':create_code(client,child),'name':'Original','windows_sid':sid}).json()
+    other=str(uuid4())
+    with sessions() as db:
+        db.add(Child(id=other,owner_id=parent,display_name='Other child',timezone='Asia/Bangkok'))
+        db.commit()
+    code=create_code(client,other)
+    denied=client.post('/api/v1/agent/enroll',json={'code':code,'name':'Different child','windows_sid':sid})
+    assert denied.status_code==409
+    # A rejected SID claim does not consume the valid enrollment code.
+    assert client.post('/api/v1/agent/enroll',json={'code':code,'name':'Separate device'}).status_code==201
+    assert client.get('/api/v1/agent/me',headers={'Authorization':'Bearer '+original['access_token']}).status_code==200

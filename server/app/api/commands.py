@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -291,17 +292,21 @@ async def command_notify(websocket: WebSocket, db: Session = Depends(get_db_sess
         return
     authorization = websocket.headers.get("authorization", "")
     scheme, separator, token = authorization.partition(" ")
-    device = (
-        find_active_device_by_access_token(db, token)
-        if separator and scheme.lower() == "bearer"
-        else None
-    )
-    if device is None:
+    def authenticate():
+        try:
+            device=find_active_device_by_access_token(db,token) if separator and scheme.lower()=='bearer' else None
+            return device.id if device else None
+        finally:
+            # The notification socket does not need a database connection
+            # during its lifetime. Never pin one or block the event loop here.
+            db.close()
+    device_id=await run_in_threadpool(authenticate)
+    if device_id is None:
         await websocket.close(code=4401)
         return
     await websocket.accept()
     while True:
-        pending = _PENDING_NOTIFICATIONS.setdefault(device.id, set())
+        pending = _PENDING_NOTIFICATIONS.setdefault(device_id, set())
         if pending:
             for command_id in sorted(pending):
                 await websocket.send_json({"type": "command.created", "command_id": command_id})

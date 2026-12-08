@@ -242,6 +242,8 @@ class RequestDialog(QDialog):
         req_id = str(uuid.uuid4())
         queued_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         try:
+            if self.state.connectivity != 'online':
+                raise IPCOfflineError('Request awaits the server connection')
             self.ipc.send_request_submit(
                 self._req_type,
                 reason,
@@ -414,6 +416,7 @@ class OgkTrayApp(QApplication):
         self._grace_secs: int = 0
         self._ipc_thread: Optional[QThread] = None
         self._ipc_worker: Optional[_IPCPollWorker] = None
+        self._ipc_poll_pending = False
 
         # NT1 / F5.7: Không có tray icon → dừng ngay, tuyệt đối không chạy ẩn
         if not ensure_tray_available(tray_availability_check):
@@ -497,7 +500,8 @@ class OgkTrayApp(QApplication):
         self._update_menu()
         self._update_icon(new_level)
 
-        if self._ipc_worker is not None:
+        if self._ipc_worker is not None and not self._ipc_poll_pending:
+            self._ipc_poll_pending = True
             self._poll_requested.emit()
 
     def _show_warning(self, level: int) -> None:
@@ -582,6 +586,7 @@ class OgkTrayApp(QApplication):
 
     def handle_ipc_message(self, msg: Dict[str, Any]) -> None:
         """Xử lý message nhận từ agent core qua IPC (an toàn với nhiều phiên bản payload)."""
+        self._ipc_poll_pending = False
         msg_type = msg.get("message_type")
         payload = msg.get("payload") or {}
         now_mono = time.monotonic()
@@ -631,7 +636,8 @@ class OgkTrayApp(QApplication):
             )
 
     def _handle_ipc_offline(self, _reason: str) -> None:
-        if self.state.initialized:
+        self._ipc_poll_pending = False
+        if self.state.initialized or self.state.last_telemetry_monotonic is not None:
             self.state.mark_degraded()
         else:
             self.state.mark_offline()
@@ -639,7 +645,7 @@ class OgkTrayApp(QApplication):
         self._update_icon(self.state.warning_level)
 
     def _flush_pending_requests(self) -> None:
-        pending = self.state.flush_offline_requests()
+        pending = self.state.pending_requests()
         for req in pending:
             try:
                 self.ipc.send_request_submit(
@@ -649,13 +655,9 @@ class OgkTrayApp(QApplication):
                     extra_payload=req.get("payload"),
                 )
             except IPCOfflineError:
-                self.state.add_offline_request(
-                    req["type"],
-                    req["note"],
-                    req["queued_at"],
-                    payload=req.get("payload"),
-                    request_id=req.get("request_id"),
-                )
+                break
+            else:
+                self.state.acknowledge_request(req["request_id"])
 
     def _on_tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         if reason == QSystemTrayIcon.ActivationReason.Trigger:

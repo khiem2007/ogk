@@ -88,6 +88,26 @@ def test_lockout_after_five_failures(auth_session: tuple[TestClient, sessionmake
     assert locked.status_code == 429
 
 
+def test_login_cookie_references_a_session_already_visible_to_other_connections(auth_session,monkeypatch):
+    from fastapi import Response
+    from server.app.models.entities import AuthSession
+    client,TestSession=auth_session
+    parent_id=seed_parent(TestSession)
+    original=Response.set_cookie
+    observed=[]
+    def set_cookie(response,key,value='',**kwargs):
+        if key=='ogk_session':
+            with TestSession() as independent:
+                stored=independent.get(AuthSession,value)
+                assert stored is not None and stored.user_id==parent_id
+            observed.append(key)
+        return original(response,key,value,**kwargs)
+    monkeypatch.setattr(Response,'set_cookie',set_cookie)
+    result=client.post('/api/v1/auth/login',json={'email':'parent@example.test','password':'correct horse battery'})
+    assert result.status_code==200 and observed==['ogk_session']
+    assert client.get('/api/v1/auth/me').status_code==200
+
+
 def test_missing_and_wrong_csrf_are_rejected(auth_session: tuple[TestClient, sessionmaker[Session]]) -> None:
     client, TestSession = auth_session
     seed_parent(TestSession, email="csrf@example.test")

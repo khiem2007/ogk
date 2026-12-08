@@ -46,6 +46,7 @@ class UsageCounter:
         self._fraction = 0.0
         self.clock_rollback_detected = False
         self.degraded = False
+        self.credited_intervals = []
 
     def _credit(self, day: str, app_id: str | None, seconds: int) -> None:
         if not seconds:
@@ -58,9 +59,21 @@ class UsageCounter:
             )
 
     def observe(self, sample: Sample) -> int:
+        self.credited_intervals = []
         mono = self.clock.monotonic()
         wall = self.clock.now_utc().astimezone(timezone.utc)
         behind_high_water = self._wall_high_water is not None and wall < self._wall_high_water
+        if (behind_high_water and self.server_time_guard is not None
+                and self.server_time_guard.estimated_server_time is not None
+                and not self.server_time_guard.suspect):
+            # A monotonic extrapolation of authenticated server time can
+            # recover a corrected clock after an earlier forward jump. Without
+            # this evidence the persisted rollback barrier remains in force.
+            self._wall_high_water=wall
+            self.connection.execute("UPDATE state SET value=? WHERE key='wall_high_water'",(wall.isoformat(),))
+            self.connection.commit()
+            behind_high_water=False
+        self.clock_rollback_detected = behind_high_water
         if self._wall_high_water is None or wall > self._wall_high_water:
             self._wall_high_water = wall
             self.connection.execute("INSERT INTO state(key, value) VALUES ('wall_high_water', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (wall.isoformat(),))
@@ -84,10 +97,17 @@ class UsageCounter:
                     next_date = start.astimezone(self.zone).date() + timedelta(days=1)
                     midnight = datetime.combine(next_date, time.min, self.zone).astimezone(timezone.utc)
                     end = min(midnight, wall)
-                    duration = (end - start).total_seconds() + self._fraction
+                    carried_fraction = self._fraction
+                    duration = (end - start).total_seconds() + carried_fraction
                     amount = int(duration)
                     self._fraction = duration - amount if end == wall else 0.0
                     self._credit(start.astimezone(self.zone).date().isoformat(), app, amount)
+                    if amount:
+                        # Emit non-overlapping whole-second windows. Carry
+                        # fractions from the preceding measured interval rather
+                        # than extending a new event into already reported time.
+                        credit_start = start - timedelta(seconds=carried_fraction)
+                        self.credited_intervals.append((credit_start,credit_start+timedelta(seconds=amount),app,amount))
                     credited += amount
                     start = end
                 self.connection.commit()
@@ -102,3 +122,11 @@ class UsageCounter:
 
     def close(self) -> None:
         self.connection.close()
+
+    def reset_observation(self) -> None:
+        """Break measurement continuity across a policy/lifecycle boundary."""
+        self._previous_monotonic=None
+        self._previous_wall=None
+        self._previous_sample=None
+        self._fraction=0.0
+        self.credited_intervals=[]

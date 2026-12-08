@@ -31,7 +31,7 @@ class AgentSyncCycle:
         transport: EventTransport,
         policy_cache: SignedPolicyCache,
         event_outbox: EventOutbox,
-        command_inbox: CommandInbox,
+        command_inbox: CommandInbox | None,
         time_guard: ServerTimeGuard,
         request_outbox: RequestOutbox | None = None,
     ) -> None:
@@ -90,13 +90,15 @@ class AgentSyncCycle:
             fetched = self.policy_cache.fetch(self.transport, access_token)
             if fetched["policy_version"] < desired:
                 raise ValueError("fetched policy is older than desired version")
+        commands_received = commands_processed = commands_acknowledged = 0
+        if self.command_inbox is not None:
+            commands_received = self.command_inbox.poll(self.transport, access_token)
+            if self.time_guard.suspect:
+                raise RuntimeError("clock skew prevents command execution")
+            commands_processed = self.command_inbox.process(executor)
+            commands_acknowledged = self.command_inbox.flush_acks(self.transport, access_token)
         events_acknowledged = self.event_outbox.flush(self.transport, access_token)
         requests_acknowledged = self.request_outbox.flush(self.transport, access_token) if self.request_outbox is not None else 0
-        commands_received = self.command_inbox.poll(self.transport, access_token)
-        if self.time_guard.suspect:
-            raise RuntimeError("clock skew prevents command execution")
-        commands_processed = self.command_inbox.process(executor)
-        commands_acknowledged = self.command_inbox.flush_acks(self.transport, access_token)
         return SyncResult(
             desired, policy_fetched, events_acknowledged, requests_acknowledged,
             commands_received, commands_processed, commands_acknowledged,

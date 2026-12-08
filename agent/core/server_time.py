@@ -33,6 +33,13 @@ class ServerTimeGuard:
         return (self.clock.now_utc().astimezone(timezone.utc) - expected).total_seconds()
 
     @property
+    def estimated_server_time(self) -> datetime | None:
+        if self._server_at is None or self._monotonic_at is None:
+            return None
+        elapsed=self.clock.monotonic()-self._monotonic_at
+        return self._server_at+timedelta(seconds=elapsed) if elapsed>=0 else None
+
+    @property
     def suspect(self) -> bool:
         skew = self.skew_seconds
         return skew is not None and abs(skew) > self.max_skew_seconds

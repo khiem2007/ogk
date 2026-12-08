@@ -1,0 +1,14 @@
+{
+  "server": {
+    "url": "https://your-server.example",
+    "pins": ["sha256/BASE64_SHA256_OF_SERVER_SPKI"],
+    "policy_keys": {
+      "your-key-id": "BASE64_RAW_ED25519_PUBLIC_KEY"
+    }
+  },
+  "dns": {
+    "enabled": true,
+    "upstream": "YOUR_NON_LOOPBACK_RESOLVER_IP",
+    "adapter_guids": ["YOUR_ADAPTER_GUID"]
+  }
+}

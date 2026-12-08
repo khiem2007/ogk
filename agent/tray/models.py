@@ -47,9 +47,10 @@ REASON_EXPLANATIONS_VI: Dict[str, str] = {
     "PARENT_OVERRIDE": "đang bật chế độ khóa máy tạm thời",
     "OUTSIDE_SCHEDULE": "hiện đang ngoài khung giờ được phép dùng máy",
     "TOTAL_QUOTA_EXCEEDED": "em đã dùng hết tổng thời gian máy tính hôm nay",
+    "DAILY_QUOTA_EXCEEDED": "em đã dùng hết tổng thời gian máy tính hôm nay",
     "CATEGORY_QUOTA_EXCEEDED": "nhóm ứng dụng này đã hết thời gian hôm nay",
     "APP_BLOCKED": "ứng dụng này hiện đang nằm trong danh sách chặn",
-    "DOMAIN_BLOCKED": "trang web này không nằm trong nhóm được phép mở",
+    "DOMAIN_BLOCKED": "trang web này đang bị giới hạn theo quy tắc của phụ huynh",
     "DEGRADED_TELEMETRY": "ứng dụng đang tạm mất liên lạc với dịch vụ nền",
     "CLOCK_SUSPECT": "đồng hồ máy tính có thay đổi bất thường",
 }
@@ -154,6 +155,12 @@ class OfflineRequestStore:
     def clear(self) -> None:
         with self._conn:
             self._conn.execute("DELETE FROM tray_offline_requests")
+
+    def acknowledge(self, request_id: str) -> None:
+        with self._conn:
+            self._conn.execute(
+                "DELETE FROM tray_offline_requests WHERE request_id = ?", (request_id,)
+            )
 
     def close(self) -> None:
         self._conn.close()
@@ -313,6 +320,18 @@ class TrayState:
         if self._store is not None:
             self._store.clear()
         return pending
+
+    def pending_requests(self) -> List[Dict[str, Any]]:
+        """Snapshot pending submissions without removing durable entries."""
+        return list(self.offline_requests)
+
+    def acknowledge_request(self, request_id: str) -> None:
+        """Remove only a request durably accepted by the service."""
+        if self._store is not None:
+            self._store.acknowledge(request_id)
+        self.offline_requests[:] = [
+            entry for entry in self.offline_requests if entry["request_id"] != request_id
+        ]
 
     def pending_count(self) -> int:
         return len(self.offline_requests)

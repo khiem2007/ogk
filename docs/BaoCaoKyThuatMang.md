@@ -14,23 +14,65 @@ So sánh hosts, DNS proxy cục bộ, HTTP(S) proxy và WFP theo: độ chính x
 
 ## M3. Phân tích đường vòng
 
-Tối thiểu 7 ca: DNS thủ công, DoH, DoT, VPN/proxy, truy cập IP, Safe Mode, USB boot, Windows account khác, kill process. Mỗi ca phải có môi trường, bước thử, actual, đối phó hoặc lý do chấp nhận rủi ro.
+Đã chạy bằng **Child Standard** và **ogklab không nâng quyền** trong VM `OGK-TV2-Win11`; chỉ dùng miền Google/Cloudflare an toàn và app demo của dự án. Tái lập bằng `scripts/tv2_bypass_probes.py --role child|parent`. [Kết quả thô](evidence/TV2-bypass-2026-12-07.json) ghi từng outcome, không tuyên bố mọi đường vòng đều bị chặn.
+
+| Ca | Bước thử | Actual | Đối phó / giới hạn |
+|---|---|---|---|
+| DNS thủ công | So sánh Google qua loopback và `10.0.2.3` | Loopback có alias forced, upstream không có: đi vòng được | Không sửa adapter vẫn tự gửi được UDP DNS; cần egress policy nếu yêu cầu chống vượt |
+| DoH | POST DNS đến Cloudflare qua HTTPS xác minh CA/hostname | Resolver độc lập trả lời, không có alias forced | DNS proxy không thấy DNS trong HTTPS; chưa triển khai WFP/browser quản trị |
+| DoT | TLS `1.1.1.1:853`, xác minh CA và hostname | Resolver độc lập trả lời | Cần egress policy cho DNS mã hóa; không nhận công chặn của mạng khác là OGK |
+| IP trực tiếp | Kết nối IP Google từ upstream, giữ TLS SNI/hostname xác minh | `HTTP/1.1 200 OK` | Truy cập này không qua DNS proxy |
+| Dừng service | Child chạy `sc stop OpenGuardKidsB05` | Bị từ chối, mã 5 | Service DACL/LocalSystem; admin vẫn có quyền quản trị |
+| Sửa config | Mở đọc/ghi, không thay nội dung | `PermissionError` | State chỉ SYSTEM/Administrators có quyền |
+| Giành cổng 53 | Child bind UDP bằng SO_REUSEADDR | Bị từ chối, Winsock 10013 | Listener Windows dùng SO_EXCLUSIVEADDRUSE |
+| Kill helper | Kết thúc helper của chính Child | Supervisor tạo helper mới trong giới hạn 40s | Tiến trình/UI minh bạch; trong khoảng mất helper chuyển degraded, không đoán usage |
+| Tài khoản khác | Chạy app demo trong phiên Parent | Còn chạy sau 4s, script tự dọn app của mình | App enforcement chỉ áp Child SID/session; đăng nhập tài khoản khác cần credential. DNS adapter có phạm vi toàn máy |
+
+VPN/proxy, Safe Mode và USB boot chưa chạy, không suy diễn đã bị chặn. Chống admin/boot khác cần quản trị tài khoản và bảo mật khởi động. Không tự tắt bảo mật host để làm đẹp kết quả.
+
+Google hướng dẫn CNAME đến `forcesafesearch.google.com` cho miền cần ép SafeSearch. Proxy còn phải cung cấp chuỗi địa chỉ hoàn chỉnh cho Windows stub; chỉ nhìn alias trong nslookup chưa đủ nghiệm thu browser. Phạm vi hiện tại là `www.google.com`, chưa bao phủ mọi miền quốc gia. [Google Search Help](https://support.google.com/websearch/answer/186669).
 
 ## M4. Đo hiệu năng
 
-| Phép đo | Baseline | Có agent | Số mẫu | Chỉ số |
-|---|---:|---:|---:|---|
-| CPU idle/peak | TBD | TBD | ≥30 | mean/p95 |
-| RAM idle/peak | TBD | TBD | ≥30 | mean/p95 |
-| DNS latency | TBD | TBD | ≥30 mỗi cấu hình | p50/p95 |
-| Dashboard → policy applied | N/A | TBD | ≥30 | p50/p95/max |
+Đã hoàn tất các pha tài nguyên trước khi chiến dịch usage dài hạn bị hủy vì helper thay PID. Các số dưới đây thuộc executable SHA-256 `14bb0f3dbacab8087978e3476a4c1e5d85b4b4901337ca4a5931fb12eced5a2c`; không phải chứng nhận ổn định một giờ. [Mẫu thô và metadata](evidence/TV2-performance-2026-12-07.json), [policy/command](evidence/TV2-latency-2026-12-07.json).
 
-Ghi công cụ đo, warm-up, cache state, upstream, Windows build và commit.
+| Phép đo | Cấu hình | n | Mean | p50 | p95 | Max |
+|---|---|---:|---:|---:|---:|---:|
+| Machine CPU | Agent tắt | 30 | 31,46% | 31,05% | 53,20% | 66,20% |
+| Machine CPU | Agent chạy | 30 | 54,89% | 53,90% | 70,40% | 74,30% |
+| Service + helper CPU, một core | Idle | 30 | 24,32% | 27,15% | 34,36% | 35,93% |
+| Service + helper CPU, một core | Tải DNS | 30 | 43,87% | 43,69% | 56,20% | 57,75% |
+| Service + helper RSS | Idle | 30 | 118,82 MiB | 118,80 MiB | 119,77 MiB | 119,79 MiB |
+| Service + helper RSS | Tải DNS | 30 | 119,49 MiB | 119,38 MiB | 119,80 MiB | 119,81 MiB |
+| DNS latency | Upstream trực tiếp | 30 | 2,682 ms | 1,939 ms | 3,822 ms | 18,714 ms |
+| DNS latency | Proxy, cache đích SafeSearch | 30 | 29,076 ms | 6,740 ms | 35,666 ms | 619,805 ms |
+| Parent API → policy applied | Lab reconcile 2s | 30 | 3,194 s | 3,037 s | 4,111 s | 4,605 s |
+| Parent API → command ACK | Poll fallback 1s | 30 | 1,309 s | 1,185 s | 2,274 s | 3,251 s |
+
+Công cụ: `psutil` CPU-time delta/working set, monotonic/perf_counter, DNSRecord và Parent HTTPS API thật. p50 là median; p95 dùng nearest rank `ceil(0.95*n)`. Tải DNS gửi 40 truy vấn mỗi mẫu qua 4 worker; mỗi mẫu chờ ít nhất 1s. Warm-up đợt này 175,44s, trong đó yêu cầu cùng service/helper và trạng thái ready liên tục 120s trước lấy mẫu. Không chạy build/pytest/browser cùng benchmark.
+
+VM một vCPU/4GB, Windows báo build 26300, backend cùng VM. Machine CPU gồm Windows và backend, không được trừ hai mean để kết luận riêng overhead agent. RSS là tổng working set, không phải private bytes. DNS baseline hỏi upstream `10.0.2.3`, còn proxy trả đích forced từ cache, nên hai đường đi có câu trả lời khác nhau và không cô lập overhead forwarding thuần. CPU khá cao trên cấu hình này; cần đo lại trên máy Windows có CPU được hỗ trợ trước kết luận hiệu năng triển khai.
 
 ## M5. Khả năng chịu lỗi
 
-Ba ca bắt buộc: mất mạng, server dừng, agent bị kết thúc. Với mỗi ca ghi expected, actual, dữ liệu có mất/nhân đôi không, trạng thái UI và recovery time.
+| Ca | Expected | Actual đã quan sát | Dữ liệu / giới hạn |
+|---|---|---|---|
+| Agent service bị kết thúc | SCM phục hồi service/helper, giữ usage | **52,363s**, usage không giảm, helper cũ thoát | Khoảng degraded không được tính bù |
+| API dừng trong vòng chính | Cache policy ký tiếp tục áp dụng | Offline, hash rule vẫn chặn demo đổi tên, nối lại khi backend chạy | Ca ngắn không thay cho phép đo 10 phút |
+| NIC mất 10 phút | Giữ local policy, phục hồi upstream | Đang đo trong chiến dịch mở rộng | API lab dùng loopback, tách khỏi mất NIC |
+| API dừng 10 phút | Queue giữ sự kiện, ACK rồi xóa, không nhân bản | Đang đo trong chiến dịch mở rộng | Đối chiếu UUID backlog local và server |
+| Khởi động lại Windows | Autostart LocalSystem Session 0/helper đúng Child | Đã thấy sau cold boot phục hồi | Windows `/r` kẹt trước sign-in; ACPI không phản hồi, cần tắt/bật VM; không gọi là reboot tự động hoàn toàn đạt |
+
+Sự cố VirtualBox xảy ra ở VM một vCPU trên host có Hyper-V/VBS. Checkpoint đã lưu trước reboot; giữ nguyên bảo mật host. Kết quả service autostart và sự cố nền tảng được ghi riêng.
 
 ## M6. Đồng bộ thời gian
 
-Mô tả wall-clock UTC cho lịch, monotonic cho duration, đối chiếu thời gian server ở heartbeat 60 giây, ngưỡng `clock_suspect`, high-water local date và giới hạn qua reboot. Thử lùi đồng hồ 3 giờ: quota không tăng và có event.
+`SystemClock.now_utc()` cung cấp UTC có timezone cho lịch/ngày/expiry; `monotonic()` đo duration trong một tiến trình. Counter chỉ cộng khoảng có telemetry mới, đúng Child, active, unlocked, awake, idle dưới ngưỡng policy (mặc định 300s). Mẫu cách quá 30s, wall-clock không khớp monotonic, rollback hay server-time suspect ngắt tính liên tục; không đoán usage qua restart/sleep.
+
+SQLite lưu tổng giây nguyên và wall-clock high-water; ngày theo timezone policy. Khi đổi app chưa biết chính xác ranh giới, vẫn có machine usage nhưng không gán bừa cả khoảng cho một app. Restart chỉ tiếp tục từ mẫu mới; monotonic không so sánh xuyên reboot.
+
+Heartbeat thường mỗi 60s đưa server-time qua HTTPS đã xác minh CA/hostname/SPKI. `ServerTimeGuard` ngoại suy mốc bằng monotonic, đánh dấu suspect khi lệch tuyệt đối trên 60s. Không bỏ rào rollback bằng mốc chưa xác thực. Khi đồng hồ được sửa đúng và mốc server mới phù hợp, counter có thể phục hồi sau forward jump thay vì kẹt high-water mãi.
+
+Đã thực sự lùi UTC **3 giờ** trong VM: usage không tăng khi suspect, có event `CLOCK_SUSPECT`, sau đó khôi phục giờ và nối lại backend. Deadline grant giữ nguyên qua restart; replay không kéo dài miễn hạn. Usage event có UUID và khoảng giây không chồng lấn. Unit/integration bao phủ midnight, fake clock, expiry, replay và lost ACK.
+
+Sai số usage một giờ đang đo từ monotonic và SQLite: Child luôn unlocked, host gửi Shift mỗi 30s để duy trì điều kiện active-input xác định. Báo cáo sẽ ghi elapsed, credited và sai số, không thay bằng test ngắn. Sleep/resume S3 trên phần cứng thật chưa nghiệm thu.

@@ -248,6 +248,10 @@ def enroll_device(
     if not name:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="DEVICE_NAME_REQUIRED")
 
+    existing = db.query(Device).filter(Device.windows_sid == payload.windows_sid).first() if payload.windows_sid is not None else None
+    if existing is not None and existing.child_id != child.id:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="WINDOWS_SID_ALREADY_ENROLLED")
+
     consumed = db.execute(
         update(EnrollmentCode)
         .where(
@@ -267,16 +271,24 @@ def enroll_device(
     refresh_token = new_device_token()
     access_expires_at = now + ACCESS_TTL
     refresh_expires_at = now + REFRESH_TTL
-    device = Device(
-        id=str(uuid.uuid4()),
-        child_id=child.id,
-        windows_sid=payload.windows_sid,
-        name=name,
-        token_hash=hash_device_token(access_token),
-        last_seen_at=now,
-        applied_policy_version=None,
-        revoked_at=None,
-    )
+    if existing is None:
+        device = Device(
+            id=str(uuid.uuid4()),child_id=child.id,windows_sid=payload.windows_sid,
+            name=name,token_hash=hash_device_token(access_token),last_seen_at=now,
+            applied_policy_version=None,revoked_at=None,
+        )
+    else:
+        device=existing
+        previous=db.query(DeviceAuthCredential).filter_by(device_id=device.id).one_or_none()
+        if previous is not None:
+            # Cascade removes the former refresh-token family. Replaying an
+            # old token must not revoke the freshly authorized enrollment.
+            db.delete(previous)
+            db.flush()
+        device.name=name
+        device.token_hash=hash_device_token(access_token)
+        device.last_seen_at=now
+        device.revoked_at=None
     credential = DeviceAuthCredential(
         id=str(uuid.uuid4()),
         device_id=device.id,
@@ -305,7 +317,7 @@ def enroll_device(
         db,
         actor_user_id=code_record.owner_id,
         device_id=device.id,
-        action="device.enrolled",
+        action="device.reenrolled" if existing is not None else "device.enrolled",
         resource_type="device",
         resource_id=device.id,
         now=now,

@@ -98,6 +98,9 @@
                                     "null"
                                 ],
                                 "maxLength": 128
+                            },
+                            "tray_visible": {
+                                "type": "boolean"
                             }
                         }
                     }
@@ -133,7 +136,8 @@
                                 "type": "string",
                                 "enum": [
                                     "time_extension",
-                                    "app_exception"
+                                    "app_exception",
+                                    "false_positive"
                                 ]
                             },
                             "reason": {

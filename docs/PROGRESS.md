@@ -201,6 +201,11 @@
 - B09 đã có transaction boundary DNS qua fake driver: preflight, backup, apply/verify, rollback, restore theo adapter GUID. Chưa có driver thay DNS Windows thật, SafeSearch browser/nslookup evidence hoặc VM.
 - B05 service/helper, phần còn lại B06 (enroll/token refresh/heartbeat), B07 (WebSocket/Windows executor), B08 Tray wiring và B10 packaging vẫn chưa hoàn thành hoặc nghiệm thu VM. Không xem các bài test fake driver/transport là nghiệm thu máy Windows.
 
+## 2026-12-03 — TV2: simulator B03
+
+- Thêm `agent/core/simulator.py` để chạy từng giây bằng fake clock, nối `UsageCounter`, policy engine và `GraceController`. Kịch bản mẫu quota 180 giây cho kết quả hết quota tại giây 180 và hết grace tại giây 240, không cần `sleep` thực.
+- Các kịch bản kiểm tra ngưỡng cảnh báo 10/5/1 phút, manual lock ngắt grace và không cộng thời gian phiên đã khóa, cùng mốc kết thúc lịch nửa mở. Đây là kiểm thử logic cục bộ, chưa thay cho helper/service hoặc bằng chứng Windows VM B05–B10.
+
 ## 2026-11-29 — TV2 triển khai A10: DNS proxy, dataset và SafeSearch
 
 - Đã tạo catalog JSON dùng chung cho agent và dashboard: 215 domain thuộc đủ 6 nhóm; protected allowlist có 6 domain.
@@ -268,3 +273,64 @@
 - `demo/video.mp4` chưa quay hình cuối (cần Windows VM đóng gói B10 từ TV2 để quay đủ Service + DNS thật; kịch bản sẵn sàng tại `demo/README.md`).
 - `docs/BaoCaoKyThuatMang.pdf` (M1–M6) chưa xuất PDF cuối vì còn chờ số đo thực tế ≥30 mẫu và ảnh Wireshark trên Windows VM từ TV1/TV2.
 - Endpoint `POST /api/v1/children` và `PATCH /api/v1/children/{id}` chưa được mở phía backend TV1 (UI đã xử lý thông báo rõ ràng `ENDPOINT_NOT_IMPLEMENTED` thay vì lỗi 404 khó hiểu).
+
+## 2026-12-06 — TV2: dựng Windows 11 VM và kiểm chứng B01
+
+- Đã dựng `OGK-TV2-Win11` trên Oracle VirtualBox, cài Windows 11 Enterprise Evaluation, Guest Additions, CPython 3.13.17, dependency agent và hai tài khoản lab `ogklab` (Admin) / `Child` (Standard). Repo được mount chỉ đọc trong VM; NAT hoạt động.
+- Spike session/SID nhận đúng Session 0, console Parent SessionId 1 và Child SessionId 2. Spike foreground/idle chạy trong chính phiên Child. Named Pipe live cho Child kết nối và từ chối Parent ngoài DACL với `Access is denied`; dry-run từ chối replay, oversized payload và timestamp cũ. DNS backup/restore plan chạy với adapter NAT DHCP mà không đổi DNS.
+- Khi khóa Child bằng Win+L, WTS vẫn báo console SessionId 2 là `ACTIVE` còn foreground là `LockApp.exe`; B05 cần sự kiện lock/unlock riêng để không cộng quota nhầm. Chưa kiểm chứng fallback disconnect từ process Session 0.
+- `python -m pytest -q agent/tests -p no:cacheprovider` trên Windows 11 VM: **121 passed**. Bằng chứng và giới hạn tại `docs/evidence/B01-windows11-vm-2026-12-06.md`.
+- Host Hyper-V/VBS làm VirtualBox kẹt khởi động EFI khi dùng hai vCPU; Windows Setup từ chối một vCPU. VM hiện dùng một vCPU và image được áp dụng qua DISM, nên đây là lab Windows 11 **không được hỗ trợ về cấu hình CPU**. Chưa nghiệm thu B05–B10 production, DNS restore thật, lock/disconnect Session 0 hay cài/gỡ bản đóng gói.
+
+## 2026-12-06 — TV2: rà soát B01–B10, process executor và DNS driver
+
+- Thêm executor Windows giữ process handle và kiểm tra lại SID/session/creation time trước khi kết thúc app. Lab Child chạy thật đã từ chối identity sai và chặn app demo đổi tên bằng SHA-256. Chưa nối vào service.
+- Thêm driver DNS PowerShell theo GUID, DHCP/static từng family, preflight và flush cache; đã đọc adapter VM thật. Bổ sung DNS listener loopback IPv6 UDP/TCP để khớp cấu hình `::1` trong transaction. Elevated apply/restore chưa chạy được qua guestcontrol vì thiếu interactive window station.
+- Regression trên Windows VM: **129 passed**. Các khoảng trống B05–B10 được ghi cụ thể tại `docs/evidence/TV2-gap-audit-2026-12-06.md`; không đánh dấu toàn bộ TV2 hoàn thành.
+- VM từng pause vì D: đầy; đã dùng VirtualBox chuyển VM cũ `Children` sang `C:\VM-Lab` và resume Windows 11, bảo toàn dữ liệu lab.
+
+## 2026-12-06 — TV2: hoàn thiện luồng Windows B05
+
+- Thêm SCM service LocalSystem/Session 0; chọn Child bằng SID/token, khởi chạy helper/Tray bằng WTS token đúng phiên; nhận foreground/idle, WTS lock/unlock và suspend/resume; nối counter checkpoint và app executor vào vòng chạy service.
+- Named Pipe B05 có DACL LocalSystem + Child, từ chối remote, xác thực client bằng PID/SID/session thực, chỉ nhận helper được supervise; kiểm tra UUID replay, freshness, payload 4096 byte và NT2. Client xác thực server qua PID/account của service trong SCM.
+- VM đã xác minh Child Session 2 / service Session 0, chặn demo đổi tên bằng SHA-256, giữ nguyên demo Parent và executable Windows, degraded khi helper chết rồi phục hồi với PID mới. Client Child khác PID bị từ chối; Parent ngoài DACL nhận Access denied; Child không ghi được config/mã service. Năm client đóng sớm không làm pipe ngừng phục vụ.
+- Sửa race process thoát giữa các lần đọc native API, khôi phục pipe sau early-disconnect, tránh status PID cũ sau restart và tránh hiển thị quota 0 giả trên Tray khi B05 chưa enroll policy.
+- Regression trên Windows VM: **144 passed**. Hướng dẫn tại `agent/windows/B05.md`; bằng chứng tại `docs/evidence/B05-windows-service-2026-12-06.md`. B06–B10 và nghiệm thu sleep/độ chính xác dài hạn còn theo phân công; không tuyên bố hoàn tất toàn bộ TV2.
+
+## 2026-12-07 — TV2: tích hợp B06–B10 và nghiệm thu bản đóng gói
+
+- Nối signed policy, engine/counter/grace, request/command và grant bền vững vào service. Thêm worker mạng tách khỏi vòng enforcement, heartbeat 60 giây, WSS notify + polling fallback, DPAPI và enroll/refresh qua API thật.
+- Tray dùng usage/grace từ service; không tự trừ thời gian lúc idle/locked. Sửa việc đọc lại mẫu cũ gây hụt usage; interval sự kiện không chồng lấn và không gán nhầm app tại lần đổi foreground. Bổ sung khôi phục sau khi sửa đồng hồ dựa trên server-time đã xác thực.
+- DNS có lifecycle backup/restore, phục hồi sau crash, DHCP/static IPv4/IPv6 và flush cache khi policy đổi. Công việc adapter/flush chạy nền. Windows DNS socket dùng exclusive bind để tránh tiến trình khác giành cổng bằng SO_REUSEADDR.
+- Đã build PyInstaller onedir và cài/enroll bản `.exe` trong VM. DHCP/static apply/restore và DNS UDP/TCP IPv4/IPv6, SafeSearch DNS đã được kiểm chứng trong các bước lab. Hướng dẫn tại `agent/windows/DEPLOYMENT.md`; script cài/enroll/gỡ và bộ chạy nghiệm thu nằm trong `scripts/`.
+- Regression Windows: **214 passed** cho agent + backend; sau đó **15 passed** cho DNS gồm hai ca socket ownership mới. Đang kiểm tra thêm thay đổi refresh và hoàn tất vòng nghiệm thu VM; chưa coi kết quả unit/API là toàn bộ nghiệm thu Windows.
+- Bộ chạy lab cũ gặp lỗi ACL và backend còn tiến trình con giữ cổng. Giữ nguyên thư mục cũ, chuyển mã nghiệm thu sang bản sao được bảo vệ `C:\lab\tv2-source`; không đổi DNS hoặc bảo mật trên Windows host. Kiểm duyệt tự động từ chối phương án SYSTEM chạy mã từ UNC và đổi ownership đệ quy; hai phương án đó đã bị bỏ.
+- Các bằng chứng M3–M6, đo usage một giờ, sleep phần cứng, SafeSearch trên browser và vòng restart/uninstall phải ghi theo kết quả thực tế; chưa có kết quả thì không đánh dấu pass.
+
+- Kiểm thử hồi quy mới nhất trên Windows VM: **230 passed, 0 skipped** (134,30 giây). Bao gồm HTTPS/WSS thật, giải phóng DB connection sau WSS auth, re-enroll cùng SID giữ device/usage, xóa credential sau DELETE ACK, chặn cache junction, helper cũ tự thoát sau service recovery và hàng đợi Tray chỉ xóa sau service ACK. Có 8 cảnh báo deprecation từ thư viện.
+
+- Sau tối ưu đường lệnh: **233 passed, 0 skipped** (127,15 giây, 7 cảnh báo deprecation). HTTPS tái sử dụng kết nối đã xác minh, không implicit reconnect/bù gửi mutation; xử lý/ACK lệnh trước outbox thường, polling dự phòng 1 giây và queue đánh thức service ngay. Ngưỡng nghiệm thu command <5 giây vẫn giữ nguyên; các lần đo trước vượt ngưỡng được giữ là không đạt.
+
+- Tách hẳn luồng command/ACK khỏi heartbeat/policy/outbox: **234 passed** (125,93 giây), gồm ca giữ upload event để chứng minh lệnh vẫn ACK độc lập. Sau đó **16 passed** cho IPC và wakeup, gồm hai ca mới: telemetry khóa hợp lệ đánh thức service; client sai PID không thể đánh thức. Thay đổi này cũng giới hạn việc xác nhận DELETE ACK cho đúng chủ sở hữu command inbox.
+
+- Hồi quy toàn bộ sau bổ sung barrier xóa dữ liệu: **236 passed, 0 skipped** (197,67 giây). Luồng dữ liệu phải xác nhận đã dừng ghi trước khi purge; luồng command vẫn có thể gửi ACK và phục hồi ACK sau restart. Bản trước barrier đã đo đủ 30 lệnh: max **4,416 giây**, khóa phiên thật **3,341 giây**; chiến dịch dừng sau đó do TLS timeout khi quan sát lệnh CLEAR, nên chưa đánh dấu vòng nghiệm thu hoàn tất. Mẫu thô đã chọn lọc tại `docs/evidence/TV2-latency-2026-12-07.json`.
+
+- Backend lab chuyển sang Windows Selector loop và HTTP h11; đã xác minh cấu hình thực tế qua stack dump. Lượt sau đo 30 ACK có max **3,180 giây**, nhưng native LOCK **5,186 giây** nên lượt đó vẫn không đạt. Bổ sung helper gửi ngay telemetry khóa đã quan sát thay vì đợi tick UI tiếp theo; **8 kiểm thử helper/TLS đạt** (36,51 giây), gồm không bịa xác nhận khi native lock thất bại và phục hồi DELETE ACK sau restart mà không tải lại policy. Đang đóng gói và đo lại thay đổi helper này.
+
+- Quan sát VM xác nhận lỗi phân loại lock: WTS báo locked trong khi input desktop vẫn là `Default`. Bổ sung đọc WTSINFOEX trực tiếp qua ctypes (pywin32 chưa hỗ trợ InfoClass 25), kiểm tra level/session/độ dài buffer và giải phóng bộ nhớ; đã quan sát cả trạng thái locked của Child và unlocked của Parent/Child bằng API thật. **11 kiểm thử session/helper/TLS đạt** (34,42 giây). Sửa thêm phân biệt lỗi IPC PermissionError để helper cũ thoát sau service crash; kiểm tra expiry trước khi nhận xác nhận khóa đến muộn (**4 kiểm thử coordinator đạt**, 1,55 giây). Log helper giờ được cấu hình khi chạy cả bản frozen.
+
+
+## 2026-12-07 — TV2: xóa dữ liệu/cài lại và sửa SafeSearch theo browser
+
+- Backend login commit AuthSession trước khi gửi cookie. Test dùng kết nối DB độc lập tại set_cookie để bắt race; 9 kiểm thử auth/live TLS đạt (48,15s).
+- DELETE_ALL_DATA đã ACK (0,768s), bảng local trống và DPAPI credential bị xóa; gỡ khôi phục DNS, cài/enroll lại cùng device ID. Script lab đóng SQLite thật trước rename, checkpoint từng giai đoạn và cleanup task vắng mặt là no-op.
+- CLI enroll cũng đóng SQLite trước khi reset dữ liệu đã xóa. Refresh mơ hồ luôn yêu cầu code Parent mới; không xóa marker dựa trên snapshot DB server.
+- Full regression hiện tại: **245 passed, 0 skipped**, 122,33s, 9 cảnh báo deprecation. Log đã lưu tại `docs/evidence/TV2-regression-2026-12-07.txt`.
+- Probe Child/Parent thật: không stop service/ghi config/chiếm cổng DNS; helper bị kill được tạo lại; app Parent được giữ nguyên. DNS thủ công, DoH, DoT và IP trực tiếp có TLS xác minh đi vòng được DNS proxy; xem `TV2-bypass-2026-12-07.json`.
+- Edge từng báo NXDOMAIN dù nslookup có alias SafeSearch. Sửa proxy trả CNAME kèm địa chỉ đích A/AAAA, cache riêng lookup đích và không fallback Google thường nếu đích forced lỗi. Đang nghiệm thu lại browser và đo 30 mẫu trên binary mới.
+- Reboot Windows `/r` từng kẹt trước sign-in, ACPI không phản hồi. Cold start phục hồi và service autostart Session 0/helper đúng Child đã được quan sát riêng. Không coi đây là reboot hoàn toàn tự động thành công.
+
+
+- Bản cuối SHA-256 `14bb0f3dbacab8087978e3476a4c1e5d85b4b4901337ca4a5931fb12eced5a2c`: Windows stub + A/AAAA qua UDP/TCP hai family đạt; Edge hiện **Filtering on** có khóa, không đăng nhập Google hay bypass cảnh báo chứng chỉ. Đủ 30 mẫu policy max **4,605s**, command max **3,251s**, native lock **3,620s**. ZIP 56.353.880 byte đã đối chiếu CRC và manifest từng file, không kèm secret.
+- Chiến dịch mở rộng lần đầu chưa lấy mẫu vì refresh mơ hồ; preflight cấp mã Parent mới cho cùng thiết bị. Probe TLS xác nhận IPv4-only backend khiến `localhost` từ chối `::1` khoảng 2s trước fallback; backend lab nay bind cả hai loopback. Lượt sau bị hủy khi helper quá hạn và bị supervisor thay trong giai đoạn khởi động; service không crash. Thêm warm-up ghi rõ quá trình ổn định trước 30 mẫu, không đổi tiêu chí một giờ hoặc ngưỡng sai số.
+- Lượt hiện tại đã đủ 30 mẫu idle/loaded, đang đo một giờ với NIC mất 10 phút và API mất 10 phút. Phép đo cộng tổng machine usage xuyên ngày để không sai khi qua nửa đêm. Chưa ghi pass trước khi đủ 3600s và đối chiếu backlog UUID.

@@ -170,6 +170,46 @@ def test_certificate_hostname_verification_cannot_be_bypassed(local_tls_server) 
         client.request("GET", "/health")
 
 
+def test_verified_keepalive_reuses_socket_and_periodically_rechecks_pin(local_tls_server, monkeypatch):
+    base_url, ca_path, certificate_der = local_tls_server
+    monkeypatch.setattr(_Handler, 'protocol_version', 'HTTP/1.1')
+    client = PinnedHTTPSClient(base_url, [spki_sha256_pin(certificate_der)], ca_bundle=ca_path)
+    verified = client.verified_connection
+    connections = []
+    def connect():
+        connection = verified()
+        connections.append(connection)
+        assert connection.auto_open == 0
+        return connection
+    monkeypatch.setattr(client, 'verified_connection', connect)
+    try:
+        assert client.request('GET', '/health')[0] == 200
+        assert client.request('GET', '/health')[0] == 200
+        assert len(connections) == 1
+        client._local.created_at -= 61
+        assert client.request('GET', '/health')[0] == 200
+        assert len(connections) == 2
+        assert connections[0].sock is None
+    finally:
+        client.close()
+
+
+def test_failed_mutation_is_not_replayed_on_a_new_connection(monkeypatch):
+    client = PinnedHTTPSClient('https://localhost', ['sha256/' + base64.b64encode(b'x'*32).decode()])
+    calls = []
+    class Connection:
+        sock = object()
+        def request(self, *args, **kwargs):
+            calls.append('send')
+            raise OSError('Reply lost')
+        def close(self): calls.append('close')
+    monkeypatch.setattr(client, 'verified_connection', lambda: Connection())
+    with pytest.raises(OSError, match='Reply lost'):
+        client.request_with_intent('POST', '/refresh', before_send=lambda: calls.append('intent'))
+    assert calls == ['intent', 'send', 'close']
+    assert client._local.connection is None
+
+
 def test_certificate_chain_must_be_trusted(local_tls_server) -> None:
     base_url, _, certificate_der = local_tls_server
     client = PinnedHTTPSClient(base_url, [spki_sha256_pin(certificate_der)])

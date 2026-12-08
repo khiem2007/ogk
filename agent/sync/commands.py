@@ -132,12 +132,14 @@ class CommandInbox:
             command = json.loads(body)
             _, expires = _validate_command(command)
             now = self.clock.now_utc().astimezone(timezone.utc)
-            if now >= expires:
+            recover=getattr(executor,'recover',None)
+            recovered=recover(command) if recover is not None else None
+            if recovered is None and now >= expires:
                 status, code = "expired", "COMMAND_EXPIRED"
             else:
                 # Unexpected executor errors remain pending for retry. The
                 # executor handles idempotency if it already applied a change.
-                execution = executor.execute(command)
+                execution = recovered if recovered is not None else executor.execute(command)
                 if execution.status not in {"executed", "failed"}:
                     raise ValueError("executor returned invalid status")
                 code = execution.result_code

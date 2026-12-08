@@ -79,3 +79,41 @@ def test_wall_clock_jump_forward_is_not_measured(tmp_path):
     assert counter.observe(ACTIVE) == 0
     assert counter.degraded
     counter.close()
+
+
+def test_fractional_credit_events_do_not_overlap_or_misattribute_app_switch(tmp_path):
+    clock=FakeClock(datetime(2026,11,2,10,tzinfo=timezone.utc))
+    counter=UsageCounter(tmp_path/'usage.db',clock,'UTC')
+    counter.observe(ACTIVE)
+    intervals=[]
+    for _ in range(100):
+        clock.advance(1.13)
+        counter.observe(ACTIVE)
+        intervals.extend(counter.credited_intervals)
+    assert sum(item[3] for item in intervals)==counter.seconds('2026-11-02')
+    assert all((end-start).total_seconds()==amount for start,end,_,amount in intervals)
+    assert all(left[1]<=right[0] for left,right in zip(intervals,intervals[1:]))
+    clock.advance(1.13)
+    counter.observe(Sample(True,True,True,0,True,'browser'))
+    assert all(item[2] is None for item in counter.credited_intervals)
+    counter.close()
+
+
+def test_authenticated_server_time_allows_corrected_clock_to_resume(tmp_path):
+    from agent.core.server_time import ServerTimeGuard
+    clock=FakeClock(datetime(2026,11,2,10,tzinfo=timezone.utc))
+    guard=ServerTimeGuard(clock)
+    guard.update(clock.now_utc())
+    counter=UsageCounter(tmp_path/'usage.db',clock,'UTC',server_time_guard=guard)
+    counter.observe(ACTIVE)
+    clock.advance(10)
+    assert counter.observe(ACTIVE)==10
+    clock.shift_wall_clock(3600)
+    assert counter.observe(ACTIVE)==0
+    clock.shift_wall_clock(-3600)
+    counter.observe(ACTIVE)
+    clock.advance(10)
+    assert counter.observe(ACTIVE)==10
+    assert not counter.clock_rollback_detected
+    assert counter.seconds('2026-11-02')==20
+    counter.close()
