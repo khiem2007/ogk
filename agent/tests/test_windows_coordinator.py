@@ -82,3 +82,138 @@ def test_late_locked_sample_cannot_apply_an_expired_pending_command(coordinator)
     assert result.result().status=='failed'
     assert coordinator.pending_lock is None
     assert coordinator.effects.manual_override is not True
+
+
+def test_disconnect_waits_two_seconds_and_requires_native_observation(coordinator):
+    from concurrent.futures import Future
+    from datetime import datetime,timedelta,timezone
+    from agent.core.clock import FakeClock
+    from agent.sync.effects import CommandEffects
+    clock=FakeClock(datetime.now(timezone.utc))
+    coordinator.clock=coordinator.effects.clock=clock
+    class Native:
+        calls=[]
+        observed=False
+        def disconnected(self,session):
+            assert session==2
+            return self.observed
+        def request_disconnect(self,session):
+            self.calls.append(session)
+    native=coordinator.session_control=Native()
+    command={'schema_version':1,'command_id':str(uuid4()),'command_type':'LOCK_SESSION',
+        'issued_at':clock.now_utc().isoformat(),'expires_at':(clock.now_utc()+timedelta(seconds=30)).isoformat(),
+        'payload':{},'status':'delivered'}
+    result=Future()
+    coordinator.bridge.commands.put((command,result))
+    coordinator.commands(None,2,77)
+    clock.advance(1.99)
+    coordinator.commands(None,2,77)
+    assert not result.done() and native.calls==[]
+    clock.advance(.01)
+    coordinator.commands(None,2,77)
+    assert native.calls==[2] and not result.done()
+    coordinator.commands(None,2,77)
+    assert native.calls==[2]  # An API return alone is not confirmation.
+    native.observed=True
+    coordinator.commands(None,None,0)
+    assert result.result().result_code=='SESSION_DISCONNECTED'
+    assert coordinator.effects.manual_lock
+    assert coordinator.broker.status['session_state']=='disconnected'
+    recovered=CommandEffects.recovered(coordinator.state/'effects.sqlite',command)
+    assert recovered==result.result()
+
+
+def test_fallback_never_runs_after_command_expiry(coordinator):
+    from concurrent.futures import Future
+    from datetime import datetime,timedelta,timezone
+    from agent.core.clock import FakeClock
+    clock=FakeClock(datetime.now(timezone.utc))
+    coordinator.clock=clock
+    class Native:
+        def disconnected(self,session): raise AssertionError('Expired command must not query/act')
+        def request_disconnect(self,session): raise AssertionError('Expired command must not act')
+    coordinator.session_control=Native()
+    command={'schema_version':1,'command_id':str(uuid4()),'command_type':'LOCK_SESSION',
+        'issued_at':clock.now_utc().isoformat(),'expires_at':(clock.now_utc()+timedelta(seconds=1)).isoformat(),
+        'payload':{},'status':'delivered'}
+    result=Future()
+    coordinator.bridge.commands.put((command,result))
+    coordinator.commands(None,2,77)
+    clock.advance(2)
+    coordinator.commands(None,2,77)
+    assert result.result().status=='failed'
+    assert not coordinator.effects.manual_lock
+
+
+def test_policy_manual_lock_fallback_waits_two_seconds(coordinator):
+    from datetime import datetime,timezone
+    from agent.core.clock import FakeClock
+    from agent.core.enforcement import GraceController
+    clock=FakeClock(datetime(2026,12,7,12,tzinfo=timezone.utc))
+    coordinator.clock=coordinator.effects.clock=clock
+    coordinator.grace=GraceController(clock)
+    coordinator.policy['policy']['manual_lock']=True
+    coordinator.policy['policy']['schedule']=[]
+    # Persist a manual override to exercise immediate deny independent of slots.
+    coordinator.effects.connection.execute("INSERT INTO local_state VALUES ('manual_lock','true')")
+    coordinator.effects.connection.commit()
+    calls=[]
+    class Native:
+        def request_disconnect(self,session): calls.append(session)
+    coordinator.session_control=Native()
+    coordinator.decision(None,session=2)
+    clock.advance(1.99)
+    coordinator.decision(None,session=2)
+    assert calls==[]
+    clock.advance(.01)
+    coordinator.decision(None,session=2)
+    coordinator.decision(None,session=2)
+    assert calls==[2]
+
+
+def test_schedule_fallback_timer_does_not_consume_the_sixty_second_grace(coordinator):
+    from datetime import datetime,timezone
+    from agent.core.clock import FakeClock
+    from agent.core.enforcement import GraceController
+    clock=FakeClock(datetime(2026,12,7,12,tzinfo=timezone.utc))
+    coordinator.clock=coordinator.effects.clock=clock
+    coordinator.grace=GraceController(clock)
+    policy=coordinator.policy['policy']
+    policy.update(timezone='UTC',manual_lock=False,schedule=[{'day_of_week':0,'start':'12:00','end':'13:00'}])
+    calls=[]
+    class Native:
+        def request_disconnect(self,session): calls.append(session)
+    coordinator.session_control=Native()
+    sample={'locked':False}
+    assert coordinator.decision(sample,session=2).effective_allowed
+    policy['schedule']=[{'day_of_week':1,'start':'12:00','end':'13:00'}]
+    assert coordinator.decision(sample,session=2).grace_remaining_seconds==60
+    clock.advance(59)
+    assert coordinator.decision(sample,session=2).effective_allowed
+    clock.advance(1)
+    assert not coordinator.decision(sample,session=2).effective_allowed
+    assert calls==[]
+    clock.advance(1.99)
+    coordinator.decision(sample,session=2)
+    assert calls==[]
+    clock.advance(.01)
+    coordinator.decision(sample,session=2)
+    assert calls==[2]
+
+
+def test_crash_after_disconnect_recovers_result_without_native_replay(coordinator):
+    from concurrent.futures import Future
+    from datetime import datetime,timedelta,timezone
+    class Native:
+        def disconnected_child(self): return 2
+        def request_disconnect(self,session): raise AssertionError('Do not repeat native side effect')
+    coordinator.session_control=Native()
+    now=datetime.now(timezone.utc)
+    command={'schema_version':1,'command_id':str(uuid4()),'command_type':'LOCK_SESSION',
+        'issued_at':now.isoformat(),'expires_at':(now+timedelta(seconds=30)).isoformat(),
+        'payload':{},'status':'delivered'}
+    result=Future()
+    coordinator.bridge.commands.put((command,result))
+    coordinator.commands(None,None,0)
+    assert result.result().result_code=='SESSION_DISCONNECTED'
+    assert coordinator.effects.manual_lock

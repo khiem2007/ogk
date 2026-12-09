@@ -19,6 +19,7 @@ Kiến trúc:
 from __future__ import annotations
 
 import os
+import logging
 import re
 import sys
 import time
@@ -26,7 +27,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, Optional
 
-from PySide6.QtCore import QObject, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QObject, Qt, QThread, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -117,12 +118,19 @@ class _IPCPollWorker(QObject):
         super().__init__()
         self._ipc = ipc
 
+    @Slot()
     def poll_once(self) -> None:
         try:
             msg = self._ipc.receive()
             self.message_received.emit(msg)
         except IPCOfflineError as exc:
             self.ipc_offline.emit(str(exc))
+        except Exception as exc:
+            # An uncaught native/decoder failure otherwise leaves the owner's
+            # single-flight poll flag set forever, with a healthy Qt event loop
+            # but no further telemetry. Release it via the normal error signal.
+            logging.warning('ipc_poll_failed kind=%s',type(exc).__name__)
+            self.ipc_offline.emit(type(exc).__name__)
 
 
 # ------------------------------------------------------------------ #

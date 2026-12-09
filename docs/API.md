@@ -35,7 +35,7 @@
 | `GET /requests?status=pending` | Parent | Requests thuộc owner, phân trang. |
 | `POST /requests/{request_id}/decision` | Parent + CSRF | `{decision: approved|rejected, grant?}`; một transition atomic, trả request và grant nếu tạo. |
 | `POST /devices/{device_id}/commands` | Parent + CSRF | Tạo allowlisted command có expiry và dedup key; trả `queued`, chưa phải executed. |
-| `GET /devices/{device_id}/commands` | Parent | Lịch sử command và lifecycle hiện tại của đúng device. |
+| `GET /devices/{device_id}/commands` | Parent | Lịch sử command, lifecycle và `result_code` (`null` trước ACK) của đúng device. `SESSION_DISCONNECTED` khác `SESSION_LOCKED`; trường này chỉ ở phản hồi Parent, không thêm vào envelope poll của agent. |
 | `GET /reports/daily` | Parent | Filter `device_id`, `date`; timezone của device; usage/block counts/delayed indicators. |
 | `GET /reports/weekly` | Parent | Filter `device_id`, `week_start`; tuần theo local date. |
 | `GET /audit` | Parent, child-view | Filter/paginate audit thuộc owner/child; secrets và payload nhạy cảm đã redacted. |

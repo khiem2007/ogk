@@ -1,6 +1,6 @@
 """Final native schedule/grace check in the enrolled disposable VM only."""
 from __future__ import annotations
-from datetime import datetime,timezone
+from datetime import datetime,timedelta,timezone
 import hashlib
 import json
 import os
@@ -11,7 +11,7 @@ import time
 import traceback
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from scripts.tv2_vm_acceptance import LAB,ROOT,identity,parent_client,ready,status,wait
+from scripts.tv2_vm_acceptance import LAB,ROOT,identity,parent_client,ready,status,wait,command
 
 PUBLIC=Path(r'C:\lab\tv2-final-progress.json')
 REPORT=Path(r'C:\lab\tv2-final-checks.json')
@@ -19,6 +19,45 @@ REPORT=Path(r'C:\lab\tv2-final-checks.json')
 
 def progress(step,**values):
     PUBLIC.write_text(json.dumps({'step':step,**values}),encoding='utf-8')
+
+
+def check_fallback(report,client,device):
+    """Suspend only the supervised lab Child helper to exercise Session 0."""
+    import psutil,win32ts
+    current=ready()
+    config=json.loads((Path(os.environ['ProgramData'])/'OpenGuardKidsB05/config.json').read_text(encoding='utf-8-sig'))
+    helper=psutil.Process(current['helper_pid'])
+    assert identity(helper.pid)[:2]==(config['child_sid'],current['session_id'])
+    assert Path(helper.exe()).resolve()==(ROOT/'bin/OpenGuardKids.exe').resolve()
+    assert not current['locked']
+    progress('suspending_owned_Child_helper_for_fallback')
+    helper.suspend()
+    try:
+        started=time.monotonic()
+        response=client.post(f'/api/v1/devices/{device}/commands',json={'command_type':'LOCK_SESSION',
+            'expires_at':(datetime.now(timezone.utc)+timedelta(seconds=15)).isoformat(),'payload':{}})
+        response.raise_for_status()
+        identifier=response.json()['command_id']
+        wait(lambda:win32ts.WTSQuerySessionInformation(0,current['session_id'],win32ts.WTSConnectState)==4,
+             5,'Native DISCONNECTED while helper cannot respond')
+        report['fallback_disconnect_seconds']=time.monotonic()-started
+        def result():
+            response=client.get(f'/api/v1/devices/{device}/commands')
+            response.raise_for_status()
+            return next((item for item in response.json() if item['command_id']==identifier and item['status'] in ('executed','failed','expired')),None)
+        ack=wait(result,10,'Fallback command terminal ACK')
+        report['fallback_ack_seconds']=time.monotonic()-started
+        report['fallback_ack_status']=ack['status']
+        report['fallback_result_code']=ack.get('result_code')
+        assert ack['status']=='executed' and ack.get('result_code')=='SESSION_DISCONNECTED'
+        assert report['fallback_disconnect_seconds']<5 and report['fallback_ack_seconds']<5
+        report['fallback_native_passed']=True
+    finally:
+        try:
+            if helper.is_running(): helper.resume()
+        except psutil.NoSuchProcess:
+            pass
+        command(client,device,'CLEAR_MANUAL_LOCK')
 
 
 def main():
@@ -97,6 +136,16 @@ def main():
     progress('unlock_Child_to_finish')
     wait(lambda:not status().get('locked',True),600,'Child unlock after schedule check')
     ready()
+    try:
+        check_fallback(report,client,device)
+        progress('sign_in_Child_after_fallback')
+        wait(lambda:not status().get('locked',True),600,'Child sign-in after confirmed disconnect')
+        ready()
+    except BaseException:
+        report['error']=traceback.format_exc()
+        REPORT.write_text(json.dumps(report,indent=2),encoding='utf-8')
+        progress('failed',error=report['error'])
+        raise
     report['passed']=True
     REPORT.write_text(json.dumps(report,indent=2),encoding='utf-8')
     from agent.windows.dns_driver import powershell

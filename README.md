@@ -2,8 +2,8 @@
 
 Đồ án quản lý thời gian và hoạt động sử dụng máy tính của trẻ trên Windows, có cấu hình từ xa và hoạt động khi mất mạng.
 
-**Trạng thái (03/12/2026): Backend A01–A12, Agent Core/Sync/DNS, Dashboard (kết nối API thật `/api/v1` + Demo) và Tray PySide6 C01–C10 đã hoàn thiện và vượt qua kiểm thử tự động (168 Python tests, 14 Vitest, 22 Demo E2E + Live FastAPI E2E).**
-Nghiệm thu trên Windows VM sạch 2 tài khoản (B05–B10 service/DNS adapter), Docker/Nginx TLS thực tế, phụ lục đo M1–M6 và quay hình `demo/video.mp4` vẫn được ghi nhận rõ là chưa chạy lab.
+**Trạng thái (08/12/2026): Backend, Dashboard API thật/Demo, Tray và mã Windows Agent B01–B10 đã tích hợp; đã có bản PyInstaller được chạy trên VM hai tài khoản. TV2 chưa nghiệm thu hoàn tất.**
+Lab 07/12 đã xác minh nhiều ca service/IPC/app hash/DNS/SafeSearch và lifecycle. Campaign 08/12 trên cả bản tối ưu hash và bản sửa WTS đều qua stability/latency nhưng thất bại vì telemetry trễ trong pha mất NIC; chưa đạt usage một giờ/M5. Bản WTS đã cài, [278 tests hồi quy đạt](docs/evidence/TV2-wts-regression-2026-12-08.txt); [profiler và đối chứng clock](docs/evidence/TV2-clock-and-profile-findings-2026-12-08.md) ghi helper replacement và UTC/QPC lệch lớn trong VM, chưa xác định sole root cause hoặc chốt release. Xem [checklist Windows](agent/windows/CHECKLIST.md), [tiến độ](docs/PROGRESS.md) và [audit 08/12](docs/evidence/TV2-stability-audit-2026-12-08.md). Docker/Nginx TLS thực tế, báo cáo M1–M6 cuối và `demo/video.mp4` vẫn chưa chốt. Các số test trong hướng dẫn dưới là mốc cũ; kết quả mới phải đối chiếu log evidence.
 
 ## Tài liệu bắt đầu
 

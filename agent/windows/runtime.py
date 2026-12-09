@@ -1,7 +1,7 @@
 """B05 supervisor: LocalSystem owns rules; child helper supplies observations."""
 from __future__ import annotations
 from collections import deque,OrderedDict
-from dataclasses import asdict
+from dataclasses import asdict,replace
 from datetime import datetime, timezone
 import json
 import logging
@@ -16,8 +16,10 @@ from agent.core.clock import SystemClock
 from agent.core.counter import Sample, UsageCounter
 from agent.windows.broker import Broker
 from agent.windows.pipe import PipeServer, identity
-from agent.windows.process_rules import AppBlockRule, ProcessIdentity, sha256_file
+from agent.windows.process_rules import AppBlockRule, ProcessIdentity, ProcessHashCache
 from agent.windows.process_executor import WindowsProcessExecutor
+from agent.windows.diagnostics import timed
+from agent.windows import wts
 
 
 class RestartBudget:
@@ -35,14 +37,19 @@ class RestartBudget:
         return True
 
 
-def child_session(child_sid):
+def child_session(child_sid,*,known_session=None,known_active=False):
     import win32ts,win32security,pywintypes
-    for session in win32ts.WTSEnumerateSessions(0,1,0):
+    console=wts.active_console_session()
+    # Runtime supplies a pinned, already authenticated live helper. Console
+    # identity cannot change without a session change or loss of that process.
+    if known_session and (console==known_session or console is None and known_active):
+        return known_session
+    for session in wts.enumerate_sessions():
         session_id=session['SessionId']
         if session_id<=0 or session['State']!=0:
             continue
         try:
-            token=win32ts.WTSQueryUserToken(session_id)
+            token=wts.query_user_token(session_id)
         except (OSError,pywintypes.error) as exc:
             if exc.winerror==1008:
                 continue
@@ -59,15 +66,23 @@ def child_session(child_sid):
     return None
 
 
-def launch_helper(session_id,root):
+def launch_helper(session_id,root,*,child_sid,timing_trace=False):
     import win32ts,win32security,win32process,win32profile,win32con
-    token=win32ts.WTSQueryUserToken(session_id)
+    token=wts.query_user_token(session_id)
     try:
+        sid=win32security.ConvertSidToStringSid(win32security.GetTokenInformation(token,win32security.TokenUser)[0])
+        if sid!=child_sid or win32security.GetTokenInformation(token,win32security.TokenSessionId)!=session_id:
+            raise PermissionError('Helper target changed after session discovery')
+        groups=win32security.GetTokenInformation(token,win32security.TokenGroups)
+        if any(win32security.ConvertSidToStringSid(group[0])=='S-1-5-32-544' for group in groups):
+            raise PermissionError('Helper target must remain a standard child')
         environment=win32profile.CreateEnvironmentBlock(token,False)
         # Do not inherit a parent/service's credentials or Python module paths.
         for key in list(environment):
             if key.upper().startswith(('OGK_','PYTHON')):
                 environment.pop(key)
+        if timing_trace:
+            environment['OGK_TIMING_TRACE']='1'
         startup=win32process.STARTUPINFO()
         startup.lpDesktop='winsta0\\default'
         arguments=[sys.executable,'helper'] if getattr(sys,'frozen',False) else [sys.executable,str(root/'agent/windows/helper.py')]
@@ -90,6 +105,8 @@ def child_cache_directory(profile):
 class Runtime:
     def __init__(self,config_path,stop):
         self.config=json.loads(Path(config_path).read_text(encoding='utf-8-sig'))
+        if self.config.get('timing_trace'):
+            os.environ['OGK_TIMING_TRACE']='1'
         self.root=Path(__file__).resolve().parents[2]
         self.state=Path(config_path).parent
         self.stop=stop
@@ -98,6 +115,7 @@ class Runtime:
         self.pipe=PipeServer(self.broker)
         self.counter=UsageCounter(self.state/'usage.sqlite',SystemClock(),self.config.get('timezone','Asia/Bangkok'))
         self.rules=tuple(AppBlockRule(**rule) for rule in self.config.get('app_rules',[]))
+        self.process_hash_cache=ProcessHashCache()
         self.budget=RestartBudget()
         self.helper=None
         self.helper_pid=0
@@ -111,6 +129,8 @@ class Runtime:
         if self.config.get('server'):
             from agent.windows.coordinator import Coordinator
             self.coordinator=Coordinator(self.config,self.state,self.counter,self.broker,self.stop)
+            from agent.windows.session_control import WindowsSessionControl
+            self.coordinator.session_control=WindowsSessionControl(self.config['child_sid'])
             self.coordinator.delete_hook=self.delete_child_cache
             self.broker.enforcement_wake=self.coordinator.bridge.enforcement_wake
 
@@ -164,6 +184,7 @@ class Runtime:
     def close_helper(self):
         import win32api,win32event,pywintypes
         self.broker.bind(0,0)
+        self.process_hash_cache.clear()
         if self.helper is not None:
             if win32event.WaitForSingleObject(self.helper,0)==258:
                 try:
@@ -178,6 +199,10 @@ class Runtime:
         self.session=None
 
     def enforce(self,session):
+        with timed('service.enforce', helper_pid=self.helper_pid):
+            self._enforce(session)
+
+    def _enforce(self,session):
         import psutil,win32api,win32process,win32ts,pywintypes
         if not self.rules:
             return
@@ -199,7 +224,9 @@ class Runtime:
                     created=win32process.GetProcessTimes(handle)['CreationTime'].timestamp()
                 finally:
                     handle.Close()
-                observed=ProcessIdentity(process.pid,session,sid,str(path),sha256_file(path),created)
+                observed=ProcessIdentity(process.pid,session,sid,str(path),None,created)
+                if not any(rule.executable_name.casefold()==observed.executable_name for rule in self.rules):
+                    observed=replace(observed,executable_sha256=self.process_hash_cache.digest(observed))
                 if executor.terminate(observed,self.rules):
                     logging.info('app_blocked pid=%d session=%d owner=parent',process.pid,session)
                     with self.broker.lock:
@@ -253,16 +280,21 @@ class Runtime:
                     if self.coordinator.bridge.delete_acknowledged:
                         self.stop.set()
                     continue
-                session=child_session(self.config['child_sid'])
                 alive=self.helper is not None and win32event.WaitForSingleObject(self.helper,0)==258
+                with self.broker.lock:
+                    known_active=bool(self.broker.fresh() and self.broker.sample['session_active'])
+                with timed('service.session'):
+                    session=child_session(self.config['child_sid'],known_session=self.session if alive else None,known_active=known_active)
                 with self.broker.lock:
                     fresh=self.broker.fresh()
                 stalled=alive and time.monotonic()-self.started_at>60 and not fresh
                 if self.session!=session or not alive or stalled:
+                    logging.info('helper_replacing pid=%d alive=%s stale=%s age_ms=%.0f',
+                        self.helper_pid,alive,stalled,max(0,time.monotonic()-self.broker.received_at)*1000)
                     self.close_helper()
                     if session is not None and self.budget.permit(time.monotonic()):
                         try:
-                            self.helper,self.helper_pid=launch_helper(session,self.root)
+                            self.helper,self.helper_pid=launch_helper(session,self.root,child_sid=self.config['child_sid'],timing_trace=bool(self.config.get('timing_trace')))
                             self.session=session
                             self.started_at=time.monotonic()
                             self.broker.bind(session,self.helper_pid)
@@ -275,7 +307,8 @@ class Runtime:
                     self.broker.status.update(connectivity='online' if fresh else 'degraded',
                         source='measured' if fresh else 'missing_helper',session_id=session,
                         helper_pid=self.helper_pid,service_session_id=0,
-                        locked=bool(sample is None or sample['locked']),session_active=bool(sample and sample['session_active']))
+                        locked=bool(sample is None or sample['locked']),session_active=bool(sample and sample['session_active']),
+                        telemetry_age_ms=round((time.monotonic()-self.broker.received_at)*1000) if self.broker.sample else None)
                     snapshot=dict(self.broker.status)
                 if self.coordinator:
                     try:
@@ -301,14 +334,15 @@ class Runtime:
                 # nor a telemetry gap. Break continuity only when it is stale.
                 credited=0
                 if measured is not None or not fresh:
-                    credited=self.counter.observe(Sample(bool(measured and measured['session_active']),bool(measured and not measured['locked']),
-                        bool(measured and not measured['sleeping']),measured['idle_seconds'] if measured else 0,bool(measured),
-                        mapped['app_id'] if mapped else (measured.get('foreground_executable') if measured else None)))
+                    with timed('service.counter', helper_pid=self.helper_pid, sample_age_ms=round((time.monotonic()-self.broker.received_at)*1000) if sample else -1):
+                        credited=self.counter.observe(Sample(bool(measured and measured['session_active']),bool(measured and not measured['locked']),
+                            bool(measured and not measured['sleeping']),measured['idle_seconds'] if measured else 0,bool(measured),
+                            mapped['app_id'] if mapped else (measured.get('foreground_executable') if measured else None)))
                 if self.coordinator:
                     self.coordinator.observe_health(fresh)
                     self.coordinator.usage_event(previous,self.clock_utc(),credited,measured)
                     self.coordinator.commands(sample,session,self.helper_pid)
-                    self.coordinator.decision(sample)
+                    self.coordinator.decision(sample,session=session)
                     with self.coordinator.bridge.lock:
                         self.coordinator.bridge.health={'helper':'online' if fresh else 'degraded',
                             'dns':'online' if self.dns and self.dns.active else 'disabled',

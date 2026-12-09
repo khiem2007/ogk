@@ -1,12 +1,12 @@
-param([int]$TimeoutSeconds=4800)
+param([int]$TimeoutSeconds=4800,[ValidateSet('extended','campaign','lifecycle')][string]$Campaign='extended')
 $ErrorActionPreference='Stop'
 $vm='OGK-TV2-Win11'
 $vbox='C:\Program Files\Oracle\VirtualBox\VBoxManage.exe'
 $runtime=Join-Path (Split-Path -Parent $PSScriptRoot) 'runtime'
 $target=$runtime.Replace('\','/')+'/'
-$observation=Join-Path $runtime 'tv2-extended-progress.json'
-$stream=Join-Path $runtime 'tv2-extended-observer.jsonl'
-$streamErrors=Join-Path $runtime 'tv2-extended-observer-errors.log'
+$observation=Join-Path $runtime ('tv2-'+$Campaign+'-progress.json')
+$stream=Join-Path $runtime ('tv2-'+$Campaign+'-observer.jsonl')
+$streamErrors=Join-Path $runtime ('tv2-'+$Campaign+'-observer-errors.log')
 $parentPassword='D:\VM-Lab\guest-password.txt'
 $childPassword='D:\VM-Lab\child-password.txt'
 $initial=@(& $vbox showvminfo $vm --machinereadable)
@@ -32,7 +32,7 @@ try {
     # Keep one non-elevated observer alive and stream its allowlisted JSON.
     $arguments=@('guestcontrol',$vm,'run','--username','ogklab','--passwordfile',$parentPassword,
         '--exe','C:\lab\python\python.exe','--wait-stdout','--wait-stderr','--timeout',([string](($TimeoutSeconds+60)*1000)),
-        '--','-u','\\VBOXSVR\ogk\scripts\observe_tv2_vm.py','--campaign','extended','--timeout-seconds',([string]$TimeoutSeconds))
+        '--','-u','\\VBOXSVR\ogk\scripts\observe_tv2_vm.py','--campaign',$Campaign,'--timeout-seconds',([string]$TimeoutSeconds))
     $observer=Start-Process -FilePath $vbox -ArgumentList $arguments -PassThru -WindowStyle Hidden -RedirectStandardOutput $stream -RedirectStandardError $streamErrors
     while ([DateTime]::UtcNow -lt $deadline) {
         $line=Get-Content -LiteralPath $stream -Tail 1 -ErrorAction SilentlyContinue
@@ -49,13 +49,15 @@ try {
             if ($LASTEXITCODE) { throw 'Failed to change the disposable VM NIC link' }
             $link=$value.network_link
         }
-        if (([DateTime]::UtcNow-$lastInput).TotalSeconds -ge 30) {
+        if ($value.step -in @('measuring_one_hour_usage','disconnecting_lab_network','restoring_lab_network','launch_demo_as_child') -and
+                ([DateTime]::UtcNow-$lastInput).TotalSeconds -ge 30) {
             # One complete Shift press/release keeps GetLastInputInfo active;
             # no text, screenshot, key capture or account credential is collected.
             & $vbox controlvm $vm keyboardputscancode 2a aa
             $lastInput=[DateTime]::UtcNow
         }
         $label=$value.step
+        if ($value.phase) { $label=$value.phase+': '+$label }
         if ($value.completed) { $label+=' '+$value.completed+'/'+$value.total }
         if ($value.elapsed_seconds) { $label+=' '+[math]::Floor($value.elapsed_seconds/60)+' min' }
         if ($label -ne $last) { Write-Output $label; $last=$label }
@@ -67,8 +69,9 @@ try {
             }
         } else { $fixture='' }
         if ($value.step -in @('completed','failed')) {
-            Remove-Item -LiteralPath (Join-Path $runtime 'tv2-extended-acceptance.json') -Force -ErrorAction SilentlyContinue
-            & $vbox guestcontrol $vm copyfrom --username ogklab --passwordfile $parentPassword --target-directory $target 'C:\lab\tv2-extended-acceptance.json'
+            $reportName='tv2-'+$Campaign+'-acceptance.json'
+            Remove-Item -LiteralPath (Join-Path $runtime $reportName) -Force -ErrorAction SilentlyContinue
+            & $vbox guestcontrol $vm copyfrom --username ogklab --passwordfile $parentPassword --target-directory $target ('C:\lab\'+$reportName)
             if ($value.step -eq 'failed') { throw $value.error }
             return
         }

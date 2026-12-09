@@ -1,5 +1,5 @@
 # Run elevated inside the disposable OGK-TV2-Win11 VM only.
-param([switch]$Rebuild,[switch]$DiagnosticsOnly,[switch]$KeepBackend,[switch]$ExtendedOnly,[switch]$FinalChecksOnly,[switch]$ProfileOnly)
+param([switch]$Rebuild,[switch]$DiagnosticsOnly,[switch]$KeepBackend,[switch]$ExtendedOnly,[switch]$FinalChecksOnly,[switch]$ProfileOnly,[switch]$StabilityOnly,[switch]$CampaignOnly,[switch]$LifecycleOnly)
 $ErrorActionPreference='Stop'
 if ($DiagnosticsOnly) {
     Copy-Item -LiteralPath C:\lab\tv2-lab\ca.pem -Destination C:\lab\tv2-public-ca.pem -Force
@@ -11,7 +11,12 @@ if ($DiagnosticsOnly) {
     exit 0
 }
 Start-Transcript -Path 'C:\lab\tv2-setup-latest.log' -Force | Out-Null
-if ($ExtendedOnly -or $FinalChecksOnly -or $ProfileOnly) {
+foreach ($taskName in @('OGK-TV2-Stability','OGK-TV2-FinalChecks','OGK-TV2-Campaign','OGK-TV2-Lifecycle')) {
+    if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue | Where-Object State -eq Running) {
+        throw ('Wait for '+$taskName+' before copying sources or rebuilding')
+    }
+}
+if ($ExtendedOnly -or $FinalChecksOnly -or $ProfileOnly -or $StabilityOnly -or $CampaignOnly -or $LifecycleOnly) {
     if (Get-ScheduledTask -TaskName OGK-TV2-ExtendedAcceptance -ErrorAction SilentlyContinue | Where-Object State -eq Running) { throw 'Wait for the running extended campaign before copying lab sources' }
 }
 if ($ExtendedOnly) {
@@ -44,6 +49,8 @@ if ($ProfileOnly) {
     $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 12) -MultipleInstances IgnoreNew
     Register-ScheduledTask -TaskName OGK-TV2-Profile -Action $action -Principal $principal -Settings $settings -Force | Out-Null
     Start-ScheduledTask OGK-TV2-Profile
+    Write-Host 'Started PROFILE diagnostics: owned service/helper/backend stacks, no rebuild.'
+    Write-Host 'Switch to Child now. This diagnostic run is separate from acceptance.'
     Stop-Transcript | Out-Null
     exit 0
 }
@@ -105,6 +112,43 @@ if ($Rebuild) {
             Start-Service OpenGuardKidsB05 -ErrorAction Stop
         }
     }
+}
+if ($LifecycleOnly) {
+    $principal=New-ScheduledTaskPrincipal -UserId SYSTEM -LogonType ServiceAccount -RunLevel Highest
+    $action=New-ScheduledTaskAction -Execute 'C:\lab\python\python.exe' -Argument 'C:\lab\tv2-source\scripts\tv2_vm_lifecycle.py' -WorkingDirectory $sourceRoot
+    $trigger=New-ScheduledTaskTrigger -AtStartup
+    $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -MultipleInstances IgnoreNew
+    Register-ScheduledTask -TaskName OGK-TV2-Lifecycle -Action $action -Principal $principal -Trigger $trigger -Settings $settings -Force | Out-Null
+    '{"step":"starting_lifecycle","network_link":"on"}' | Set-Content C:\lab\tv2-lifecycle-progress.json -Encoding ASCII
+    Start-ScheduledTask OGK-TV2-Lifecycle
+    Stop-Transcript | Out-Null
+    exit 0
+}
+if ($CampaignOnly) {
+    if (Get-ScheduledTask -TaskName OGK-TV2-Acceptance -ErrorAction SilentlyContinue | Where-Object State -eq Running) { throw 'Wait for main acceptance before campaign' }
+    $principal=New-ScheduledTaskPrincipal -UserId SYSTEM -LogonType ServiceAccount -RunLevel Highest
+    $action=New-ScheduledTaskAction -Execute 'C:\lab\python\python.exe' -Argument 'C:\lab\tv2-source\scripts\tv2_vm_campaign.py' -WorkingDirectory $sourceRoot
+    $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew
+    Register-ScheduledTask -TaskName OGK-TV2-Campaign -Action $action -Principal $principal -Settings $settings -Force | Out-Null
+    '{"step":"starting_campaign","network_link":"on"}' | Set-Content C:\lab\tv2-campaign-progress.json -Encoding ASCII
+    Start-ScheduledTask OGK-TV2-Campaign
+    Write-Host 'Started CAMPAIGN: stability, latency, one-hour usage, outages and native checks.'
+    Write-Host 'Switch to Child now. Keep this session open until the native checks request sign-in.'
+    Stop-Transcript | Out-Null
+    exit 0
+}
+if ($StabilityOnly) {
+    if (Get-ScheduledTask -TaskName OGK-TV2-Acceptance -ErrorAction SilentlyContinue | Where-Object State -eq Running) { throw 'Wait for main acceptance before tracing' }
+    $principal=New-ScheduledTaskPrincipal -UserId SYSTEM -LogonType ServiceAccount -RunLevel Highest
+    $action=New-ScheduledTaskAction -Execute 'C:\lab\python\python.exe' -Argument 'C:\lab\tv2-source\scripts\tv2_stability_probe.py' -WorkingDirectory $sourceRoot
+    $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 15) -MultipleInstances IgnoreNew
+    Register-ScheduledTask -TaskName OGK-TV2-Stability -Action $action -Principal $principal -Settings $settings -Force | Out-Null
+    '{"step":"starting_stability"}' | Set-Content C:\lab\tv2-stability-progress.json -Encoding ASCII
+    Start-ScheduledTask OGK-TV2-Stability
+    Write-Host 'Started STABILITY ONLY: five minutes; this does not start the long campaign.'
+    Write-Host 'Switch to Child now. After a passing result, run this script with -CampaignOnly.'
+    Stop-Transcript | Out-Null
+    exit 0
 }
 if (-not (Test-Path 'C:\lab\tv2-source\runtime\lab-dist\OGKDemo\OGKDemo.exe')) {
     'building_benign_demo' | Set-Content C:\lab\tv2-setup-stage.txt

@@ -30,12 +30,30 @@ def test_unavailable_service_retains_degraded_ui_instead_of_quitting(monkeypatch
         ipc.receive()
 
 
+def test_unknown_session_or_secure_desktop_does_not_fabricate_locked_ack(monkeypatch):
+    module,ipc=helper(monkeypatch)
+    ipc.signals.locked=None
+    sample=ipc._sample()
+    assert not sample['locked'] and not sample['session_active']
+    ipc.signals.locked=False
+    original=sample.copy()
+    original.update(locked=True,session_active=True)
+    monkeypatch.setattr(module,'collect_sample',lambda visible:dict(original))
+    sample=ipc._sample()
+    assert not sample['locked'] and not sample['session_active']
+
+
 def test_native_lock_sends_confirmation_before_next_ui_tick(monkeypatch):
     import json
     from datetime import timedelta
     module,ipc=helper(monkeypatch)
     samples=[dict(ipc._sample(),locked=False,monotonic_ms=1),dict(ipc._sample(),locked=True,monotonic_ms=2)]
-    monkeypatch.setattr(module,'collect_sample',lambda visible:samples.pop(0))
+    def collect(visible):
+        sample=samples.pop(0)
+        if sample['locked']:
+            ipc.signals.event(0x2B1,7,2)
+        return sample
+    monkeypatch.setattr(module,'collect_sample',collect)
     monkeypatch.setattr(module.ctypes.windll.user32,'LockWorkStation',lambda:1)
     monkeypatch.setattr(module.time,'sleep',lambda seconds:None)
     observed=[]

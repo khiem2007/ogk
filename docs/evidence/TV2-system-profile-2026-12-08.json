@@ -1,0 +1,3008 @@
+{
+  "acceptance_pass": false,
+  "diagnostic_only": true,
+  "vm": "OGK-TV2-Win11",
+  "virtualbox_version": "7.2.22r175245",
+  "cpus": 1,
+  "ram_bytes": 4294967296,
+  "paravirtualization": "hyperv",
+  "profile_result": {
+    "completed": true,
+    "captures": 19
+  },
+  "network": {
+    "completed": true,
+    "network_disconnected_seconds": 605.0292241999999,
+    "network_restored": true
+  },
+  "statuses": [
+    {
+      "elapsed": 0.03555449999839766,
+      "observed_at": "2026-12-08T11:17:40.024002+00:00",
+      "status_snapshot_age_seconds": 0.0057849884033203125,
+      "connectivity": "degraded",
+      "source": "missing_helper",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": null,
+      "helper_pid": 0,
+      "service_session_id": 0,
+      "locked": true,
+      "session_active": false,
+      "telemetry_age_ms": null,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10908,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3492,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    },
+    {
+      "elapsed": 37.779465899999195,
+      "observed_at": "2026-12-08T11:18:09.370250+00:00",
+      "status_snapshot_age_seconds": 0.11992359161376953,
+      "connectivity": "offline",
+      "source": "measured",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": 2,
+      "helper_pid": 11624,
+      "service_session_id": 0,
+      "locked": false,
+      "session_active": true,
+      "telemetry_age_ms": 0,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10900,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3500,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    },
+    {
+      "elapsed": 69.20249709999916,
+      "observed_at": "2026-12-08T11:18:43.338031+00:00",
+      "status_snapshot_age_seconds": 0.5188906192779541,
+      "connectivity": "offline",
+      "source": "measured",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": 2,
+      "helper_pid": 11624,
+      "service_session_id": 0,
+      "locked": false,
+      "session_active": true,
+      "telemetry_age_ms": 0,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10866,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3534,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    },
+    {
+      "elapsed": 100.30235869999888,
+      "observed_at": "2026-12-08T11:19:26.853732+00:00",
+      "status_snapshot_age_seconds": 0.3049161434173584,
+      "connectivity": "offline",
+      "source": "measured",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": 2,
+      "helper_pid": 11624,
+      "service_session_id": 0,
+      "locked": false,
+      "session_active": true,
+      "telemetry_age_ms": 1,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10823,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3577,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    },
+    {
+      "elapsed": 130.89368869999453,
+      "observed_at": "2026-12-08T11:20:02.704784+00:00",
+      "status_snapshot_age_seconds": 0.6777679920196533,
+      "connectivity": "offline",
+      "source": "measured",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": 2,
+      "helper_pid": 11624,
+      "service_session_id": 0,
+      "locked": false,
+      "session_active": true,
+      "telemetry_age_ms": 0,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10787,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3613,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    },
+    {
+      "elapsed": 162.04388719999406,
+      "observed_at": "2026-12-08T11:20:29.094097+00:00",
+      "status_snapshot_age_seconds": 0.43413686752319336,
+      "connectivity": "offline",
+      "source": "measured",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": 2,
+      "helper_pid": 11624,
+      "service_session_id": 0,
+      "locked": false,
+      "session_active": true,
+      "telemetry_age_ms": 0,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10760,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3640,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    },
+    {
+      "elapsed": 196.9349774999937,
+      "observed_at": "2026-12-08T11:20:57.258443+00:00",
+      "status_snapshot_age_seconds": 4.736086130142212,
+      "connectivity": "offline",
+      "source": "measured",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": 2,
+      "helper_pid": 11624,
+      "service_session_id": 0,
+      "locked": false,
+      "session_active": true,
+      "telemetry_age_ms": 16,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10745,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3655,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    },
+    {
+      "elapsed": 228.6306642999989,
+      "observed_at": "2026-12-08T11:21:21.774525+00:00",
+      "status_snapshot_age_seconds": 0.3114781379699707,
+      "connectivity": "offline",
+      "source": "measured",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": 2,
+      "helper_pid": 800,
+      "service_session_id": 0,
+      "locked": false,
+      "session_active": true,
+      "telemetry_age_ms": 0,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10719,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3681,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    },
+    {
+      "elapsed": 244.9176215999978,
+      "observed_at": "2026-12-08T11:21:36.970037+00:00",
+      "status_snapshot_age_seconds": 5.257806301116943,
+      "connectivity": "offline",
+      "source": "measured",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": 2,
+      "helper_pid": 800,
+      "service_session_id": 0,
+      "locked": false,
+      "session_active": true,
+      "telemetry_age_ms": 0,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10717,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3683,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    },
+    {
+      "elapsed": 275.5017955000003,
+      "observed_at": "2026-12-08T11:22:12.037048+00:00",
+      "status_snapshot_age_seconds": 0.850409746170044,
+      "connectivity": "offline",
+      "source": "measured",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": 2,
+      "helper_pid": 800,
+      "service_session_id": 0,
+      "locked": false,
+      "session_active": true,
+      "telemetry_age_ms": 0,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10677,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3723,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    },
+    {
+      "elapsed": 295.9528599999976,
+      "observed_at": "2026-12-08T11:22:38.850958+00:00",
+      "status_snapshot_age_seconds": 9.964674234390259,
+      "connectivity": "offline",
+      "source": "measured",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": 2,
+      "helper_pid": 800,
+      "service_session_id": 0,
+      "locked": false,
+      "session_active": true,
+      "telemetry_age_ms": 1,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10669,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3731,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    },
+    {
+      "elapsed": 327.45731039999373,
+      "observed_at": "2026-12-08T11:23:10.648679+00:00",
+      "status_snapshot_age_seconds": 0.7884459495544434,
+      "connectivity": "offline",
+      "source": "measured",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": 2,
+      "helper_pid": 7228,
+      "service_session_id": 0,
+      "locked": false,
+      "session_active": true,
+      "telemetry_age_ms": 1,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10639,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3761,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    },
+    {
+      "elapsed": 351.7742825999958,
+      "observed_at": "2026-12-08T11:23:29.234534+00:00",
+      "status_snapshot_age_seconds": 4.478430271148682,
+      "connectivity": "offline",
+      "source": "measured",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": 2,
+      "helper_pid": 7228,
+      "service_session_id": 0,
+      "locked": false,
+      "session_active": true,
+      "telemetry_age_ms": 1,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10635,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3765,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    },
+    {
+      "elapsed": 400.1094532999996,
+      "observed_at": "2026-12-08T11:23:57.747406+00:00",
+      "status_snapshot_age_seconds": 4.619623184204102,
+      "connectivity": "offline",
+      "source": "measured",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": 2,
+      "helper_pid": 7228,
+      "service_session_id": 0,
+      "locked": false,
+      "session_active": true,
+      "telemetry_age_ms": 0,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10618,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3782,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    },
+    {
+      "elapsed": 458.9945846999981,
+      "observed_at": "2026-12-08T11:24:45.643579+00:00",
+      "status_snapshot_age_seconds": 5.044272422790527,
+      "connectivity": "offline",
+      "source": "measured",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": 2,
+      "helper_pid": 3520,
+      "service_session_id": 0,
+      "locked": false,
+      "session_active": true,
+      "telemetry_age_ms": 1,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10596,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3804,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    },
+    {
+      "elapsed": 509.7410662999973,
+      "observed_at": "2026-12-08T11:25:36.323130+00:00",
+      "status_snapshot_age_seconds": 18.358660459518433,
+      "connectivity": "offline",
+      "source": "measured",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": 2,
+      "helper_pid": 3520,
+      "service_session_id": 0,
+      "locked": false,
+      "session_active": true,
+      "telemetry_age_ms": 2,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10574,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3826,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    },
+    {
+      "elapsed": 542.3915077999991,
+      "observed_at": "2026-12-08T11:26:05.027175+00:00",
+      "status_snapshot_age_seconds": 4.757118463516235,
+      "connectivity": "offline",
+      "source": "measured",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": 2,
+      "helper_pid": 7656,
+      "service_session_id": 0,
+      "locked": false,
+      "session_active": true,
+      "telemetry_age_ms": 0,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10552,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3848,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    },
+    {
+      "elapsed": 572.7870081999936,
+      "observed_at": "2026-12-08T11:26:26.730142+00:00",
+      "status_snapshot_age_seconds": 0.1571826934814453,
+      "connectivity": "offline",
+      "source": "measured",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": 2,
+      "helper_pid": 7656,
+      "service_session_id": 0,
+      "locked": false,
+      "session_active": true,
+      "telemetry_age_ms": 1,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10531,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3869,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    },
+    {
+      "elapsed": 607.3297884999993,
+      "observed_at": "2026-12-08T11:26:56.443642+00:00",
+      "status_snapshot_age_seconds": 4.80262017250061,
+      "connectivity": "offline",
+      "source": "measured",
+      "authorized": false,
+      "service_pid": 7468,
+      "session_id": 2,
+      "helper_pid": 7656,
+      "service_session_id": 0,
+      "locked": false,
+      "session_active": true,
+      "telemetry_age_ms": 30,
+      "lock_command": null,
+      "quota_seconds": 14400,
+      "remaining_seconds": 10522,
+      "quota_available": true,
+      "reason_code": "ALLOWED",
+      "grace_remaining_seconds": 0,
+      "manual_lock": false,
+      "rule_owner": "Phụ huynh",
+      "applied_policy_version": 312,
+      "dns_active": true,
+      "measured_active_seconds": 3878,
+      "last_block_reason": "DOMAIN_BLOCKED",
+      "target": "blocked.example.test",
+      "block_sequence": 2
+    }
+  ],
+  "observed_nonzero_helper_pids": [
+    11624,
+    800,
+    7228,
+    3520,
+    7656
+  ],
+  "max_snapshot_age_seconds": 18.358660459518433,
+  "clock_probes": {
+    "python_utc_qpc_tick": {
+      "samples": [
+        {
+          "sample": 0,
+          "wall_ns": 1796729008979111000,
+          "qpc_ns": 36875294874500,
+          "tick_ms": 36875265
+        },
+        {
+          "sample": 1,
+          "wall_ns": 1796729009635894000,
+          "qpc_ns": 36876296938500,
+          "tick_ms": 36876265,
+          "deltas_seconds": {
+            "wall": 0.656783,
+            "qpc": 1.002064,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 2,
+          "wall_ns": 1796729010291981800,
+          "qpc_ns": 36877297941000,
+          "tick_ms": 36877265,
+          "deltas_seconds": {
+            "wall": 0.6560878,
+            "qpc": 1.0010025,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 3,
+          "wall_ns": 1796729010947764500,
+          "qpc_ns": 36878298478800,
+          "tick_ms": 36878265,
+          "deltas_seconds": {
+            "wall": 0.6557827,
+            "qpc": 1.0005378,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 4,
+          "wall_ns": 1796729011603915100,
+          "qpc_ns": 36879299577500,
+          "tick_ms": 36879265,
+          "deltas_seconds": {
+            "wall": 0.6561506,
+            "qpc": 1.0010987,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 5,
+          "wall_ns": 1796729012259893100,
+          "qpc_ns": 36880300413500,
+          "tick_ms": 36880265,
+          "deltas_seconds": {
+            "wall": 0.655978,
+            "qpc": 1.000836,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 6,
+          "wall_ns": 1796729012916932600,
+          "qpc_ns": 36881302868100,
+          "tick_ms": 36881281,
+          "deltas_seconds": {
+            "wall": 0.6570395,
+            "qpc": 1.0024546,
+            "tick": 1.016
+          }
+        },
+        {
+          "sample": 7,
+          "wall_ns": 1796729013573002500,
+          "qpc_ns": 36882303849400,
+          "tick_ms": 36882281,
+          "deltas_seconds": {
+            "wall": 0.6560699,
+            "qpc": 1.0009813,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 8,
+          "wall_ns": 1796729014230367500,
+          "qpc_ns": 36883306801000,
+          "tick_ms": 36883281,
+          "deltas_seconds": {
+            "wall": 0.657365,
+            "qpc": 1.0029516,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 9,
+          "wall_ns": 1796729014887015300,
+          "qpc_ns": 36884308653300,
+          "tick_ms": 36884281,
+          "deltas_seconds": {
+            "wall": 0.6566478,
+            "qpc": 1.0018523,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 10,
+          "wall_ns": 1796729015500344100,
+          "qpc_ns": 36885310509700,
+          "tick_ms": 36885281,
+          "deltas_seconds": {
+            "wall": 0.6133288,
+            "qpc": 1.0018564,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 11,
+          "wall_ns": 1796729016091374400,
+          "qpc_ns": 36886312440900,
+          "tick_ms": 36886281,
+          "deltas_seconds": {
+            "wall": 0.5910303,
+            "qpc": 1.0019312,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 12,
+          "wall_ns": 1796729016684426600,
+          "qpc_ns": 36887317803300,
+          "tick_ms": 36887281,
+          "deltas_seconds": {
+            "wall": 0.5930522,
+            "qpc": 1.0053624,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 13,
+          "wall_ns": 1796729017274731600,
+          "qpc_ns": 36888318509700,
+          "tick_ms": 36888296,
+          "deltas_seconds": {
+            "wall": 0.590305,
+            "qpc": 1.0007064,
+            "tick": 1.015
+          }
+        },
+        {
+          "sample": 14,
+          "wall_ns": 1796729017865360500,
+          "qpc_ns": 36889319766000,
+          "tick_ms": 36889296,
+          "deltas_seconds": {
+            "wall": 0.5906289,
+            "qpc": 1.0012563,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 15,
+          "wall_ns": 1796729018456070000,
+          "qpc_ns": 36890321162300,
+          "tick_ms": 36890296,
+          "deltas_seconds": {
+            "wall": 0.5907095,
+            "qpc": 1.0013963,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 16,
+          "wall_ns": 1796729019048378600,
+          "qpc_ns": 36891325261500,
+          "tick_ms": 36891296,
+          "deltas_seconds": {
+            "wall": 0.5923086,
+            "qpc": 1.0040992,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 17,
+          "wall_ns": 1796729019639375100,
+          "qpc_ns": 36892327145800,
+          "tick_ms": 36892296,
+          "deltas_seconds": {
+            "wall": 0.5909965,
+            "qpc": 1.0018843,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 18,
+          "wall_ns": 1796729020229990700,
+          "qpc_ns": 36893328383900,
+          "tick_ms": 36893296,
+          "deltas_seconds": {
+            "wall": 0.5906156,
+            "qpc": 1.0012381,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 19,
+          "wall_ns": 1796729020821036500,
+          "qpc_ns": 36894330341400,
+          "tick_ms": 36894296,
+          "deltas_seconds": {
+            "wall": 0.5910458,
+            "qpc": 1.0019575,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 20,
+          "wall_ns": 1796729021372128500,
+          "qpc_ns": 36895330994300,
+          "tick_ms": 36895296,
+          "deltas_seconds": {
+            "wall": 0.551092,
+            "qpc": 1.0006529,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 21,
+          "wall_ns": 1796729021903635900,
+          "qpc_ns": 36896332140000,
+          "tick_ms": 36896296,
+          "deltas_seconds": {
+            "wall": 0.5315074,
+            "qpc": 1.0011457,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 22,
+          "wall_ns": 1796729022435654300,
+          "qpc_ns": 36897334261400,
+          "tick_ms": 36897296,
+          "deltas_seconds": {
+            "wall": 0.5320184,
+            "qpc": 1.0021214,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 23,
+          "wall_ns": 1796729022970632500,
+          "qpc_ns": 36898341933100,
+          "tick_ms": 36898312,
+          "deltas_seconds": {
+            "wall": 0.5349782,
+            "qpc": 1.0076717,
+            "tick": 1.016
+          }
+        },
+        {
+          "sample": 24,
+          "wall_ns": 1796729023502736400,
+          "qpc_ns": 36899344201000,
+          "tick_ms": 36899312,
+          "deltas_seconds": {
+            "wall": 0.5321039,
+            "qpc": 1.0022679,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 25,
+          "wall_ns": 1796729024034601100,
+          "qpc_ns": 36900346027200,
+          "tick_ms": 36900312,
+          "deltas_seconds": {
+            "wall": 0.5318647,
+            "qpc": 1.0018262,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 26,
+          "wall_ns": 1796729024566045100,
+          "qpc_ns": 36901347044300,
+          "tick_ms": 36901312,
+          "deltas_seconds": {
+            "wall": 0.531444,
+            "qpc": 1.0010171,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 27,
+          "wall_ns": 1796729025097763500,
+          "qpc_ns": 36902348587000,
+          "tick_ms": 36902312,
+          "deltas_seconds": {
+            "wall": 0.5317184,
+            "qpc": 1.0015427,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 28,
+          "wall_ns": 1796729025629051900,
+          "qpc_ns": 36903349320400,
+          "tick_ms": 36903328,
+          "deltas_seconds": {
+            "wall": 0.5312884,
+            "qpc": 1.0007334,
+            "tick": 1.016
+          }
+        },
+        {
+          "sample": 29,
+          "wall_ns": 1796729026160794100,
+          "qpc_ns": 36904350909200,
+          "tick_ms": 36904328,
+          "deltas_seconds": {
+            "wall": 0.5317422,
+            "qpc": 1.0015888,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 30,
+          "wall_ns": 1796729026744972000,
+          "qpc_ns": 36905380998100,
+          "tick_ms": 36905343,
+          "deltas_seconds": {
+            "wall": 0.5841779,
+            "qpc": 1.0300889,
+            "tick": 1.015
+          }
+        },
+        {
+          "sample": 31,
+          "wall_ns": 1796729031606446100,
+          "qpc_ns": 36913705633400,
+          "tick_ms": 36913671,
+          "deltas_seconds": {
+            "wall": 4.8614741,
+            "qpc": 8.3246353,
+            "tick": 8.328
+          }
+        },
+        {
+          "sample": 32,
+          "wall_ns": 1796729036451759700,
+          "qpc_ns": 36922002573400,
+          "tick_ms": 36921968,
+          "deltas_seconds": {
+            "wall": 4.8453136,
+            "qpc": 8.29694,
+            "tick": 8.297
+          }
+        },
+        {
+          "sample": 33,
+          "wall_ns": 1796729037097873100,
+          "qpc_ns": 36923008615800,
+          "tick_ms": 36922984,
+          "deltas_seconds": {
+            "wall": 0.6461134,
+            "qpc": 1.0060424,
+            "tick": 1.016
+          }
+        },
+        {
+          "sample": 34,
+          "wall_ns": 1796729037745106500,
+          "qpc_ns": 36924016168700,
+          "tick_ms": 36923984,
+          "deltas_seconds": {
+            "wall": 0.6472334,
+            "qpc": 1.0075529,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 35,
+          "wall_ns": 1796729038388350900,
+          "qpc_ns": 36925017513500,
+          "tick_ms": 36924984,
+          "deltas_seconds": {
+            "wall": 0.6432444,
+            "qpc": 1.0013448,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 36,
+          "wall_ns": 1796729039031408100,
+          "qpc_ns": 36926018565800,
+          "tick_ms": 36925984,
+          "deltas_seconds": {
+            "wall": 0.6430572,
+            "qpc": 1.0010523,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 37,
+          "wall_ns": 1796729039674464400,
+          "qpc_ns": 36927019617800,
+          "tick_ms": 36926984,
+          "deltas_seconds": {
+            "wall": 0.6430563,
+            "qpc": 1.001052,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 38,
+          "wall_ns": 1796729040317448300,
+          "qpc_ns": 36928020557000,
+          "tick_ms": 36927984,
+          "deltas_seconds": {
+            "wall": 0.6429839,
+            "qpc": 1.0009392,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 39,
+          "wall_ns": 1796729040960270700,
+          "qpc_ns": 36929021244300,
+          "tick_ms": 36929000,
+          "deltas_seconds": {
+            "wall": 0.6428224,
+            "qpc": 1.0006873,
+            "tick": 1.016
+          }
+        },
+        {
+          "sample": 40,
+          "wall_ns": 1796729041603253100,
+          "qpc_ns": 36930022183600,
+          "tick_ms": 36930000,
+          "deltas_seconds": {
+            "wall": 0.6429824,
+            "qpc": 1.0009393,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 41,
+          "wall_ns": 1796729042253898800,
+          "qpc_ns": 36931035046900,
+          "tick_ms": 36931000,
+          "deltas_seconds": {
+            "wall": 0.6506457,
+            "qpc": 1.0128633,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 42,
+          "wall_ns": 1796729042897565500,
+          "qpc_ns": 36932037048100,
+          "tick_ms": 36932000,
+          "deltas_seconds": {
+            "wall": 0.6436667,
+            "qpc": 1.0020012,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 43,
+          "wall_ns": 1796729043604101900,
+          "qpc_ns": 36933038667500,
+          "tick_ms": 36933015,
+          "deltas_seconds": {
+            "wall": 0.7065364,
+            "qpc": 1.0016194,
+            "tick": 1.015
+          }
+        },
+        {
+          "sample": 44,
+          "wall_ns": 1796729044312714200,
+          "qpc_ns": 36934041486700,
+          "tick_ms": 36934015,
+          "deltas_seconds": {
+            "wall": 0.7086123,
+            "qpc": 1.0028192,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 45,
+          "wall_ns": 1796729045020583000,
+          "qpc_ns": 36935043260900,
+          "tick_ms": 36935015,
+          "deltas_seconds": {
+            "wall": 0.7078688,
+            "qpc": 1.0017742,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 46,
+          "wall_ns": 1796729045728433800,
+          "qpc_ns": 36936045003400,
+          "tick_ms": 36936015,
+          "deltas_seconds": {
+            "wall": 0.7078508,
+            "qpc": 1.0017425,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 47,
+          "wall_ns": 1796729046436533300,
+          "qpc_ns": 36937047097700,
+          "tick_ms": 36937015,
+          "deltas_seconds": {
+            "wall": 0.7080995,
+            "qpc": 1.0020943,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 48,
+          "wall_ns": 1796729047144374700,
+          "qpc_ns": 36938048829300,
+          "tick_ms": 36938015,
+          "deltas_seconds": {
+            "wall": 0.7078414,
+            "qpc": 1.0017316,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 49,
+          "wall_ns": 1796729047851401100,
+          "qpc_ns": 36939049407200,
+          "tick_ms": 36939015,
+          "deltas_seconds": {
+            "wall": 0.7070264,
+            "qpc": 1.0005779,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 50,
+          "wall_ns": 1796729048561019600,
+          "qpc_ns": 36940053654200,
+          "tick_ms": 36940031,
+          "deltas_seconds": {
+            "wall": 0.7096185,
+            "qpc": 1.004247,
+            "tick": 1.016
+          }
+        },
+        {
+          "sample": 51,
+          "wall_ns": 1796729049268740400,
+          "qpc_ns": 36941055217400,
+          "tick_ms": 36941031,
+          "deltas_seconds": {
+            "wall": 0.7077208,
+            "qpc": 1.0015632,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 52,
+          "wall_ns": 1796729049978963200,
+          "qpc_ns": 36942060254200,
+          "tick_ms": 36942031,
+          "deltas_seconds": {
+            "wall": 0.7102228,
+            "qpc": 1.0050368,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 53,
+          "wall_ns": 1796729050757596500,
+          "qpc_ns": 36943062368400,
+          "tick_ms": 36943031,
+          "deltas_seconds": {
+            "wall": 0.7786333,
+            "qpc": 1.0021142,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 54,
+          "wall_ns": 1796729051536508300,
+          "qpc_ns": 36944064100900,
+          "tick_ms": 36944031,
+          "deltas_seconds": {
+            "wall": 0.7789118,
+            "qpc": 1.0017325,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 55,
+          "wall_ns": 1796729052314786600,
+          "qpc_ns": 36945065393300,
+          "tick_ms": 36945031,
+          "deltas_seconds": {
+            "wall": 0.7782783,
+            "qpc": 1.0012924,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 56,
+          "wall_ns": 1796729053093334100,
+          "qpc_ns": 36946067036100,
+          "tick_ms": 36946031,
+          "deltas_seconds": {
+            "wall": 0.7785475,
+            "qpc": 1.0016428,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 57,
+          "wall_ns": 1796729053873353400,
+          "qpc_ns": 36947070564100,
+          "tick_ms": 36947046,
+          "deltas_seconds": {
+            "wall": 0.7800193,
+            "qpc": 1.003528,
+            "tick": 1.015
+          }
+        },
+        {
+          "sample": 58,
+          "wall_ns": 1796729054651524600,
+          "qpc_ns": 36948071720400,
+          "tick_ms": 36948046,
+          "deltas_seconds": {
+            "wall": 0.7781712,
+            "qpc": 1.0011563,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 59,
+          "wall_ns": 1796729055430212800,
+          "qpc_ns": 36949073587000,
+          "tick_ms": 36949046,
+          "deltas_seconds": {
+            "wall": 0.7786882,
+            "qpc": 1.0018666,
+            "tick": 1.0
+          }
+        },
+        {
+          "sample": 60,
+          "wall_ns": 1796729056208887200,
+          "qpc_ns": 36950075344300,
+          "tick_ms": 36950046,
+          "deltas_seconds": {
+            "wall": 0.7786744,
+            "qpc": 1.0017573,
+            "tick": 1.0
+          }
+        }
+      ],
+      "elapsed_seconds": {
+        "wall": 47.2297762,
+        "qpc": 74.7804698,
+        "tick": 74.781
+      }
+    },
+    "native_utc_qpc_tick": {
+      "samples": [
+        {
+          "sample": 0,
+          "qpc_ns": 36994856371400,
+          "tick_ms": 36994828,
+          "python_wall_ns": 1796729095986123000,
+          "basic_wall_ns": 1796729095979700200,
+          "precise_wall_ns": 1796729095986156200,
+          "adjustment_100ns": 145482,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 1,
+          "qpc_ns": 36995918570700,
+          "tick_ms": 36995875,
+          "python_wall_ns": 1796729096975110000,
+          "basic_wall_ns": 1796729096966760600,
+          "precise_wall_ns": 1796729096975121300,
+          "adjustment_100ns": 145482,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 2,
+          "qpc_ns": 36996938017300,
+          "tick_ms": 36996906,
+          "python_wall_ns": 1796729097924302400,
+          "basic_wall_ns": 1796729097921324000,
+          "precise_wall_ns": 1796729097924332600,
+          "adjustment_100ns": 145482,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 3,
+          "qpc_ns": 36997939320700,
+          "tick_ms": 36997906,
+          "python_wall_ns": 1796729098856599900,
+          "basic_wall_ns": 1796729098856081100,
+          "precise_wall_ns": 1796729098856611900,
+          "adjustment_100ns": 145482,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 4,
+          "qpc_ns": 36998982001500,
+          "tick_ms": 36998953,
+          "python_wall_ns": 1796729099827424200,
+          "basic_wall_ns": 1796729099822286700,
+          "precise_wall_ns": 1796729099827436400,
+          "adjustment_100ns": 145482,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 5,
+          "qpc_ns": 37000005405300,
+          "tick_ms": 36999968,
+          "python_wall_ns": 1796729100780301200,
+          "basic_wall_ns": 1796729100779479400,
+          "precise_wall_ns": 1796729100780631200,
+          "adjustment_100ns": 145482,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 6,
+          "qpc_ns": 37001008441400,
+          "tick_ms": 37000984,
+          "python_wall_ns": 1796729101714222000,
+          "basic_wall_ns": 1796729101712304300,
+          "precise_wall_ns": 1796729101714277100,
+          "adjustment_100ns": 145482,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 7,
+          "qpc_ns": 37002089903400,
+          "tick_ms": 37002062,
+          "python_wall_ns": 1796729102721154000,
+          "basic_wall_ns": 1796729102715929500,
+          "precise_wall_ns": 1796729102721194700,
+          "adjustment_100ns": 145482,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 8,
+          "qpc_ns": 37003097269300,
+          "tick_ms": 37003062,
+          "python_wall_ns": 1796729103743620000,
+          "basic_wall_ns": 1796729103741839700,
+          "precise_wall_ns": 1796729103743634200,
+          "adjustment_100ns": 160030,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 9,
+          "qpc_ns": 37004098817300,
+          "tick_ms": 37004062,
+          "python_wall_ns": 1796729104769397600,
+          "basic_wall_ns": 1796729104768858400,
+          "precise_wall_ns": 1796729104769416000,
+          "adjustment_100ns": 160030,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 10,
+          "qpc_ns": 37005105660200,
+          "tick_ms": 37005078,
+          "python_wall_ns": 1796729105800598700,
+          "basic_wall_ns": 1796729105799540600,
+          "precise_wall_ns": 1796729105800617500,
+          "adjustment_100ns": 160030,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 11,
+          "qpc_ns": 37006181406400,
+          "tick_ms": 37006156,
+          "python_wall_ns": 1796729106902368300,
+          "basic_wall_ns": 1796729106899967400,
+          "precise_wall_ns": 1796729106902383500,
+          "adjustment_100ns": 160030,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 12,
+          "qpc_ns": 37015835441500,
+          "tick_ms": 37015812,
+          "python_wall_ns": 1796729116789957200,
+          "basic_wall_ns": 1796729116788876700,
+          "precise_wall_ns": 1796729116789993100,
+          "adjustment_100ns": 160030,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 13,
+          "qpc_ns": 37026496407200,
+          "tick_ms": 37026468,
+          "python_wall_ns": 1796729128796022900,
+          "basic_wall_ns": 1796729128793782300,
+          "precise_wall_ns": 1796729128796045400,
+          "adjustment_100ns": 176033,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 14,
+          "qpc_ns": 37027505729700,
+          "tick_ms": 37027484,
+          "python_wall_ns": 1796729129933135900,
+          "basic_wall_ns": 1796729129932873400,
+          "precise_wall_ns": 1796729129933151800,
+          "adjustment_100ns": 176033,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 15,
+          "qpc_ns": 37028512600000,
+          "tick_ms": 37028484,
+          "python_wall_ns": 1796729131067488400,
+          "basic_wall_ns": 1796729131066842700,
+          "precise_wall_ns": 1796729131067509700,
+          "adjustment_100ns": 176033,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 16,
+          "qpc_ns": 37029521985400,
+          "tick_ms": 37029500,
+          "python_wall_ns": 1796729132136138700,
+          "basic_wall_ns": 1796729132135755500,
+          "precise_wall_ns": 1796729132136151600,
+          "adjustment_100ns": 158430,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 17,
+          "qpc_ns": 37030525182300,
+          "tick_ms": 37030500,
+          "python_wall_ns": 1796729133153336700,
+          "basic_wall_ns": 1796729133152187000,
+          "precise_wall_ns": 1796729133153367200,
+          "adjustment_100ns": 158430,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 18,
+          "qpc_ns": 37031540753100,
+          "tick_ms": 37031500,
+          "python_wall_ns": 1796729134183094400,
+          "basic_wall_ns": 1796729134173866300,
+          "precise_wall_ns": 1796729134183191600,
+          "adjustment_100ns": 158430,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 19,
+          "qpc_ns": 37032545597700,
+          "tick_ms": 37032515,
+          "python_wall_ns": 1796729135201939900,
+          "basic_wall_ns": 1796729135199603600,
+          "precise_wall_ns": 1796729135201964000,
+          "adjustment_100ns": 158430,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 20,
+          "qpc_ns": 37033554020700,
+          "tick_ms": 37033531,
+          "python_wall_ns": 1796729136224429800,
+          "basic_wall_ns": 1796729136223072900,
+          "precise_wall_ns": 1796729136224448600,
+          "adjustment_100ns": 158430,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        }
+      ],
+      "elapsed_seconds": {
+        "wall": 40.2382924,
+        "qpc": 38.6976493,
+        "tick": 38.703
+      }
+    }
+  },
+  "raw_stacks_sha256": "b7bc1fe8f240696627655f6a0cfbe6fcd3f4d3df54d735cf468a0871fa5b74be",
+  "limitations": [
+    "Profiler overhead was not separately measured; stacks are not acceptance performance samples.",
+    "The lab API was already offline after an ambiguous refresh; no fresh online preflight was performed.",
+    "Status was read before process discovery and stack capture; frames can reflect recovery after the stale snapshot.",
+    "UTC/QPC disagreement does not alone identify which clock/source or component caused the fault.",
+    "Historical VBox time-lag/heartbeat messages may include host suspend; no exact correlation to this diagnostic is asserted."
+  ],
+  "clock_baseline_after_profile": {
+    "host": {
+      "summary": {
+        "summary_elapsed_seconds": {
+          "qpc_ns": 60.1169251,
+          "tick_ms": 60.125,
+          "python_wall_ns": 60.1164676,
+          "basic_wall_ns": 60.1154986,
+          "precise_wall_ns": 60.1158976
+        },
+        "samples": 61,
+        "qpc_implementation": "Windows QueryPerformanceCounter()",
+        "qpc_frequency_hz": 10000000,
+        "python_monotonic_implementation": "GetTickCount64()"
+      },
+      "samples": [
+        {
+          "sample": 0,
+          "qpc_ns": 168796414528100,
+          "python_monotonic_ns": 168795171000000,
+          "tick_ms": 168795171,
+          "python_wall_ns": 1796729854645918100,
+          "basic_wall_ns": 1796729854646887100,
+          "precise_wall_ns": 1796729854647419100,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 1,
+          "qpc_ns": 168797417958700,
+          "python_monotonic_ns": 168796187000000,
+          "tick_ms": 168796187,
+          "python_wall_ns": 1796729855648717700,
+          "basic_wall_ns": 1796729855648717700,
+          "precise_wall_ns": 1796729855649790100,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 2,
+          "qpc_ns": 168798419644800,
+          "python_monotonic_ns": 168797187000000,
+          "tick_ms": 168797187,
+          "python_wall_ns": 1796729856650482200,
+          "basic_wall_ns": 1796729856650482200,
+          "precise_wall_ns": 1796729856651422500,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 3,
+          "qpc_ns": 168799421618200,
+          "python_monotonic_ns": 168798187000000,
+          "tick_ms": 168798187,
+          "python_wall_ns": 1796729857653141200,
+          "basic_wall_ns": 1796729857653141200,
+          "precise_wall_ns": 1796729857653811600,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 4,
+          "qpc_ns": 168800424055000,
+          "python_monotonic_ns": 168799187000000,
+          "tick_ms": 168799187,
+          "python_wall_ns": 1796729858655002700,
+          "basic_wall_ns": 1796729858655002700,
+          "precise_wall_ns": 1796729858655716600,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 5,
+          "qpc_ns": 168801425398100,
+          "python_monotonic_ns": 168800187000000,
+          "tick_ms": 168800187,
+          "python_wall_ns": 1796729859656267600,
+          "basic_wall_ns": 1796729859656267600,
+          "precise_wall_ns": 1796729859657236200,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 6,
+          "qpc_ns": 168802426631500,
+          "python_monotonic_ns": 168801187000000,
+          "tick_ms": 168801187,
+          "python_wall_ns": 1796729860657684900,
+          "basic_wall_ns": 1796729860657684900,
+          "precise_wall_ns": 1796729860658280700,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 7,
+          "qpc_ns": 168803427524800,
+          "python_monotonic_ns": 168802187000000,
+          "tick_ms": 168802187,
+          "python_wall_ns": 1796729861658606400,
+          "basic_wall_ns": 1796729861658606400,
+          "precise_wall_ns": 1796729861659180900,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 8,
+          "qpc_ns": 168804429123500,
+          "python_monotonic_ns": 168803187000000,
+          "tick_ms": 168803187,
+          "python_wall_ns": 1796729862660074500,
+          "basic_wall_ns": 1796729862660074500,
+          "precise_wall_ns": 1796729862660919100,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 9,
+          "qpc_ns": 168805431690100,
+          "python_monotonic_ns": 168804203000000,
+          "tick_ms": 168804203,
+          "python_wall_ns": 1796729863663324700,
+          "basic_wall_ns": 1796729863663324700,
+          "precise_wall_ns": 1796729863664156000,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 10,
+          "qpc_ns": 168806433724800,
+          "python_monotonic_ns": 168805203000000,
+          "tick_ms": 168805203,
+          "python_wall_ns": 1796729864664798500,
+          "basic_wall_ns": 1796729864664798500,
+          "precise_wall_ns": 1796729864665384800,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 11,
+          "qpc_ns": 168807434844200,
+          "python_monotonic_ns": 168806203000000,
+          "tick_ms": 168806203,
+          "python_wall_ns": 1796729865665836400,
+          "basic_wall_ns": 1796729865665836400,
+          "precise_wall_ns": 1796729865666502400,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 12,
+          "qpc_ns": 168808436031500,
+          "python_monotonic_ns": 168807203000000,
+          "tick_ms": 168807203,
+          "python_wall_ns": 1796729866666877200,
+          "basic_wall_ns": 1796729866666877200,
+          "precise_wall_ns": 1796729866667830800,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 13,
+          "qpc_ns": 168809437891700,
+          "python_monotonic_ns": 168808203000000,
+          "tick_ms": 168808203,
+          "python_wall_ns": 1796729867668410600,
+          "basic_wall_ns": 1796729867669400500,
+          "precise_wall_ns": 1796729867670071300,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 14,
+          "qpc_ns": 168810440139300,
+          "python_monotonic_ns": 168809203000000,
+          "tick_ms": 168809203,
+          "python_wall_ns": 1796729868670810300,
+          "basic_wall_ns": 1796729868671795400,
+          "precise_wall_ns": 1796729868671982500,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 15,
+          "qpc_ns": 168811441547100,
+          "python_monotonic_ns": 168810203000000,
+          "tick_ms": 168810203,
+          "python_wall_ns": 1796729869672570200,
+          "basic_wall_ns": 1796729869672570200,
+          "precise_wall_ns": 1796729869673186600,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 16,
+          "qpc_ns": 168812442873800,
+          "python_monotonic_ns": 168811203000000,
+          "tick_ms": 168811203,
+          "python_wall_ns": 1796729870673815100,
+          "basic_wall_ns": 1796729870673815100,
+          "precise_wall_ns": 1796729870674610400,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 17,
+          "qpc_ns": 168813443963500,
+          "python_monotonic_ns": 168812203000000,
+          "tick_ms": 168812203,
+          "python_wall_ns": 1796729871675058600,
+          "basic_wall_ns": 1796729871675058600,
+          "precise_wall_ns": 1796729871675612800,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 18,
+          "qpc_ns": 168814445237600,
+          "python_monotonic_ns": 168813203000000,
+          "tick_ms": 168813203,
+          "python_wall_ns": 1796729872676137100,
+          "basic_wall_ns": 1796729872676137100,
+          "precise_wall_ns": 1796729872677000600,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 19,
+          "qpc_ns": 168815446199100,
+          "python_monotonic_ns": 168814218000000,
+          "tick_ms": 168814218,
+          "python_wall_ns": 1796729873677333400,
+          "basic_wall_ns": 1796729873677333400,
+          "precise_wall_ns": 1796729873677839300,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 20,
+          "qpc_ns": 168816447700700,
+          "python_monotonic_ns": 168815218000000,
+          "tick_ms": 168815218,
+          "python_wall_ns": 1796729874678452700,
+          "basic_wall_ns": 1796729874679438600,
+          "precise_wall_ns": 1796729874680720100,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 21,
+          "qpc_ns": 168817451419800,
+          "python_monotonic_ns": 168816218000000,
+          "tick_ms": 168816218,
+          "python_wall_ns": 1796729875682726500,
+          "basic_wall_ns": 1796729875682726500,
+          "precise_wall_ns": 1796729875683567600,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 22,
+          "qpc_ns": 168818454169000,
+          "python_monotonic_ns": 168817218000000,
+          "tick_ms": 168817218,
+          "python_wall_ns": 1796729876685544300,
+          "basic_wall_ns": 1796729876685544300,
+          "precise_wall_ns": 1796729876686153800,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 23,
+          "qpc_ns": 168819455794100,
+          "python_monotonic_ns": 168818218000000,
+          "tick_ms": 168818218,
+          "python_wall_ns": 1796729877687135000,
+          "basic_wall_ns": 1796729877687135000,
+          "precise_wall_ns": 1796729877687567600,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 24,
+          "qpc_ns": 168820456899100,
+          "python_monotonic_ns": 168819218000000,
+          "tick_ms": 168819218,
+          "python_wall_ns": 1796729878687852600,
+          "basic_wall_ns": 1796729878688382700,
+          "precise_wall_ns": 1796729878688560800,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 25,
+          "qpc_ns": 168821459140600,
+          "python_monotonic_ns": 168820218000000,
+          "tick_ms": 168820218,
+          "python_wall_ns": 1796729879690188900,
+          "basic_wall_ns": 1796729879690188900,
+          "precise_wall_ns": 1796729879690825900,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 26,
+          "qpc_ns": 168822460250500,
+          "python_monotonic_ns": 168821218000000,
+          "tick_ms": 168821218,
+          "python_wall_ns": 1796729880691334600,
+          "basic_wall_ns": 1796729880691334600,
+          "precise_wall_ns": 1796729880691873500,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 27,
+          "qpc_ns": 168823461469900,
+          "python_monotonic_ns": 168822218000000,
+          "tick_ms": 168822218,
+          "python_wall_ns": 1796729881692540800,
+          "basic_wall_ns": 1796729881692540800,
+          "precise_wall_ns": 1796729881693096200,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 28,
+          "qpc_ns": 168824462625900,
+          "python_monotonic_ns": 168823234000000,
+          "tick_ms": 168823234,
+          "python_wall_ns": 1796729882693679000,
+          "basic_wall_ns": 1796729882693679000,
+          "precise_wall_ns": 1796729882694289400,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 29,
+          "qpc_ns": 168825464112800,
+          "python_monotonic_ns": 168824234000000,
+          "tick_ms": 168824234,
+          "python_wall_ns": 1796729883695610600,
+          "basic_wall_ns": 1796729883695610600,
+          "precise_wall_ns": 1796729883696243800,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 30,
+          "qpc_ns": 168826467026300,
+          "python_monotonic_ns": 168825234000000,
+          "tick_ms": 168825234,
+          "python_wall_ns": 1796729884698339800,
+          "basic_wall_ns": 1796729884698339800,
+          "precise_wall_ns": 1796729884698791000,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 31,
+          "qpc_ns": 168827469290200,
+          "python_monotonic_ns": 168826234000000,
+          "tick_ms": 168826234,
+          "python_wall_ns": 1796729885700645400,
+          "basic_wall_ns": 1796729885700645400,
+          "precise_wall_ns": 1796729885701907200,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 32,
+          "qpc_ns": 168828471859000,
+          "python_monotonic_ns": 168827234000000,
+          "tick_ms": 168827234,
+          "python_wall_ns": 1796729886702706200,
+          "basic_wall_ns": 1796729886702706200,
+          "precise_wall_ns": 1796729886703611900,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 33,
+          "qpc_ns": 168829473386300,
+          "python_monotonic_ns": 168828234000000,
+          "tick_ms": 168828234,
+          "python_wall_ns": 1796729887704457000,
+          "basic_wall_ns": 1796729887704457000,
+          "precise_wall_ns": 1796729887705069300,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 34,
+          "qpc_ns": 168830474848200,
+          "python_monotonic_ns": 168829234000000,
+          "tick_ms": 168829234,
+          "python_wall_ns": 1796729888705883500,
+          "basic_wall_ns": 1796729888705883500,
+          "precise_wall_ns": 1796729888706596700,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 35,
+          "qpc_ns": 168831476423500,
+          "python_monotonic_ns": 168830234000000,
+          "tick_ms": 168830234,
+          "python_wall_ns": 1796729889707325800,
+          "basic_wall_ns": 1796729889707325800,
+          "precise_wall_ns": 1796729889708109000,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 36,
+          "qpc_ns": 168832477742400,
+          "python_monotonic_ns": 168831250000000,
+          "tick_ms": 168831250,
+          "python_wall_ns": 1796729890708719400,
+          "basic_wall_ns": 1796729890708719400,
+          "precise_wall_ns": 1796729890709390200,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 37,
+          "qpc_ns": 168833480211200,
+          "python_monotonic_ns": 168832250000000,
+          "tick_ms": 168832250,
+          "python_wall_ns": 1796729891711134300,
+          "basic_wall_ns": 1796729891711134300,
+          "precise_wall_ns": 1796729891713533500,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 38,
+          "qpc_ns": 168834483936300,
+          "python_monotonic_ns": 168833250000000,
+          "tick_ms": 168833250,
+          "python_wall_ns": 1796729892714843000,
+          "basic_wall_ns": 1796729892714843000,
+          "precise_wall_ns": 1796729892715770000,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 39,
+          "qpc_ns": 168835485778200,
+          "python_monotonic_ns": 168834250000000,
+          "tick_ms": 168834250,
+          "python_wall_ns": 1796729893716440800,
+          "basic_wall_ns": 1796729893717437000,
+          "precise_wall_ns": 1796729893718118900,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 40,
+          "qpc_ns": 168836489127300,
+          "python_monotonic_ns": 168835250000000,
+          "tick_ms": 168835250,
+          "python_wall_ns": 1796729894720540000,
+          "basic_wall_ns": 1796729894720540000,
+          "precise_wall_ns": 1796729894721361300,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 41,
+          "qpc_ns": 168837495396100,
+          "python_monotonic_ns": 168836265000000,
+          "tick_ms": 168836265,
+          "python_wall_ns": 1796729895726047900,
+          "basic_wall_ns": 1796729895727047400,
+          "precise_wall_ns": 1796729895727473900,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 42,
+          "qpc_ns": 168838497904300,
+          "python_monotonic_ns": 168837265000000,
+          "tick_ms": 168837265,
+          "python_wall_ns": 1796729896728634000,
+          "basic_wall_ns": 1796729896729636900,
+          "precise_wall_ns": 1796729896730614900,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 43,
+          "qpc_ns": 168839501973900,
+          "python_monotonic_ns": 168838265000000,
+          "tick_ms": 168838265,
+          "python_wall_ns": 1796729897732554900,
+          "basic_wall_ns": 1796729897733523200,
+          "precise_wall_ns": 1796729897733734900,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 44,
+          "qpc_ns": 168840504082200,
+          "python_monotonic_ns": 168839265000000,
+          "tick_ms": 168839265,
+          "python_wall_ns": 1796729898735473900,
+          "basic_wall_ns": 1796729898735473900,
+          "precise_wall_ns": 1796729898735929700,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 45,
+          "qpc_ns": 168841505904600,
+          "python_monotonic_ns": 168840265000000,
+          "tick_ms": 168840265,
+          "python_wall_ns": 1796729899736800900,
+          "basic_wall_ns": 1796729899736800900,
+          "precise_wall_ns": 1796729899737761400,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 46,
+          "qpc_ns": 168842508065400,
+          "python_monotonic_ns": 168841265000000,
+          "tick_ms": 168841265,
+          "python_wall_ns": 1796729900738705400,
+          "basic_wall_ns": 1796729900739694300,
+          "precise_wall_ns": 1796729900739988800,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 47,
+          "qpc_ns": 168843510038300,
+          "python_monotonic_ns": 168842281000000,
+          "tick_ms": 168842281,
+          "python_wall_ns": 1796729901740976500,
+          "basic_wall_ns": 1796729901740976500,
+          "precise_wall_ns": 1796729901741723200,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 48,
+          "qpc_ns": 168844511324300,
+          "python_monotonic_ns": 168843281000000,
+          "tick_ms": 168843281,
+          "python_wall_ns": 1796729902742221500,
+          "basic_wall_ns": 1796729902742221500,
+          "precise_wall_ns": 1796729902743041600,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 49,
+          "qpc_ns": 168845512499100,
+          "python_monotonic_ns": 168844281000000,
+          "tick_ms": 168844281,
+          "python_wall_ns": 1796729903743573800,
+          "basic_wall_ns": 1796729903743573800,
+          "precise_wall_ns": 1796729903744158700,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 50,
+          "qpc_ns": 168846513618900,
+          "python_monotonic_ns": 168845281000000,
+          "tick_ms": 168845281,
+          "python_wall_ns": 1796729904744599700,
+          "basic_wall_ns": 1796729904744599700,
+          "precise_wall_ns": 1796729904745416500,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 51,
+          "qpc_ns": 168847516549800,
+          "python_monotonic_ns": 168846281000000,
+          "tick_ms": 168846281,
+          "python_wall_ns": 1796729905747146300,
+          "basic_wall_ns": 1796729905747146300,
+          "precise_wall_ns": 1796729905748525500,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 52,
+          "qpc_ns": 168848518517600,
+          "python_monotonic_ns": 168847281000000,
+          "tick_ms": 168847281,
+          "python_wall_ns": 1796729906749319700,
+          "basic_wall_ns": 1796729906749319700,
+          "precise_wall_ns": 1796729906750362800,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 53,
+          "qpc_ns": 168849520250200,
+          "python_monotonic_ns": 168848281000000,
+          "tick_ms": 168848281,
+          "python_wall_ns": 1796729907751218400,
+          "basic_wall_ns": 1796729907751218400,
+          "precise_wall_ns": 1796729907751964500,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 54,
+          "qpc_ns": 168850521588300,
+          "python_monotonic_ns": 168849281000000,
+          "tick_ms": 168849281,
+          "python_wall_ns": 1796729908752380200,
+          "basic_wall_ns": 1796729908752380200,
+          "precise_wall_ns": 1796729908753794500,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 55,
+          "qpc_ns": 168851524341700,
+          "python_monotonic_ns": 168850281000000,
+          "tick_ms": 168850281,
+          "python_wall_ns": 1796729909755091000,
+          "basic_wall_ns": 1796729909755091000,
+          "precise_wall_ns": 1796729909756242100,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 56,
+          "qpc_ns": 168852526106200,
+          "python_monotonic_ns": 168851296000000,
+          "tick_ms": 168851296,
+          "python_wall_ns": 1796729910757181000,
+          "basic_wall_ns": 1796729910757181000,
+          "precise_wall_ns": 1796729910757738700,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 57,
+          "qpc_ns": 168853527234100,
+          "python_monotonic_ns": 168852296000000,
+          "tick_ms": 168852296,
+          "python_wall_ns": 1796729911758636500,
+          "basic_wall_ns": 1796729911758636500,
+          "precise_wall_ns": 1796729911758921400,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 58,
+          "qpc_ns": 168854528513200,
+          "python_monotonic_ns": 168853296000000,
+          "tick_ms": 168853296,
+          "python_wall_ns": 1796729912759474700,
+          "basic_wall_ns": 1796729912759474700,
+          "precise_wall_ns": 1796729912760207100,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 59,
+          "qpc_ns": 168855530128100,
+          "python_monotonic_ns": 168854296000000,
+          "tick_ms": 168854296,
+          "python_wall_ns": 1796729913761098000,
+          "basic_wall_ns": 1796729913761098000,
+          "precise_wall_ns": 1796729913761890700,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        },
+        {
+          "sample": 60,
+          "qpc_ns": 168856531453200,
+          "python_monotonic_ns": 168855296000000,
+          "tick_ms": 168855296,
+          "python_wall_ns": 1796729914762385700,
+          "basic_wall_ns": 1796729914762385700,
+          "precise_wall_ns": 1796729914763316700,
+          "adjustment_100ns": 156250,
+          "increment_100ns": 156250,
+          "adjustment_disabled": true
+        }
+      ],
+      "conditions": "NIC connected; SYSTEM stack profiler completed; read-only clock probe"
+    },
+    "guest": {
+      "summary": {
+        "summary_elapsed_seconds": {
+          "qpc_ns": 60.1476804,
+          "tick_ms": 60.156,
+          "python_wall_ns": 65.4969897,
+          "basic_wall_ns": 65.5017053,
+          "precise_wall_ns": 65.496963
+        },
+        "samples": 61,
+        "qpc_implementation": "Windows QueryPerformanceCounter()",
+        "qpc_frequency_hz": 10000000,
+        "python_monotonic_implementation": "QueryPerformanceCounter()"
+      },
+      "samples": [
+        {
+          "sample": 0,
+          "qpc_ns": 37712241058200,
+          "python_monotonic_ns": 37712241084600,
+          "tick_ms": 37712203,
+          "python_wall_ns": 1796729851998910400,
+          "basic_wall_ns": 1796729851993593000,
+          "precise_wall_ns": 1796729851998973700,
+          "adjustment_100ns": 196609,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 1,
+          "qpc_ns": 37713246020800,
+          "python_monotonic_ns": 37713246045100,
+          "tick_ms": 37713218,
+          "python_wall_ns": 1796729853263435100,
+          "basic_wall_ns": 1796729853259872000,
+          "precise_wall_ns": 1796729853263604800,
+          "adjustment_100ns": 196609,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 2,
+          "qpc_ns": 37714247738400,
+          "python_monotonic_ns": 37714247751700,
+          "tick_ms": 37714218,
+          "python_wall_ns": 1796729854632716900,
+          "basic_wall_ns": 1796729854631711200,
+          "precise_wall_ns": 1796729854632774200,
+          "adjustment_100ns": 216269,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 3,
+          "qpc_ns": 37715249347900,
+          "python_monotonic_ns": 37715249381800,
+          "tick_ms": 37715218,
+          "python_wall_ns": 1796729856019094000,
+          "basic_wall_ns": 1796729856017528100,
+          "precise_wall_ns": 1796729856019120800,
+          "adjustment_100ns": 216269,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 4,
+          "qpc_ns": 37716250631200,
+          "python_monotonic_ns": 37716250640000,
+          "tick_ms": 37716218,
+          "python_wall_ns": 1796729857404952900,
+          "basic_wall_ns": 1796729857403754300,
+          "precise_wall_ns": 1796729857404967200,
+          "adjustment_100ns": 216269,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 5,
+          "qpc_ns": 37717251974400,
+          "python_monotonic_ns": 37717251981700,
+          "tick_ms": 37717218,
+          "python_wall_ns": 1796729858790931700,
+          "basic_wall_ns": 1796729858789922000,
+          "precise_wall_ns": 1796729858790946800,
+          "adjustment_100ns": 216269,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 6,
+          "qpc_ns": 37718253287100,
+          "python_monotonic_ns": 37718253296900,
+          "tick_ms": 37718218,
+          "python_wall_ns": 1796729860176875500,
+          "basic_wall_ns": 1796729860175727300,
+          "precise_wall_ns": 1796729860176900700,
+          "adjustment_100ns": 216269,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 7,
+          "qpc_ns": 37719257605400,
+          "python_monotonic_ns": 37719257619900,
+          "tick_ms": 37719234,
+          "python_wall_ns": 1796729861566983300,
+          "basic_wall_ns": 1796729861565466900,
+          "precise_wall_ns": 1796729861567028100,
+          "adjustment_100ns": 216269,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 8,
+          "qpc_ns": 37720259475200,
+          "python_monotonic_ns": 37720259489700,
+          "tick_ms": 37720234,
+          "python_wall_ns": 1796729862953693800,
+          "basic_wall_ns": 1796729862952369700,
+          "precise_wall_ns": 1796729862953738300,
+          "adjustment_100ns": 216269,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 9,
+          "qpc_ns": 37721261508600,
+          "python_monotonic_ns": 37721261519600,
+          "tick_ms": 37721234,
+          "python_wall_ns": 1796729864340623300,
+          "basic_wall_ns": 1796729864339097900,
+          "precise_wall_ns": 1796729864340648600,
+          "adjustment_100ns": 216269,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 10,
+          "qpc_ns": 37722262591100,
+          "python_monotonic_ns": 37722262601700,
+          "tick_ms": 37722234,
+          "python_wall_ns": 1796729865726241400,
+          "basic_wall_ns": 1796729865725339000,
+          "precise_wall_ns": 1796729865726274500,
+          "adjustment_100ns": 216269,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 11,
+          "qpc_ns": 37723265422800,
+          "python_monotonic_ns": 37723265468000,
+          "tick_ms": 37723234,
+          "python_wall_ns": 1796729867114336800,
+          "basic_wall_ns": 1796729867111175400,
+          "precise_wall_ns": 1796729867114377000,
+          "adjustment_100ns": 216269,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 12,
+          "qpc_ns": 37724267017000,
+          "python_monotonic_ns": 37724267023700,
+          "tick_ms": 37724234,
+          "python_wall_ns": 1796729868379254600,
+          "basic_wall_ns": 1796729868378524300,
+          "precise_wall_ns": 1796729868379268200,
+          "adjustment_100ns": 194643,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 13,
+          "qpc_ns": 37725267887400,
+          "python_monotonic_ns": 37725267894500,
+          "tick_ms": 37725234,
+          "python_wall_ns": 1796729869626054600,
+          "basic_wall_ns": 1796729869625692900,
+          "precise_wall_ns": 1796729869626074200,
+          "adjustment_100ns": 194643,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 14,
+          "qpc_ns": 37726269638200,
+          "python_monotonic_ns": 37726269652500,
+          "tick_ms": 37726234,
+          "python_wall_ns": 1796729870873962400,
+          "basic_wall_ns": 1796729870872335500,
+          "precise_wall_ns": 1796729870873993200,
+          "adjustment_100ns": 194643,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 15,
+          "qpc_ns": 37727270555400,
+          "python_monotonic_ns": 37727270562800,
+          "tick_ms": 37727234,
+          "python_wall_ns": 1796729872120808100,
+          "basic_wall_ns": 1796729872120115500,
+          "precise_wall_ns": 1796729872120823000,
+          "adjustment_100ns": 194643,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 16,
+          "qpc_ns": 37728272670000,
+          "python_monotonic_ns": 37728272696300,
+          "tick_ms": 37728250,
+          "python_wall_ns": 1796729873369187300,
+          "basic_wall_ns": 1796729873367026700,
+          "precise_wall_ns": 1796729873369228500,
+          "adjustment_100ns": 194643,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 17,
+          "qpc_ns": 37729276384300,
+          "python_monotonic_ns": 37729276390800,
+          "tick_ms": 37729250,
+          "python_wall_ns": 1796729874619498200,
+          "basic_wall_ns": 1796729874615874500,
+          "precise_wall_ns": 1796729874619512700,
+          "adjustment_100ns": 194643,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 18,
+          "qpc_ns": 37730278672100,
+          "python_monotonic_ns": 37730278689500,
+          "tick_ms": 37730250,
+          "python_wall_ns": 1796729875868080000,
+          "basic_wall_ns": 1796729875866246600,
+          "precise_wall_ns": 1796729875868105500,
+          "adjustment_100ns": 194643,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 19,
+          "qpc_ns": 37731280055100,
+          "python_monotonic_ns": 37731280063100,
+          "tick_ms": 37731250,
+          "python_wall_ns": 1796729877115504600,
+          "basic_wall_ns": 1796729877114611200,
+          "precise_wall_ns": 1796729877115520100,
+          "adjustment_100ns": 194643,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 20,
+          "qpc_ns": 37732281535200,
+          "python_monotonic_ns": 37732281543600,
+          "tick_ms": 37732250,
+          "python_wall_ns": 1796729878363063800,
+          "basic_wall_ns": 1796729878361727800,
+          "precise_wall_ns": 1796729878363110100,
+          "adjustment_100ns": 194643,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 21,
+          "qpc_ns": 37733282935500,
+          "python_monotonic_ns": 37733282942500,
+          "tick_ms": 37733250,
+          "python_wall_ns": 1796729879610521400,
+          "basic_wall_ns": 1796729879609543400,
+          "precise_wall_ns": 1796729879610535600,
+          "adjustment_100ns": 194643,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 22,
+          "qpc_ns": 37734283952200,
+          "python_monotonic_ns": 37734283961100,
+          "tick_ms": 37734250,
+          "python_wall_ns": 1796729880749224800,
+          "basic_wall_ns": 1796729880748866200,
+          "precise_wall_ns": 1796729880749239600,
+          "adjustment_100ns": 175179,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 23,
+          "qpc_ns": 37735286518200,
+          "python_monotonic_ns": 37735286526800,
+          "tick_ms": 37735250,
+          "python_wall_ns": 1796729881873246900,
+          "basic_wall_ns": 1796729881871383800,
+          "precise_wall_ns": 1796729881873261300,
+          "adjustment_100ns": 175179,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 24,
+          "qpc_ns": 37736301368600,
+          "python_monotonic_ns": 37736301378300,
+          "tick_ms": 37736265,
+          "python_wall_ns": 1796729883011043200,
+          "basic_wall_ns": 1796729883010009700,
+          "precise_wall_ns": 1796729883011057700,
+          "adjustment_100ns": 175179,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 25,
+          "qpc_ns": 37737301977100,
+          "python_monotonic_ns": 37737301983900,
+          "tick_ms": 37737265,
+          "python_wall_ns": 1796729884132868300,
+          "basic_wall_ns": 1796729884132559100,
+          "precise_wall_ns": 1796729884132879700,
+          "adjustment_100ns": 175179,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 26,
+          "qpc_ns": 37738303221500,
+          "python_monotonic_ns": 37738303230700,
+          "tick_ms": 37738281,
+          "python_wall_ns": 1796729885255411300,
+          "basic_wall_ns": 1796729885254775700,
+          "precise_wall_ns": 1796729885255423900,
+          "adjustment_100ns": 175179,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 27,
+          "qpc_ns": 37739305513400,
+          "python_monotonic_ns": 37739305576800,
+          "tick_ms": 37739281,
+          "python_wall_ns": 1796729886379204000,
+          "basic_wall_ns": 1796729886377516100,
+          "precise_wall_ns": 1796729886379288200,
+          "adjustment_100ns": 175179,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 28,
+          "qpc_ns": 37740308905200,
+          "python_monotonic_ns": 37740308918700,
+          "tick_ms": 37740281,
+          "python_wall_ns": 1796729887504082400,
+          "basic_wall_ns": 1796729887502415300,
+          "precise_wall_ns": 1796729887504106300,
+          "adjustment_100ns": 175179,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 29,
+          "qpc_ns": 37741310715500,
+          "python_monotonic_ns": 37741310726300,
+          "tick_ms": 37741281,
+          "python_wall_ns": 1796729888627252200,
+          "basic_wall_ns": 1796729888626467300,
+          "precise_wall_ns": 1796729888627266900,
+          "adjustment_100ns": 175179,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 30,
+          "qpc_ns": 37742313601000,
+          "python_monotonic_ns": 37742313615700,
+          "tick_ms": 37742281,
+          "python_wall_ns": 1796729889751638600,
+          "basic_wall_ns": 1796729889750062100,
+          "precise_wall_ns": 1796729889751661500,
+          "adjustment_100ns": 175179,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 31,
+          "qpc_ns": 37743315043300,
+          "python_monotonic_ns": 37743315050300,
+          "tick_ms": 37743281,
+          "python_wall_ns": 1796729890874390200,
+          "basic_wall_ns": 1796729890873571600,
+          "precise_wall_ns": 1796729890874403000,
+          "adjustment_100ns": 175179,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 32,
+          "qpc_ns": 37744316124800,
+          "python_monotonic_ns": 37744316133000,
+          "tick_ms": 37744281,
+          "python_wall_ns": 1796729891896344400,
+          "basic_wall_ns": 1796729891895999800,
+          "precise_wall_ns": 1796729891896356200,
+          "adjustment_100ns": 157662,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 33,
+          "qpc_ns": 37745317551900,
+          "python_monotonic_ns": 37745317558400,
+          "tick_ms": 37745281,
+          "python_wall_ns": 1796729892906818900,
+          "basic_wall_ns": 1796729892906007700,
+          "precise_wall_ns": 1796729892906829700,
+          "adjustment_100ns": 157662,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 34,
+          "qpc_ns": 37746318566000,
+          "python_monotonic_ns": 37746318574200,
+          "tick_ms": 37746296,
+          "python_wall_ns": 1796729893916880700,
+          "basic_wall_ns": 1796729893916176400,
+          "precise_wall_ns": 1796729893916935000,
+          "adjustment_100ns": 157662,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 35,
+          "qpc_ns": 37747320440300,
+          "python_monotonic_ns": 37747320446900,
+          "tick_ms": 37747296,
+          "python_wall_ns": 1796729894927807200,
+          "basic_wall_ns": 1796729894926804500,
+          "precise_wall_ns": 1796729894927818100,
+          "adjustment_100ns": 157662,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 36,
+          "qpc_ns": 37748327176400,
+          "python_monotonic_ns": 37748327186000,
+          "tick_ms": 37748296,
+          "python_wall_ns": 1796729895943644800,
+          "basic_wall_ns": 1796729895943012500,
+          "precise_wall_ns": 1796729895943659200,
+          "adjustment_100ns": 157662,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 37,
+          "qpc_ns": 37749328137200,
+          "python_monotonic_ns": 37749328148700,
+          "tick_ms": 37749296,
+          "python_wall_ns": 1796729896953894300,
+          "basic_wall_ns": 1796729896953338200,
+          "precise_wall_ns": 1796729896953923900,
+          "adjustment_100ns": 157662,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 38,
+          "qpc_ns": 37750330508700,
+          "python_monotonic_ns": 37750330523700,
+          "tick_ms": 37750296,
+          "python_wall_ns": 1796729897965094000,
+          "basic_wall_ns": 1796729897963716900,
+          "precise_wall_ns": 1796729897965129200,
+          "adjustment_100ns": 157662,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 39,
+          "qpc_ns": 37751334000400,
+          "python_monotonic_ns": 37751334017200,
+          "tick_ms": 37751296,
+          "python_wall_ns": 1796729898977649000,
+          "basic_wall_ns": 1796729898975317700,
+          "precise_wall_ns": 1796729898977666700,
+          "adjustment_100ns": 157662,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 40,
+          "qpc_ns": 37752334984000,
+          "python_monotonic_ns": 37752334993400,
+          "tick_ms": 37752312,
+          "python_wall_ns": 1796729899987669900,
+          "basic_wall_ns": 1796729899987061400,
+          "precise_wall_ns": 1796729899987684000,
+          "adjustment_100ns": 157662,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 41,
+          "qpc_ns": 37753339309000,
+          "python_monotonic_ns": 37753339361200,
+          "tick_ms": 37753312,
+          "python_wall_ns": 1796729901001124000,
+          "basic_wall_ns": 1796729900997974700,
+          "precise_wall_ns": 1796729901001187200,
+          "adjustment_100ns": 157662,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 42,
+          "qpc_ns": 37754344754200,
+          "python_monotonic_ns": 37754344946900,
+          "tick_ms": 37754312,
+          "python_wall_ns": 1796729901923096900,
+          "basic_wall_ns": 1796729901921815800,
+          "precise_wall_ns": 1796729901923195500,
+          "adjustment_100ns": 141896,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 43,
+          "qpc_ns": 37755349755300,
+          "python_monotonic_ns": 37755349770100,
+          "tick_ms": 37755312,
+          "python_wall_ns": 1796729902835582900,
+          "basic_wall_ns": 1796729902834684600,
+          "precise_wall_ns": 1796729902835603200,
+          "adjustment_100ns": 141896,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 44,
+          "qpc_ns": 37756351897300,
+          "python_monotonic_ns": 37756351915800,
+          "tick_ms": 37756328,
+          "python_wall_ns": 1796729903745666600,
+          "basic_wall_ns": 1796729903744605500,
+          "precise_wall_ns": 1796729903745685500,
+          "adjustment_100ns": 141896,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 45,
+          "qpc_ns": 37757355215200,
+          "python_monotonic_ns": 37757355238000,
+          "tick_ms": 37757328,
+          "python_wall_ns": 1796729904656819300,
+          "basic_wall_ns": 1796729904654548500,
+          "precise_wall_ns": 1796729904656846700,
+          "adjustment_100ns": 141896,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 46,
+          "qpc_ns": 37758360454200,
+          "python_monotonic_ns": 37758360474700,
+          "tick_ms": 37758328,
+          "python_wall_ns": 1796729905569708400,
+          "basic_wall_ns": 1796729905568780300,
+          "precise_wall_ns": 1796729905569756900,
+          "adjustment_100ns": 141896,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 47,
+          "qpc_ns": 37759362741900,
+          "python_monotonic_ns": 37759362763600,
+          "tick_ms": 37759328,
+          "python_wall_ns": 1796729906479924000,
+          "basic_wall_ns": 1796729906478530000,
+          "precise_wall_ns": 1796729906479936900,
+          "adjustment_100ns": 141896,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 48,
+          "qpc_ns": 37760363824200,
+          "python_monotonic_ns": 37760363832900,
+          "tick_ms": 37760328,
+          "python_wall_ns": 1796729907389024100,
+          "basic_wall_ns": 1796729907388666300,
+          "precise_wall_ns": 1796729907389036600,
+          "adjustment_100ns": 141896,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 49,
+          "qpc_ns": 37761364858600,
+          "python_monotonic_ns": 37761364869000,
+          "tick_ms": 37761328,
+          "python_wall_ns": 1796729908298100100,
+          "basic_wall_ns": 1796729908297655200,
+          "precise_wall_ns": 1796729908298113800,
+          "adjustment_100ns": 141896,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 50,
+          "qpc_ns": 37762367741200,
+          "python_monotonic_ns": 37762367783600,
+          "tick_ms": 37762343,
+          "python_wall_ns": 1796729909208890500,
+          "basic_wall_ns": 1796729909207093800,
+          "precise_wall_ns": 1796729909208940200,
+          "adjustment_100ns": 141896,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 51,
+          "qpc_ns": 37763370548500,
+          "python_monotonic_ns": 37763370556000,
+          "tick_ms": 37763343,
+          "python_wall_ns": 1796729910119532100,
+          "basic_wall_ns": 1796729910118394600,
+          "precise_wall_ns": 1796729910119556500,
+          "adjustment_100ns": 141896,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 52,
+          "qpc_ns": 37764372932600,
+          "python_monotonic_ns": 37764372965400,
+          "tick_ms": 37764343,
+          "python_wall_ns": 1796729910944395000,
+          "basic_wall_ns": 1796729910943136900,
+          "precise_wall_ns": 1796729910944442400,
+          "adjustment_100ns": 127707,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 53,
+          "qpc_ns": 37765379229100,
+          "python_monotonic_ns": 37765379238000,
+          "tick_ms": 37765343,
+          "python_wall_ns": 1796729911766840200,
+          "basic_wall_ns": 1796729911765364600,
+          "precise_wall_ns": 1796729911766856000,
+          "adjustment_100ns": 127707,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 54,
+          "qpc_ns": 37766381359600,
+          "python_monotonic_ns": 37766381370900,
+          "tick_ms": 37766359,
+          "python_wall_ns": 1796729912585907800,
+          "basic_wall_ns": 1796729912584914400,
+          "precise_wall_ns": 1796729912585919800,
+          "adjustment_100ns": 127707,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 55,
+          "qpc_ns": 37767382205100,
+          "python_monotonic_ns": 37767382211500,
+          "tick_ms": 37767359,
+          "python_wall_ns": 1796729913403918700,
+          "basic_wall_ns": 1796729913403555000,
+          "precise_wall_ns": 1796729913403927900,
+          "adjustment_100ns": 127707,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 56,
+          "qpc_ns": 37768383337400,
+          "python_monotonic_ns": 37768383346100,
+          "tick_ms": 37768359,
+          "python_wall_ns": 1796729914222171700,
+          "basic_wall_ns": 1796729914221765600,
+          "precise_wall_ns": 1796729914222470800,
+          "adjustment_100ns": 127707,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 57,
+          "qpc_ns": 37769384656400,
+          "python_monotonic_ns": 37769384664800,
+          "tick_ms": 37769359,
+          "python_wall_ns": 1796729915040574200,
+          "basic_wall_ns": 1796729915040153900,
+          "precise_wall_ns": 1796729915040586100,
+          "adjustment_100ns": 127707,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 58,
+          "qpc_ns": 37770386378200,
+          "python_monotonic_ns": 37770386386200,
+          "tick_ms": 37770359,
+          "python_wall_ns": 1796729915859305200,
+          "basic_wall_ns": 1796729915858610900,
+          "precise_wall_ns": 1796729915859328000,
+          "adjustment_100ns": 127707,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 59,
+          "qpc_ns": 37771387455500,
+          "python_monotonic_ns": 37771387466100,
+          "tick_ms": 37771359,
+          "python_wall_ns": 1796729916677514000,
+          "basic_wall_ns": 1796729916677231300,
+          "precise_wall_ns": 1796729916677527500,
+          "adjustment_100ns": 127707,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        },
+        {
+          "sample": 60,
+          "qpc_ns": 37772388738600,
+          "python_monotonic_ns": 37772388762100,
+          "tick_ms": 37772359,
+          "python_wall_ns": 1796729917495900100,
+          "basic_wall_ns": 1796729917495298300,
+          "precise_wall_ns": 1796729917495936700,
+          "adjustment_100ns": 127707,
+          "increment_100ns": 156250,
+          "adjustment_disabled": false
+        }
+      ],
+      "conditions": "NIC connected; SYSTEM stack profiler completed; read-only clock probe"
+    }
+  },
+  "reproduction_script": "scripts/tv2_clock_probe.py",
+  "reproduction_script_sha256": "dba1478e834d1ba2d302d9734ac52fcd0c0dbd0f427b7d888d3a971db8d92101"
+}

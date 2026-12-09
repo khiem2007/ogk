@@ -15,7 +15,9 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 
 from agent.tray.ipc_client import IPCClient, IPCOfflineError
 from agent.windows.pipe import exchange, identity, PIPE_NAME
-from agent.windows.session_events import SessionSignals,register_notifications,query_session_locked
+from agent.windows.session_events import SessionSignals,SessionStateProbe,register_notifications
+from agent.windows.diagnostics import timed
+from agent.windows.wts import active_console_session
 
 
 def unlocked_desktop():
@@ -46,7 +48,7 @@ def collect_sample(visible):
     idle=((ctypes.windll.kernel32.GetTickCount() & 0xffffffff)-info.dwTime) & 0xffffffff
     session=win32ts.ProcessIdToSessionId(os.getpid())
     unlocked=unlocked_desktop()
-    locked=query_session_locked(session) is True or not unlocked
+    locked=not unlocked
     foreground=None
     if not locked:
         window=win32gui.GetForegroundWindow()
@@ -58,7 +60,7 @@ def collect_sample(visible):
             except (psutil.Error,OSError):
                 pass
     return {'sampled_at':datetime.now(timezone.utc).isoformat(), 'monotonic_ms':int(time.monotonic()*1000),
-            'session_active':win32ts.WTSQuerySessionInformation(0,session,win32ts.WTSConnectState)==0,
+            'session_active':active_console_session()==session,
             'locked':locked,'sleeping':False,'idle_seconds':min(604800,idle//1000),
             'tray_visible':visible,'foreground_executable':foreground}
 
@@ -68,17 +70,28 @@ class HelperIPC(IPCClient):
         sid,session,_=identity(os.getpid())
         super().__init__(socket_path=PIPE_NAME,session_id=session,child_sid=sid)
         self.visible=False
-        self.signals=SessionSignals()
+        self.signals=SessionSignals(session_id=session)
+        self.session_probe=SessionStateProbe(session,self.signals)
 
     def _sample(self):
-        sample=collect_sample(self.visible)
-        sample['locked']=sample['locked'] or self.signals.locked
+        with timed('helper.collect'):
+            sample=collect_sample(self.visible)
+        with self.signals.lock:
+            desktop_unavailable=sample['locked']
+            # Unknown state or a secure desktop stops measurement. Neither is
+            # evidence of a session lock and must never produce a locked ACK.
+            sample['locked']=self.signals.locked is True
+            if active_console_session() is None:
+                sample['session_active']=self.signals.active is True
+            if self.signals.locked is None or desktop_unavailable and not sample['locked']:
+                sample['session_active']=False
         sample['sleeping']=self.signals.sleeping
         return sample
 
     def _report(self,sample):
         message=self.build_message('telemetry.sample',sample)
-        result=exchange(json.dumps(message,separators=(',',':')).encode())
+        with timed('helper.ipc', sample_age_ms=max(0,int(time.monotonic()*1000)-sample['monotonic_ms'])):
+            result=exchange(json.dumps(message,separators=(',',':')).encode())
         if 'error' in result:
             raise IPCOfflineError('HELPER_SUPERSEDED' if result['error']=='PermissionError' else 'Service rejected helper telemetry')
         return result
@@ -186,6 +199,7 @@ def _run():
     queue_path.parent.mkdir(parents=True,exist_ok=True)
     app=B05Tray(ipc=ipc,state=TrayState(queue_db_path=queue_path))
     notifications=register_notifications(app,ipc.signals)
+    ipc.session_probe.start()
     timer=QTimer(app)
     def visible():
         ipc.visible=app._tray.isVisible() and QSystemTrayIcon.isSystemTrayAvailable()
@@ -197,6 +211,7 @@ def _run():
     try:
         return app.exec()
     finally:
+        ipc.session_probe.close()
         notifications[2]()
         ipc.visible=False
         if app._ipc_thread is not None:
@@ -208,7 +223,7 @@ def _run():
 def main():
     logdir=Path(os.environ['LOCALAPPDATA'])/'OpenGuardKidsB05'
     logdir.mkdir(parents=True,exist_ok=True)
-    logging.basicConfig(level=logging.WARNING,handlers=[RotatingFileHandler(logdir/'helper.log',maxBytes=256*1024,backupCount=1,encoding='utf-8')])
+    logging.basicConfig(level=logging.WARNING,handlers=[RotatingFileHandler(logdir/'helper.log',maxBytes=256*1024,backupCount=1,encoding='utf-8')],format='%(asctime)s %(levelname)s %(message)s')
     try:
         return _run()
     except Exception:

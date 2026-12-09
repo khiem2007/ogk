@@ -7,11 +7,11 @@ import time
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('--campaign',choices=('main','extended','profile','final'),required=True)
+    parser.add_argument('--campaign',choices=('main','extended','profile','final','stability','campaign','lifecycle'),required=True)
     parser.add_argument('--timeout-seconds',type=int,default=4800)
     args=parser.parse_args()
     paths={'main':'tv2-progress.json','extended':'tv2-extended-progress.json',
-           'profile':'tv2-profile-progress.json','final':'tv2-final-progress.json'}
+           'profile':'tv2-profile-progress.json','final':'tv2-final-progress.json','stability':'tv2-stability-progress.json','campaign':'tv2-campaign-progress.json','lifecycle':'tv2-lifecycle-progress.json'}
     path=Path(r'C:\lab')/paths[args.campaign]
     deadline=time.monotonic()+args.timeout_seconds
     previous=None

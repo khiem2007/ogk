@@ -24,6 +24,20 @@ class CertificatePinError(ConnectionError):
     """Raised when a valid TLS certificate does not match a configured pin."""
 
 
+def _route_label(path):
+    """Static labels only: no query strings, device IDs or command UUIDs."""
+    if urlsplit(path).path=='/api/v1/events/batch':
+        return 'agent.events'
+    labels={name:'agent.'+name for name in ('heartbeat','events','policy','grants','commands','requests','refresh','enroll')}
+    parts=urlsplit(path).path.strip('/').split('/')
+    if parts[:3]==['api','v1','agent']:
+        if len(parts)==6 and parts[3]=='commands' and parts[5]=='ack':
+            return 'agent.command_ack'
+        if len(parts)==4:
+            return labels.get(parts[3],'other')
+    return 'other'
+
+
 def spki_sha256_pin(certificate_der: bytes) -> str:
     certificate = x509.load_der_x509_certificate(certificate_der)
     public_key = certificate.public_key().public_bytes(
@@ -101,6 +115,13 @@ class PinnedHTTPSClient:
 
     def request_with_intent(self,method,path,*,body=None,headers=None,before_send=None):
         """Persist sensitive mutation intent after TLS verification, before HTTP."""
+        from agent.windows.diagnostics import timed
+        with timed('https.request', method=method,route=_route_label(path)):
+            return self._request_with_intent(method,path,body=body,headers=headers,before_send=before_send)
+
+    def _request_with_intent(self,method,path,*,body=None,headers=None,before_send=None):
+        from agent.windows.diagnostics import timed
+        route=_route_label(path)
         parsed_path = urlsplit(path)
         if (
             not path.startswith("/")
@@ -119,17 +140,21 @@ class PinnedHTTPSClient:
             self.close()
             connection = None
         if connection is None:
-            connection = self.verified_connection()
+            with timed('https.connect',route=route):
+                connection = self.verified_connection()
             self._local.connection = connection
             self._local.created_at = time.monotonic()
         try:
             if before_send is not None:
                 before_send()
-            connection.request(method.upper(), path, body=body, headers=dict(headers or {}))
-            response = connection.getresponse()
+            with timed('https.send',route=route):
+                connection.request(method.upper(), path, body=body, headers=dict(headers or {}))
+            with timed('https.headers',route=route):
+                response = connection.getresponse()
             if response.length is not None and response.length > 2 * 1024 * 1024:
                 raise ValueError('HTTPS response too large')
-            data=response.read(2 * 1024 * 1024 + 1)
+            with timed('https.body',route=route):
+                data=response.read(2 * 1024 * 1024 + 1)
             if len(data)>2 * 1024 * 1024:
                 raise ValueError('HTTPS response too large')
             result = response.status, dict(response.getheaders()), data

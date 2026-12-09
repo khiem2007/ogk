@@ -1,0 +1,562 @@
+{
+  "started_at": "2026-12-08T03:06:35.929500+00:00",
+  "passed": false,
+  "frozen_executable_sha256": "e28e8a1162e0cf5c38e6cd998df906ece9f106c2ef71e6cf9cc2e0909118ad0e",
+  "windows_version": "sys.getwindowsversion(major=10, minor=0, build=26300, platform=2, service_pack='')",
+  "logical_cpu_count": 1,
+  "physical_memory_bytes": 4274917376,
+  "dns_direct_upstream_ms": [
+    12.557499999275024,
+    4.109800000151154,
+    2.9180000001360895,
+    2.032899999903748,
+    2.108100000441482,
+    2.7893999995285412,
+    2.287100000103237,
+    2.3953999998411746,
+    2.189699999689765,
+    1.890800000182935,
+    2.5258999994548503,
+    2.2937000003366848,
+    1.7544000002089888,
+    1.9739999997909763,
+    2.6472999998077285,
+    2.689200000531855,
+    2.6462999994691927,
+    2.465700000357174,
+    8.62059999963094,
+    2.7824999997392297,
+    2.149500000086846,
+    2.6666000003388035,
+    3.648599999905855,
+    2.7726000007533003,
+    2.452400000038324,
+    2.3525999995399616,
+    1.8912000005002483,
+    2.8519999996206025,
+    2.502199999980803,
+    2.6707999995778664
+  ],
+  "machine_cpu_without_agent": [
+    89.3,
+    92.3,
+    90.2,
+    90.4,
+    90.5,
+    90.6,
+    89.5,
+    90.4,
+    95.4,
+    93.1,
+    92.7,
+    89.3,
+    88.9,
+    95.5,
+    88.0,
+    91.0,
+    85.5,
+    97.6,
+    93.4,
+    86.1,
+    90.1,
+    92.4,
+    88.4,
+    90.4,
+    90.9,
+    86.2,
+    82.3,
+    87.6,
+    84.7,
+    94.2
+  ],
+  "warmup": {
+    "elapsed_seconds": 121.07052740000017,
+    "process_changes": [
+      {
+        "elapsed_seconds": 0.008121400000163703,
+        "processes": [
+          10236,
+          12172
+        ]
+      }
+    ],
+    "condition": "Same service/helper and continuously ready for 120 seconds before resource sampling"
+  },
+  "dns_proxy_warm_ms": [
+    12.045899999975518,
+    8.424900000136404,
+    10.013299999627634,
+    8.274100000562612,
+    9.332099999483034,
+    10.252000000036787,
+    10.39649999984249,
+    9.727800000291609,
+    8.645500000056927,
+    9.552699999403558,
+    7.281299999704061,
+    8.065800000622403,
+    7.266599999638856,
+    9.278200000153447,
+    8.864299999913783,
+    10.442799999509589,
+    9.499400000095193,
+    10.260899999593676,
+    9.294100000261096,
+    7.382499999948777,
+    7.825300000149582,
+    7.4980999997933395,
+    9.75679999919521,
+    8.732799999961571,
+    11.305799999718147,
+    7.316299999729381,
+    13.52610000049026,
+    9.748500000569038,
+    7.345099999838567,
+    10.931499999969674
+  ],
+  "machine_cpu_with_agent": [
+    94.3,
+    82.9,
+    91.1,
+    94.1,
+    92.7,
+    86.2,
+    92.0,
+    94.9,
+    86.7,
+    93.2,
+    92.2,
+    91.7,
+    93.3,
+    88.4,
+    94.9,
+    93.9,
+    96.2,
+    85.9,
+    91.1,
+    91.2,
+    93.8,
+    98.8,
+    86.7,
+    92.9,
+    92.8,
+    86.4,
+    86.9,
+    87.1,
+    92.8,
+    90.6
+  ],
+  "idle_resources": [
+    {
+      "duration_seconds": 1.0008963000000222,
+      "cpu_percent_one_core": 15.611007853660418,
+      "rss_bytes": 122339328
+    },
+    {
+      "duration_seconds": 1.0010422000004837,
+      "cpu_percent_one_core": 9.365239547339232,
+      "rss_bytes": 122351616
+    },
+    {
+      "duration_seconds": 1.001052599999639,
+      "cpu_percent_one_core": 3.121714083756565,
+      "rss_bytes": 122642432
+    },
+    {
+      "duration_seconds": 1.0005684999996447,
+      "cpu_percent_one_core": 3.1232244469030452,
+      "rss_bytes": 122650624
+    },
+    {
+      "duration_seconds": 1.003913100000318,
+      "cpu_percent_one_core": 9.338457681244552,
+      "rss_bytes": 122654720
+    },
+    {
+      "duration_seconds": 1.0018715000005614,
+      "cpu_percent_one_core": 7.797906218507685,
+      "rss_bytes": 122654720
+    },
+    {
+      "duration_seconds": 1.0129632000007405,
+      "cpu_percent_one_core": 23.137563141467396,
+      "rss_bytes": 122658816
+    },
+    {
+      "duration_seconds": 1.000826500000585,
+      "cpu_percent_one_core": 6.244838640859677,
+      "rss_bytes": 122658816
+    },
+    {
+      "duration_seconds": 1.0016562000000704,
+      "cpu_percent_one_core": 6.239665865393296,
+      "rss_bytes": 122658816
+    },
+    {
+      "duration_seconds": 1.0009062999997695,
+      "cpu_percent_one_core": 10.927596319458193,
+      "rss_bytes": 122724352
+    },
+    {
+      "duration_seconds": 1.0011666000000332,
+      "cpu_percent_one_core": 1.5606793115151345,
+      "rss_bytes": 122736640
+    },
+    {
+      "duration_seconds": 1.0011070000000473,
+      "cpu_percent_one_core": 26.53312782749371,
+      "rss_bytes": 122740736
+    },
+    {
+      "duration_seconds": 1.0005269999992379,
+      "cpu_percent_one_core": 3.12335399244836,
+      "rss_bytes": 122740736
+    },
+    {
+      "duration_seconds": 1.0008396000002904,
+      "cpu_percent_one_core": 3.1223784510515906,
+      "rss_bytes": 123006976
+    },
+    {
+      "duration_seconds": 1.0005608999999822,
+      "cpu_percent_one_core": 1.5616240850507228,
+      "rss_bytes": 123011072
+    },
+    {
+      "duration_seconds": 1.0005118000008224,
+      "cpu_percent_one_core": 4.685102164708249,
+      "rss_bytes": 123015168
+    },
+    {
+      "duration_seconds": 1.001575999999659,
+      "cpu_percent_one_core": 1.5600413747938568,
+      "rss_bytes": 123019264
+    },
+    {
+      "duration_seconds": 1.0009717000002638,
+      "cpu_percent_one_core": 23.414747889469627,
+      "rss_bytes": 123027456
+    },
+    {
+      "duration_seconds": 1.0021889999998166,
+      "cpu_percent_one_core": 1.5590871582109622,
+      "rss_bytes": 123043840
+    },
+    {
+      "duration_seconds": 1.0012102999999115,
+      "cpu_percent_one_core": 1.5606111922741288,
+      "rss_bytes": 123060224
+    },
+    {
+      "duration_seconds": 1.0010714000000007,
+      "cpu_percent_one_core": 4.682483187512895,
+      "rss_bytes": 123068416
+    },
+    {
+      "duration_seconds": 1.0011952000004385,
+      "cpu_percent_one_core": 0.0,
+      "rss_bytes": 123084800
+    },
+    {
+      "duration_seconds": 1.0011840999995911,
+      "cpu_percent_one_core": 21.849128447014824,
+      "rss_bytes": 123084800
+    },
+    {
+      "duration_seconds": 1.000614399999904,
+      "cpu_percent_one_core": 3.123081178923969,
+      "rss_bytes": 123084800
+    },
+    {
+      "duration_seconds": 1.0009564000001774,
+      "cpu_percent_one_core": 4.683021158563119,
+      "rss_bytes": 123084800
+    },
+    {
+      "duration_seconds": 1.0017536999994263,
+      "cpu_percent_one_core": 6.2390585630016435,
+      "rss_bytes": 123133952
+    },
+    {
+      "duration_seconds": 1.001135599999543,
+      "cpu_percent_one_core": 1.5607276376953463,
+      "rss_bytes": 123133952
+    },
+    {
+      "duration_seconds": 1.0010965999999826,
+      "cpu_percent_one_core": 12.486307515179073,
+      "rss_bytes": 123133952
+    },
+    {
+      "duration_seconds": 1.0012330999998085,
+      "cpu_percent_one_core": 17.166332195772682,
+      "rss_bytes": 123199488
+    },
+    {
+      "duration_seconds": 1.0014046000005692,
+      "cpu_percent_one_core": 4.680925172500042,
+      "rss_bytes": 123199488
+    }
+  ],
+  "loaded_resources": [
+    {
+      "duration_seconds": 1.1169089999993957,
+      "cpu_percent_one_core": 25.181102489115244,
+      "rss_bytes": 123211776
+    },
+    {
+      "duration_seconds": 1.003714100000252,
+      "cpu_percent_one_core": 20.237336508468793,
+      "rss_bytes": 123215872
+    },
+    {
+      "duration_seconds": 1.004556899999443,
+      "cpu_percent_one_core": 21.77576999372771,
+      "rss_bytes": 123215872
+    },
+    {
+      "duration_seconds": 1.0032501999994565,
+      "cpu_percent_one_core": 37.378512359150605,
+      "rss_bytes": 123224064
+    },
+    {
+      "duration_seconds": 1.006183799999235,
+      "cpu_percent_one_core": 15.528971943308848,
+      "rss_bytes": 123228160
+    },
+    {
+      "duration_seconds": 1.005739000000176,
+      "cpu_percent_one_core": 32.62526361212428,
+      "rss_bytes": 123248640
+    },
+    {
+      "duration_seconds": 1.0025636999998824,
+      "cpu_percent_one_core": 23.377566931660052,
+      "rss_bytes": 123256832
+    },
+    {
+      "duration_seconds": 1.0036159999999654,
+      "cpu_percent_one_core": 23.353055351848525,
+      "rss_bytes": 123269120
+    },
+    {
+      "duration_seconds": 1.2696266000002652,
+      "cpu_percent_one_core": 20.92150558281817,
+      "rss_bytes": 123293696
+    },
+    {
+      "duration_seconds": 1.053546600000118,
+      "cpu_percent_one_core": 19.28011537410659,
+      "rss_bytes": 123318272
+    },
+    {
+      "duration_seconds": 1.003665500000352,
+      "cpu_percent_one_core": 24.908697170512717,
+      "rss_bytes": 123318272
+    },
+    {
+      "duration_seconds": 1.0086233000001812,
+      "cpu_percent_one_core": 18.589695478972807,
+      "rss_bytes": 123318272
+    },
+    {
+      "duration_seconds": 1.0038321000001815,
+      "cpu_percent_one_core": 23.34802802181337,
+      "rss_bytes": 123318272
+    },
+    {
+      "duration_seconds": 1.0090491000000839,
+      "cpu_percent_one_core": 26.32428887751626,
+      "rss_bytes": 123322368
+    },
+    {
+      "duration_seconds": 1.006936400000086,
+      "cpu_percent_one_core": 45.000359506316514,
+      "rss_bytes": 123326464
+    },
+    {
+      "duration_seconds": 1.0047852999996394,
+      "cpu_percent_one_core": 24.880937250981848,
+      "rss_bytes": 123330560
+    },
+    {
+      "duration_seconds": 1.0028841999992437,
+      "cpu_percent_one_core": 28.04411516306789,
+      "rss_bytes": 123338752
+    },
+    {
+      "duration_seconds": 1.0048091999997268,
+      "cpu_percent_one_core": 24.880345442703746,
+      "rss_bytes": 123338752
+    },
+    {
+      "duration_seconds": 1.0038176000007297,
+      "cpu_percent_one_core": 14.009019168412445,
+      "rss_bytes": 123342848
+    },
+    {
+      "duration_seconds": 1.0046211999997468,
+      "cpu_percent_one_core": 12.442500715695777,
+      "rss_bytes": 123346944
+    },
+    {
+      "duration_seconds": 1.003173300000526,
+      "cpu_percent_one_core": 35.823820271114826,
+      "rss_bytes": 123346944
+    },
+    {
+      "duration_seconds": 1.0039494000002378,
+      "cpu_percent_one_core": 21.78894673376449,
+      "rss_bytes": 123346944
+    },
+    {
+      "duration_seconds": 1.0047977999993236,
+      "cpu_percent_one_core": 26.435666957091147,
+      "rss_bytes": 123367424
+    },
+    {
+      "duration_seconds": 1.0086602000001221,
+      "cpu_percent_one_core": 24.785353878339773,
+      "rss_bytes": 123371520
+    },
+    {
+      "duration_seconds": 1.008068699999967,
+      "cpu_percent_one_core": 21.699909936694507,
+      "rss_bytes": 123383808
+    },
+    {
+      "duration_seconds": 1.0164312999995673,
+      "cpu_percent_one_core": 59.95240406314322,
+      "rss_bytes": 123396096
+    },
+    {
+      "duration_seconds": 1.0045411999999487,
+      "cpu_percent_one_core": 20.22067387579627,
+      "rss_bytes": 123416576
+    },
+    {
+      "duration_seconds": 1.0049865000000864,
+      "cpu_percent_one_core": 23.32120879235491,
+      "rss_bytes": 123682816
+    },
+    {
+      "duration_seconds": 1.0036103000002186,
+      "cpu_percent_one_core": 15.56879199027411,
+      "rss_bytes": 123703296
+    },
+    {
+      "duration_seconds": 1.004948200000399,
+      "cpu_percent_one_core": 20.2124845837745,
+      "rss_bytes": 123768832
+    }
+  ],
+  "network_disconnected_cached_domain_and_hash_enforced": true,
+  "network_loss_backend_is_loopback": true,
+  "usage_measurement": {
+    "elapsed_seconds": 577.3146078999998,
+    "credited_seconds": 535,
+    "process_changes": [
+      {
+        "elapsed_seconds": 294.9347273000003,
+        "service_pid": 10236,
+        "helper_pid": 3500
+      },
+      {
+        "elapsed_seconds": 435.2834148000002,
+        "service_pid": 10236,
+        "helper_pid": 10256
+      }
+    ],
+    "observed_degraded_seconds": 2.059304499999598,
+    "expected_activity": "Host watcher sends one Shift press/release every 30 seconds in the visible Child desktop"
+  },
+  "error": "Traceback (most recent call last):\n  File \"C:\\lab\\tv2-source\\scripts\\tv2_extended_acceptance.py\", line 212, in main\n    assert time.time()-(STATE/'status.json').stat().st_mtime<10,'Missing service telemetry'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: Missing service telemetry\n",
+  "last_status": {
+    "connectivity": "degraded",
+    "source": "missing_helper",
+    "authorized": false,
+    "service_pid": 10236,
+    "session_id": 2,
+    "helper_pid": 11384,
+    "service_session_id": 0,
+    "locked": true,
+    "session_active": false,
+    "telemetry_age_ms": null,
+    "lock_command": null,
+    "quota_seconds": 14400,
+    "remaining_seconds": 12695,
+    "quota_available": true,
+    "reason_code": "ALLOWED",
+    "grace_remaining_seconds": 0,
+    "manual_lock": false,
+    "rule_owner": "Ph\u1ee5 huynh",
+    "applied_policy_version": 281,
+    "dns_active": true,
+    "measured_active_seconds": 1705,
+    "last_block_reason": "DOMAIN_BLOCKED",
+    "target": "blocked.example.test",
+    "block_sequence": 2
+  },
+  "service_tail": [
+    "2026-12-08 10:08:49,213 WARNING timing stage=https.request pid=10236 thread=ogk-commands elapsed_ms=3018.020 error=TimeoutError method=GET route=agent.commands",
+    "2026-12-08 10:08:49,213 WARNING command_sync_failed kind=TimeoutError",
+    "2026-12-08 10:08:53,236 INFO app_blocked pid=9572 session=2 owner=parent",
+    "2026-12-08 10:08:53,341 WARNING timing stage=service.enforce pid=10236 thread=Dummy-1 elapsed_ms=526.300 error=none helper_pid=12172",
+    "2026-12-08 10:08:53,448 WARNING timing stage=https.headers pid=10236 thread=ogk-commands elapsed_ms=2068.951 error=none route=agent.commands",
+    "2026-12-08 10:08:53,448 WARNING timing stage=https.request pid=10236 thread=ogk-commands elapsed_ms=2070.544 error=none method=GET route=agent.commands",
+    "2026-12-08 10:08:53,920 WARNING timing stage=https.headers pid=10236 thread=ogk-sync elapsed_ms=3012.639 error=TimeoutError route=other",
+    "2026-12-08 10:08:53,921 WARNING timing stage=https.request pid=10236 thread=ogk-sync elapsed_ms=3013.772 error=TimeoutError method=POST route=other",
+    "2026-12-08 10:08:53,921 WARNING sync_failed kind=TimeoutError",
+    "2026-12-08 10:10:14,743 WARNING timing stage=https.headers pid=10236 thread=ogk-commands elapsed_ms=1241.172 error=none route=agent.commands",
+    "2026-12-08 10:10:14,744 WARNING timing stage=https.request pid=10236 thread=ogk-commands elapsed_ms=1241.975 error=none method=GET route=agent.commands",
+    "2026-12-08 10:10:14,769 WARNING timing stage=https.headers pid=10236 thread=ogk-sync elapsed_ms=1301.663 error=none route=other",
+    "2026-12-08 10:10:14,771 WARNING timing stage=https.request pid=10236 thread=ogk-sync elapsed_ms=1303.428 error=none method=POST route=other",
+    "2026-12-08 10:11:26,935 WARNING timing stage=https.headers pid=10236 thread=ogk-commands elapsed_ms=1906.224 error=none route=agent.commands",
+    "2026-12-08 10:11:26,965 WARNING timing stage=https.request pid=10236 thread=ogk-commands elapsed_ms=1926.308 error=none method=GET route=agent.commands",
+    "2026-12-08 10:11:26,995 WARNING timing stage=https.headers pid=10236 thread=ogk-sync elapsed_ms=1306.937 error=none route=other",
+    "2026-12-08 10:11:26,997 WARNING timing stage=https.request pid=10236 thread=ogk-sync elapsed_ms=1308.310 error=none method=POST route=other",
+    "2026-12-08 10:11:46,109 WARNING timing stage=https.headers pid=10236 thread=ogk-sync elapsed_ms=3001.042 error=TimeoutError route=agent.policy",
+    "2026-12-08 10:11:46,110 WARNING timing stage=https.request pid=10236 thread=ogk-sync elapsed_ms=3001.804 error=TimeoutError method=GET route=agent.policy",
+    "2026-12-08 10:11:46,110 WARNING sync_failed kind=TimeoutError",
+    "2026-12-08 10:11:47,479 WARNING timing stage=https.connect pid=10236 thread=ogk-commands elapsed_ms=3036.890 error=TimeoutError route=agent.commands",
+    "2026-12-08 10:11:47,480 WARNING timing stage=https.request pid=10236 thread=ogk-commands elapsed_ms=3038.013 error=TimeoutError method=GET route=agent.commands",
+    "2026-12-08 10:11:47,480 WARNING command_sync_failed kind=TimeoutError",
+    "2026-12-08 10:13:07,717 WARNING timing stage=https.headers pid=10236 thread=ogk-commands elapsed_ms=7897.115 error=TimeoutError route=agent.commands",
+    "2026-12-08 10:13:07,717 WARNING timing stage=https.request pid=10236 thread=ogk-commands elapsed_ms=7898.035 error=TimeoutError method=GET route=agent.commands",
+    "2026-12-08 10:13:07,717 WARNING command_sync_failed kind=TimeoutError",
+    "2026-12-08 10:13:07,717 WARNING timing stage=https.headers pid=10236 thread=ogk-sync elapsed_ms=8274.443 error=TimeoutError route=other",
+    "2026-12-08 10:13:07,717 WARNING timing stage=https.request pid=10236 thread=ogk-sync elapsed_ms=8274.919 error=TimeoutError method=POST route=other",
+    "2026-12-08 10:13:07,717 WARNING sync_failed kind=TimeoutError",
+    "2026-12-08 10:13:13,320 WARNING timing stage=service.session pid=10236 thread=Dummy-1 elapsed_ms=7150.898 error=none ",
+    "2026-12-08 10:13:13,320 INFO helper_replacing pid=12172 alive=True stale=True age_ms=15157",
+    "2026-12-08 10:13:13,378 INFO helper_started pid=3500 session=2",
+    "2026-12-08 10:13:14,231 WARNING timing stage=https.connect pid=10236 thread=ogk-commands elapsed_ms=1300.059 error=none route=agent.commands",
+    "2026-12-08 10:13:14,239 WARNING timing stage=https.connect pid=10236 thread=ogk-sync elapsed_ms=1310.023 error=none route=other",
+    "2026-12-08 10:13:14,303 WARNING timing stage=https.request pid=10236 thread=ogk-commands elapsed_ms=1401.437 error=none method=GET route=agent.commands",
+    "2026-12-08 10:13:14,314 WARNING timing stage=https.request pid=10236 thread=ogk-sync elapsed_ms=1416.546 error=none method=POST route=other",
+    "2026-12-08 10:13:52,832 WARNING timing stage=service.enforce pid=10236 thread=Dummy-1 elapsed_ms=657.888 error=none helper_pid=3500",
+    "2026-12-08 10:13:52,914 WARNING timing stage=https.headers pid=10236 thread=ogk-sync elapsed_ms=911.234 error=none route=agent.policy",
+    "2026-12-08 10:13:52,915 WARNING timing stage=https.request pid=10236 thread=ogk-sync elapsed_ms=912.860 error=none method=GET route=agent.policy",
+    "2026-12-08 10:15:52,711 WARNING timing stage=service.session pid=10236 thread=Dummy-1 elapsed_ms=1300.191 error=none ",
+    "2026-12-08 10:15:52,711 INFO helper_replacing pid=3500 alive=True stale=True age_ms=7278",
+    "2026-12-08 10:15:52,713 WARNING timing stage=service.ipc pid=10236 thread=ogk-pipe elapsed_ms=0.222 error=PermissionError ",
+    "2026-12-08 10:15:52,713 WARNING timing stage=https.headers pid=10236 thread=ogk-commands elapsed_ms=6769.800 error=TimeoutError route=agent.commands",
+    "2026-12-08 10:15:52,714 WARNING timing stage=https.request pid=10236 thread=ogk-commands elapsed_ms=6771.244 error=TimeoutError method=GET route=agent.commands",
+    "2026-12-08 10:15:52,714 WARNING command_sync_failed kind=TimeoutError",
+    "2026-12-08 10:15:52,716 WARNING timing stage=https.headers pid=10236 thread=ogk-sync elapsed_ms=0.393 error=ConnectionAbortedError route=other",
+    "2026-12-08 10:15:52,716 WARNING timing stage=https.request pid=10236 thread=ogk-sync elapsed_ms=1.812 error=ConnectionAbortedError method=POST route=other",
+    "2026-12-08 10:15:52,716 WARNING sync_failed kind=ConnectionAbortedError",
+    "2026-12-08 10:15:52,759 INFO helper_started pid=10256 session=2",
+    "2026-12-08 10:18:15,120 WARNING timing stage=https.headers pid=10236 thread=ogk-commands elapsed_ms=11.690 error=RemoteDisconnected route=agent.commands",
+    "2026-12-08 10:18:15,121 WARNING timing stage=https.request pid=10236 thread=ogk-commands elapsed_ms=12.150 error=RemoteDisconnected method=GET route=agent.commands",
+    "2026-12-08 10:18:15,121 WARNING command_sync_failed kind=RemoteDisconnected",
+    "2026-12-08 10:18:23,679 WARNING timing stage=service.session pid=10236 thread=Dummy-1 elapsed_ms=9503.215 error=none ",
+    "2026-12-08 10:18:23,679 INFO helper_replacing pid=10256 alive=True stale=True age_ms=15969",
+    "2026-12-08 10:18:23,693 WARNING timing stage=https.headers pid=10236 thread=ogk-sync elapsed_ms=0.172 error=RemoteDisconnected route=other",
+    "2026-12-08 10:18:23,693 WARNING timing stage=https.request pid=10236 thread=ogk-sync elapsed_ms=0.592 error=RemoteDisconnected method=POST route=other",
+    "2026-12-08 10:18:23,693 WARNING sync_failed kind=RemoteDisconnected",
+    "2026-12-08 10:18:23,742 INFO helper_started pid=11384 session=2",
+    "2026-12-08 10:18:24,465 WARNING timing stage=https.headers pid=10236 thread=ogk-commands elapsed_ms=890.522 error=none route=agent.commands",
+    "2026-12-08 10:18:24,465 WARNING timing stage=https.request pid=10236 thread=ogk-commands elapsed_ms=910.214 error=none method=GET route=agent.commands"
+  ]
+}

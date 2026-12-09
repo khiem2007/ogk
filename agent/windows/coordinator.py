@@ -35,6 +35,13 @@ class Coordinator:
         self.grace=GraceController(self.clock)
         self.policy=None
         self.pending_lock=None
+        self.pending_lock_started=None
+        self.pending_lock_session=None
+        self.disconnect_requested=False
+        self.session_control=None
+        self.policy_lock_started=None
+        self.policy_lock_session=None
+        self.policy_disconnect_requested=False
         self.boot=str(uuid4())
         self.sequence=0
         self.events=EventOutbox(state/'events.sqlite')
@@ -175,15 +182,32 @@ class Coordinator:
         now=self.clock.now_utc()
         if self.pending_lock:
             command,future,target_pid=self.pending_lock
-            if now>=_parse_time(command['expires_at']) or helper_pid!=target_pid:
+            if now>=_parse_time(command['expires_at']) or self.bridge.time_guard.suspect or self.counter.clock_rollback_detected:
                 if not future.done():
                     future.set_result(ExecutionResult('failed','SESSION_LOCK_NOT_CONFIRMED'))
                 self.pending_lock=None
-            elif sample and sample['locked']:
+            elif sample and sample['locked'] and helper_pid==target_pid:
                 result=self.effects.apply(command,session_locked=True)
                 if not future.done():
                     future.set_result(result)
                 self.pending_lock=None
+            elif self.session_control is not None and self.pending_lock_session is not None:
+                try:
+                    if self.session_control.disconnected(self.pending_lock_session):
+                        result=self.effects.apply(command,session_disconnected=True)
+                        with self.broker.lock:
+                            self.broker.status.update(session_state='disconnected',lock_result='SESSION_DISCONNECTED')
+                        if not future.done():
+                            future.set_result(result)
+                        self.pending_lock=None
+                    elif self.pending_lock_started is not None and self.clock.monotonic()-self.pending_lock_started>=2 and not self.disconnect_requested:
+                        self.session_control.request_disconnect(self.pending_lock_session)
+                        self.disconnect_requested=True
+                except (OSError,RuntimeError) as exc:
+                    # Native failures cannot become a successful lock ACK.
+                    if not future.done():
+                        future.set_result(ExecutionResult('failed','SESSION_DISCONNECT_FAILED'))
+                    self.pending_lock=None
         while self.pending_lock is None:
             try:
                 command,future=self.bridge.commands.get_nowait()
@@ -197,8 +221,18 @@ class Coordinator:
                 elif now>=_parse_time(command['expires_at']):
                     future.set_result(ExecutionResult('failed','COMMAND_EXPIRED'))
                 elif command['command_type']=='LOCK_SESSION' and not (sample and sample['locked']):
-                    if sample and session and sample['session_active']:
+                    if session and session>0 and (sample is None or sample['session_active']):
                         self.pending_lock=(command,future,helper_pid)
+                        self.pending_lock_started=self.clock.monotonic()
+                        self.pending_lock_session=session
+                        self.disconnect_requested=False
+                    elif self.session_control is not None and self.session_control.disconnected_child() is not None:
+                        # The inbox intent survives a crash between the native
+                        # effect and effects commit. Observe; never disconnect twice.
+                        result=self.effects.apply(command,session_disconnected=True)
+                        with self.broker.lock:
+                            self.broker.status.update(session_state='disconnected',lock_result='SESSION_DISCONNECTED')
+                        future.set_result(result)
                     else:
                         future.set_result(ExecutionResult('failed','CHILD_SESSION_UNAVAILABLE'))
                 else:
@@ -209,7 +243,7 @@ class Coordinator:
             self.broker.status['lock_command']=({'command_id':self.pending_lock[0]['command_id'],
                 'expires_at':self.pending_lock[0]['expires_at']} if self.pending_lock else None)
 
-    def decision(self,sample):
+    def decision(self,sample,session=None):
         if not self.policy or self.effects.deleted:
             return None
         now=self.clock.now_utc()
@@ -224,6 +258,24 @@ class Coordinator:
         if self.bridge.time_guard.suspect or self.counter.clock_rollback_detected:
             result=Decision(False,ReasonCode.CLOCK_SUSPECT)
         step=self.grace.observe(result)
+        deny_session=(not step.effective_allowed and result.reason_code.value!='APP_BLOCKED'
+            or self.bridge.time_guard.suspect or self.counter.clock_rollback_detected)
+        if not deny_session or session is None or (sample and sample['locked']) or self.pending_lock:
+            self.policy_lock_started=None
+            self.policy_lock_session=None
+            self.policy_disconnect_requested=False
+        elif session and session>0 and self.session_control is not None:
+            if self.policy_lock_session!=session:
+                self.policy_lock_started=self.clock.monotonic()
+                self.policy_lock_session=session
+                self.policy_disconnect_requested=False
+            if self.clock.monotonic()-self.policy_lock_started>=2 and not self.policy_disconnect_requested:
+                try:
+                    self.session_control.request_disconnect(session)
+                    self.policy_disconnect_requested=True
+                except (OSError,RuntimeError):
+                    import logging
+                    logging.warning('policy_disconnect_failed session=%d',session)
         with self.broker.lock:
             remaining=result.remaining_seconds
             if remaining is None and model.daily_quota_seconds is not None:
@@ -234,7 +286,7 @@ class Coordinator:
             desired=None
             if self.pending_lock:
                 desired={'command_id':self.pending_lock[0]['command_id'],'expires_at':self.pending_lock[0]['expires_at']}
-            elif sample and not sample['locked'] and (not step.effective_allowed and result.reason_code.value!='APP_BLOCKED' or self.bridge.time_guard.suspect or self.counter.clock_rollback_detected):
+            elif sample and not sample['locked'] and deny_session:
                 desired={'command_id':str(uuid4()),'expires_at':(now+timedelta(seconds=3)).isoformat()}
             self.broker.status['lock_command']=desired
         return step

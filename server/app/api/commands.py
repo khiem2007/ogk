@@ -103,8 +103,8 @@ def _validate_payload(command_type: str, payload: dict) -> dict:
     raise HTTPException(status_code=422, detail="COMMAND_TYPE_NOT_ALLOWLISTED")
 
 
-def _command_json(command: Command) -> dict:
-    return {
+def _command_json(command: Command, *, include_result: bool = False) -> dict:
+    value = {
         "schema_version": 1,
         "command_id": command.id,
         "command_type": command.type,
@@ -113,6 +113,10 @@ def _command_json(command: Command) -> dict:
         "payload": json.loads(command.payload_json),
         "status": command.status,
     }
+    if include_result:
+        result = json.loads(command.result_json) if command.result_json else {}
+        value['result_code'] = result.get('result_code')
+    return value
 
 
 @router.post("/devices/{device_id}/commands", status_code=status.HTTP_201_CREATED)
@@ -194,7 +198,7 @@ def list_commands(
             _audit(db, actor=None, device_id=device.id, action="command.expired", command_id=command.id,
                    before=before, after={"status": "expired", "result_code": "COMMAND_EXPIRED"}, now=now)
     db.commit()
-    return [_command_json(command) for command in commands]
+    return [_command_json(command, include_result=True) for command in commands]
 
 
 @router.get("/agent/commands")

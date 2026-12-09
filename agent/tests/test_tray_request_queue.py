@@ -6,10 +6,24 @@ from agent.tray.app import RequestDialog
 from agent.tray.models import TrayState
 
 
-@pytest.fixture(scope='module')
+@pytest.fixture(scope='session')
 def qt_app():
-    app=QApplication.instance() or QApplication([])
-    yield app
+    from shiboken6 import delete
+    existing=QApplication.instance()
+    app=existing or QApplication([])
+    try:
+        yield app
+    finally:
+        # close() only hides a dialog. Its signal lambdas can retain Python
+        # wrappers until interpreter shutdown, after QApplication is gone.
+        # Destroy this fixture's widgets while the native application lives.
+        for widget in QApplication.topLevelWidgets():
+            if isinstance(widget,RequestDialog):
+                delete(widget)
+        app.processEvents()
+        if existing is None:
+            app.quit()
+            delete(app)
 
 
 def test_offline_server_queues_request_without_using_live_service(qt_app,tmp_path):

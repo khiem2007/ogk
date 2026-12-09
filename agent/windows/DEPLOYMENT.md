@@ -97,7 +97,16 @@ identity or a former deletion tombstone resets device-specific state.
   or policy/grant requests cannot hold urgent delivery behind their network I/O.
 - Intent/effect/result persistence prevents command replay from extending a
   grant. LOCK_SESSION is acknowledged only after the supervised helper reports
-  the session locked. Server approval grants and child requests persist offline.
+  the session locked, or the guarded Session 0 fallback observes the configured
+  Child session disconnected. After two seconds without lock confirmation the
+  service requests a nonblocking WTS disconnect, rechecking SID/session and
+  standard-account membership. Its API return is not an ACK. Native disconnect
+  confirmation persists manual-lock intent with result `SESSION_DISCONNECTED`,
+  distinct from `SESSION_LOCKED`; Parent command responses expose `result_code`.
+  Expired commands cannot start fallback. Recovery observes an already
+  disconnected Child without repeating the native action. These additions still
+  require native acceptance on the rebuilt executable.
+  Server approval grants and child requests persist offline.
 - Tray display uses service usage/grace, rather than another local countdown.
   Missing/invisible Tray means degraded telemetry and stops process enforcement
   and measurement. Supervised restart has a bounded budget. The helper never
@@ -177,3 +186,65 @@ Shift press/release every 30 seconds to maintain the defined active-input
 condition and restores the VM NIC in `finally`. Do not run other test workloads
 or switch/log out Child during this measurement. Results are written to
 `C:\lab\tv2-extended-acceptance.json`; these scripts alone do not prove a pass.
+
+Before rerunning the long campaign, diagnose stability with an elevated VM
+PowerShell terminal and the lab Child signed in:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "\\VBOXSVR\ogk\scripts\setup_tv2_vm_lab.ps1" -Rebuild -StabilityOnly
+```
+
+This copies source to the protected local lab directory, builds/upgrades the
+candidate, and starts a five-minute SYSTEM timing task. Switch to Child after
+starting it. `C:\lab\tv2-stability.json` records PID continuity, telemetry age,
+CPU, timing samples for collection/IPC/counter/enforcement/HTTPS, and error
+counts. Slow operations (>=500ms) are always logged; `timing_trace` enables all
+timings only during this short probe and is restored afterward. No request
+bodies, tokens, query names or Python locals are exported. The 5-second
+freshness limit remains unchanged. Do not run pytest/build/profilers during the
+timed window. The probe rejects missing timing stages and does not replace the
+one-hour +/-30-second acceptance run.
+
+The final native checks now also suspend only the verified lab Child helper,
+require WTS `DISCONNECTED` and `SESSION_DISCONNECTED` ACK in under 5 seconds,
+then clear the manual lock. Child sign-in is required after that test. Physical
+S3 sleep and a fully unattended reboot are separate acceptance items.
+
+For one continuous acceptance sequence after an agent change, run setup with
+`-Rebuild -CampaignOnly` elevated in the dedicated VM, then sign into Child.
+On the host use `scripts/watch_tv2_extended_acceptance.ps1 -Campaign campaign
+-TimeoutSeconds 7800`. The fixed protected SYSTEM runner performs stability,
+30 policy/command latency samples, the existing one-hour/two-outage campaign,
+then native grace/disconnect checks. It stops on a failed phase. Results are in
+`C:\lab\tv2-campaign-acceptance.json`, with binary SHA-256 checked again at the
+end. Child unlock/sign-in is required at the final native checks; the watcher
+does not authenticate users. S3, unattended reboot and final lifecycle/release
+remain separate items. Do not copy sources or rebuild while this task runs.
+
+Discovery hashing now has a bounded five-second per-process cache, keyed by
+PID/creation time/SID/session/path and file metadata. New identities, changed
+metadata, expiration and a backward clock require a new digest. A file changed
+during hashing is rejected. This only avoids repeated discovery reads: the
+native executor still holds a process handle and independently rehashes and
+revalidates the target immediately before terminating it.
+
+WTS RPC calls use explicit `ctypes.WinDLL` bindings so they release the GIL.
+The service reuses only its authenticated live helper on the same active
+console; discovery and helper launch still validate Child identity and token.
+The helper reads native lock notifications immediately and runs WTS lock-state
+cross-checks on a separate thread. An unknown lock state or an unavailable
+input desktop stops usage credit and cannot create a successful locked ACK.
+These changes require rebuilding the frozen executable; copying lab scripts
+alone does not update the installed runtime. Their acceptance remains pending
+until the new binary completes the timed and native checks.
+
+Before repeating a long timed run on a replacement lab machine, collect a
+read-only Windows clock comparison with CPython:
+`python scripts/tv2_clock_probe.py > clock-probe.jsonl`.
+It compares native QPC, tick count and both Windows UTC APIs, and records the
+current time-adjustment state without changing it. This diagnostic does not
+replace the acceptance tests or change their thresholds. The current one-vCPU
+VM showed substantial UTC/QPC disagreement even with its NIC connected and the
+stack profiler stopped; see the 2026-12-08 clock/profile findings. No sole root
+cause has been confirmed. Do not treat its 605-second diagnostic NIC outage as
+M5 acceptance: the API was already offline before that diagnostic.

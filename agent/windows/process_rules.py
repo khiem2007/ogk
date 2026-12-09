@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 import hashlib
+import time
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 from pathlib import PureWindowsPath
@@ -36,6 +38,52 @@ class ProcessIdentity:
     @property
     def executable_name(self) -> str:
         return PureWindowsPath(self.executable_path).name.casefold()
+
+
+class ProcessHashCache:
+    """Bound repeated discovery reads for the same process, never authorization.
+
+    A new PID/creation time, SID/session, path or file metadata requires a fresh
+    digest. The native executor still independently rehashes and revalidates the
+    held process handle immediately before termination.
+    """
+    def __init__(self, *, ttl_seconds=5, max_entries=512, hasher=sha256_file, monotonic=time.monotonic):
+        if ttl_seconds<=0 or type(max_entries) is not int or max_entries<1:
+            raise ValueError('Positive hash-cache bounds are required')
+        self.ttl_seconds,self.max_entries=ttl_seconds,max_entries
+        self.hasher,self.monotonic=hasher,monotonic
+        self.entries=OrderedDict()
+        self.hits=0
+        self.reads=0
+
+    @staticmethod
+    def fingerprint(path):
+        value=path.stat()
+        return value.st_dev,value.st_ino,value.st_size,value.st_mtime_ns,value.st_ctime_ns
+
+    def digest(self, process):
+        path=Path(process.executable_path)
+        key=(process.pid,process.created_at,process.sid,process.session_id,str(path).casefold())
+        before=self.fingerprint(path)
+        now=self.monotonic()
+        previous=self.entries.get(key)
+        if previous is not None and previous[0]==before and 0<=now-previous[1]<self.ttl_seconds:
+            self.entries.move_to_end(key)
+            self.hits+=1
+            return previous[2]
+        result=self.hasher(path)
+        self.reads+=1
+        if self.fingerprint(path)!=before:
+            self.entries.pop(key,None)
+            raise OSError('Executable changed during hash discovery')
+        self.entries[key]=(before,self.monotonic(),result)
+        self.entries.move_to_end(key)
+        while len(self.entries)>self.max_entries:
+            self.entries.popitem(last=False)
+        return result
+
+    def clear(self):
+        self.entries.clear()
 
 
 @dataclass(frozen=True)

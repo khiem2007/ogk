@@ -1,0 +1,31 @@
+........................................................................ [ 25%]
+........................................................................ [ 51%]
+........................................................................ [ 77%]
+..............................................................           [100%]
+============================== warnings summary ===============================
+..\..\..\..\..\..\lab\python\Lib\site-packages\starlette\testclient.py:45
+  C:\lab\python\Lib\site-packages\starlette\testclient.py:45: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+server/tests/test_agent_live_tls.py::test_tls_enrollment_signed_policy_notify_event_request_and_ack
+  C:\lab\python\Lib\site-packages\websockets\legacy\__init__.py:6: DeprecationWarning: websockets.legacy is deprecated; see https://websockets.readthedocs.io/en/stable/howto/upgrade.html for upgrade instructions
+    warnings.warn(  # deprecated in 14.0 - 2024-11-09
+
+server/tests/test_agent_live_tls.py::test_tls_enrollment_signed_policy_notify_event_request_and_ack
+  C:\lab\python\Lib\site-packages\uvicorn\protocols\websockets\websockets_impl.py:17: DeprecationWarning: websockets.server.WebSocketServerProtocol is deprecated
+    from websockets.server import WebSocketServerProtocol
+
+server/tests/test_agent_live_tls.py::test_tls_enrollment_signed_policy_notify_event_request_and_ack
+server/tests/test_agent_live_tls.py::test_urgent_command_ack_does_not_wait_for_blocked_event_upload
+server/tests/test_agent_live_tls.py::test_deleted_device_recovers_pending_ack_without_resuming_data_sync
+  C:\lab\python\Lib\site-packages\websockets\legacy\server.py:1168: DeprecationWarning: remove second argument of ws_handler
+    warnings.warn("remove second argument of ws_handler", DeprecationWarning)
+
+server/tests/test_reports.py::test_daily_report_deduplicates_event_and_respects_timezone
+server/tests/test_reports.py::test_audit_is_paginated_and_delete_all_requires_csrf
+server/tests/test_reports.py::test_audit_is_paginated_and_delete_all_requires_csrf
+  C:\lab\python\Lib\site-packages\starlette\testclient.py:445: DeprecationWarning: Setting per-request cookies=<...> is being deprecated, because the expected behaviour on cookie persistence is ambiguous. Set cookies directly on the client instance instead.
+    return super().request(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+278 passed, 9 warnings in 115.17s (0:01:55)

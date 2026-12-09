@@ -12,7 +12,7 @@ B05 service/helper/IPC/app enforcement đã chạy riêng trên VM; xem [bằng 
 - [ ] [Hardware] Sleep/resume S3 trên phần cứng thật.
 - [x] [Windows] Kill helper: degraded, supervisor tạo helper mới; không giả usage bằng 0 hoặc đoán khoảng thiếu.
 - [x] [Windows] Native LOCK_SESSION có WTS xác nhận trước ACK, 3,620s trên binary đã ghi hash.
-- [ ] [Windows] Ép điều kiện để quan sát nhánh fallback disconnect; không suy từ unit thành native pass.
+- [ ] [Windows] Fallback sau 2s đã có mã/guard/test; còn cần binary mới xác nhận WTS DISCONNECTED và ACK SESSION_DISCONNECTED, không suy từ unit thành native pass.
 - [x] [Windows] App Parent/System được giữ; demo đổi tên vẫn bị chặn bằng SHA-256.
 - [x] [Tray tests + status] Có reason code và người đặt luật trong thông báo block.
 - [x] [Unit/live TLS] Expiry, replay/crash/lost ACK không tạo tác động muộn hoặc kéo dài grant.
@@ -24,9 +24,9 @@ B05 service/helper/IPC/app enforcement đã chạy riêng trên VM; xem [bằng 
 - [ ] [Platform] Windows reboot hoàn toàn không giám sát: `/r` đã kẹt, phải cold start; autostart sau phục hồi đã quan sát.
 - [x] [Windows] 30 policy samples ≤60s và 30 command samples <5s.
 - [ ] [Windows] Native khóa ngoài lịch sau grace ≤5s; ca riêng đang chuẩn bị.
-- [ ] [Windows] Usage sai số ≤±30s trong đủ một giờ active; lượt trước dừng khi helper thay PID, chưa đạt.
+- [ ] [Windows] Usage sai số ≤±30s trong đủ một giờ active; cả hai campaign 08/12 dừng trong pha mất NIC, chưa đạt. Bản WTS đã cài, lượt cuối ghi 273,655s/264s và helper thay; đang cần stack service lúc chặn.
 - [x] [M4] Đủ 30 mẫu mỗi pha CPU/RAM/DNS và policy; ghi rõ giới hạn/đường đi khác nhau và raw samples.
-- [ ] [M5] Hai outage 10 phút và đối chiếu backlog sau reconnect; service kill/recovery riêng đã quan sát 52,363s.
+- [ ] [M5] Hai outage 10 phút và đối chiếu backlog sau reconnect; chiến dịch đã thất bại, cần chạy lại sau stability probe. Service kill/recovery riêng đã quan sát 52,363s trên bản cũ.
 - [x] [M6] Thật sự lùi UTC 3h, không cộng usage khi suspect, có CLOCK_SUSPECT event; khôi phục/đối chiếu server.
 
 Kết quả hiện tại và hash binary: [bàn giao TV2](../../docs/evidence/TV2-handoff-2026-12-07.md).

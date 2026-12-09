@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-08",
+  "method": "Read-only discovery breakdown as Child, 3 scans; no termination or configuration changes",
+  "context": "VirtualBox Windows 11, 1 vCPU; installed old service still running in background. This is not a new binary CPU acceptance measurement.",
+  "files_per_scan": 19,
+  "bytes_per_uncached_scan": 67882352,
+  "uncached_hash_ms": [258.69490000013684, 233.49600000028659, 215.70299999984854],
+  "uncached_enumeration_ms": [10.240699999940261, 1.033000000006723, 0.9895999996842875],
+  "cached_hash_discovery_ms": [349.48469999881127, 1.0132999977940926, 1.0659999998097192],
+  "cache_hits_cumulative": [0, 19, 38],
+  "actual_hash_reads_cumulative": [19, 19, 19],
+  "cache": "5-second TTL, bounded 512 entries, PID/creation/SID/session/path and file metadata keys; mutation-during-hash rejected",
+  "native_action": "WindowsProcessExecutor still reads current hash and rechecks held process identity before termination; unchanged"
+}

@@ -5,6 +5,7 @@ from ctypes import wintypes
 import json
 import threading
 import time
+from agent.windows.diagnostics import timed
 
 PIPE_NAME = r"\\.\pipe\OpenGuardKidsB05"
 
@@ -140,7 +141,8 @@ class PipeServer:
                             _, raw = win32file.ReadFile(handle,4097)
                             if raw:
                                 try:
-                                    response = self.broker.exchange(bytes(raw), identity(pipe_pid(handle)))
+                                    with timed('service.ipc'):
+                                        response = self.broker.exchange(bytes(raw), identity(pipe_pid(handle)))
                                 except PermissionError:
                                     response = b'{"error":"PermissionError"}'
                                 except (ValueError,TypeError,KeyError,AttributeError,OverflowError,RecursionError,OSError,pywintypes.error):

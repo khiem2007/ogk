@@ -59,8 +59,8 @@ VM một vCPU/4GB, Windows báo build 26300, backend cùng VM. Machine CPU gồm
 |---|---|---|---|
 | Agent service bị kết thúc | SCM phục hồi service/helper, giữ usage | **52,363s**, usage không giảm, helper cũ thoát | Khoảng degraded không được tính bù |
 | API dừng trong vòng chính | Cache policy ký tiếp tục áp dụng | Offline, hash rule vẫn chặn demo đổi tên, nối lại khi backend chạy | Ca ngắn không thay cho phép đo 10 phút |
-| NIC mất 10 phút | Giữ local policy, phục hồi upstream | Đang đo trong chiến dịch mở rộng | API lab dùng loopback, tách khỏi mất NIC |
-| API dừng 10 phút | Queue giữ sự kiện, ACK rồi xóa, không nhân bản | Đang đo trong chiến dịch mở rộng | Đối chiếu UUID backlog local và server |
+| NIC mất 10 phút | Giữ local policy, phục hồi upstream | Chưa đạt: cả hai campaign 08/12 dừng với Missing service telemetry trong pha mất NIC; watcher đã phục hồi NIC | API lab dùng loopback, tách khỏi mất NIC; bản WTS đã cài nhưng chưa giải quyết hết sự cố |
+| API dừng 10 phút | Queue giữ sự kiện, ACK rồi xóa, không nhân bản | Chưa đạt: chiến dịch mở rộng đã thất bại | Đối chiếu UUID backlog local và server ở lượt chạy lại |
 | Khởi động lại Windows | Autostart LocalSystem Session 0/helper đúng Child | Đã thấy sau cold boot phục hồi | Windows `/r` kẹt trước sign-in; ACPI không phản hồi, cần tắt/bật VM; không gọi là reboot tự động hoàn toàn đạt |
 
 Sự cố VirtualBox xảy ra ở VM một vCPU trên host có Hyper-V/VBS. Checkpoint đã lưu trước reboot; giữ nguyên bảo mật host. Kết quả service autostart và sự cố nền tảng được ghi riêng.
@@ -75,4 +75,11 @@ Heartbeat thường mỗi 60s đưa server-time qua HTTPS đã xác minh CA/host
 
 Đã thực sự lùi UTC **3 giờ** trong VM: usage không tăng khi suspect, có event `CLOCK_SUSPECT`, sau đó khôi phục giờ và nối lại backend. Deadline grant giữ nguyên qua restart; replay không kéo dài miễn hạn. Usage event có UUID và khoảng giây không chồng lấn. Unit/integration bao phủ midnight, fake clock, expiry, replay và lost ACK.
 
-Sai số usage một giờ đang đo từ monotonic và SQLite: Child luôn unlocked, host gửi Shift mỗi 30s để duy trì điều kiện active-input xác định. Báo cáo sẽ ghi elapsed, credited và sai số, không thay bằng test ngắn. Sleep/resume S3 trên phần cứng thật chưa nghiệm thu.
+Sai số usage một giờ chưa nghiệm thu: [campaign trước WTS](evidence/TV2-extended-before-wts-fix-2026-12-08.json) ghi cuối 577,315s elapsed/535s credited; [campaign WTS mới](evidence/TV2-extended-wts-failure-2026-12-08.json) ghi cuối 273,655s/264s. Cả hai có helper thay PID rồi dừng vì status telemetry quá cũ trong pha mất NIC, chưa tới pha mất API. Các lượt trước từng dừng ở warm-up hoặc sau khoảng 277s. Lượt chạy lại phải đủ 3600s, Child luôn unlocked, host gửi Shift mỗi 30s để duy trì điều kiện active-input xác định; ghi elapsed, credited, degraded, PID changes và sai số, không thay bằng test ngắn. Source sửa WTS có 278 tests đạt nhưng binary mới vẫn chưa đạt phép đo dài. Sleep/resume S3 trên phần cứng thật chưa nghiệm thu.
+
+[Chẩn đoán clock/profile 08/12](evidence/TV2-clock-and-profile-findings-2026-12-08.md)
+ghi 19 snapshot, nhiều helper replacement và UTC/QPC lệch đáng kể. Đối chứng
+sau khi NIC bật/profiler dừng: host QPC/UTC 60,117s/60,116s; VM 60,148s/65,497s.
+API UTC native ghi cùng hiện tượng. Chưa xác định tác nhân hoặc sole root cause,
+chưa đổi thuật toán counter hay nới tiêu chí để lấy pass. NIC diagnostic
+605,029s không là M5: API vốn đã offline và lượt đó không đo usage/UUID ACK.

@@ -87,7 +87,7 @@ class CommandEffects:
             self.connection.execute('DELETE FROM server_grants')
             self.connection.executemany('INSERT INTO server_grants VALUES (?,?)',prepared)
 
-    def apply(self,command,*,session_locked=False,delete_data=None):
+    def apply(self,command,*,session_locked=False,session_disconnected=False,delete_data=None):
         identifier,expiry=_validate_command(command)
         intent=dict(command)
         intent.pop('status')
@@ -101,7 +101,7 @@ class CommandEffects:
         if now>=expiry:
             return ExecutionResult('failed','COMMAND_EXPIRED')
         kind=command['command_type']
-        if kind=='LOCK_SESSION' and not session_locked:
+        if kind=='LOCK_SESSION' and not (session_locked or session_disconnected):
             raise RuntimeError('Session-side lock confirmation required')
         if kind=='DELETE_ALL_DATA':
             if delete_data is None:
@@ -122,7 +122,7 @@ class CommandEffects:
                 self.connection.execute('DELETE FROM server_grants')
                 self.connection.execute('DELETE FROM local_state')
                 self.connection.execute("INSERT INTO local_state VALUES ('deleted','true')")
-            result=ExecutionResult('executed','SESSION_LOCKED' if kind=='LOCK_SESSION' else 'APPLIED')
+            result=ExecutionResult('executed',('SESSION_LOCKED' if session_locked else 'SESSION_DISCONNECTED') if kind=='LOCK_SESSION' else 'APPLIED')
             self.connection.execute('INSERT INTO effects VALUES (?,?,?)',(identifier,serialized,json.dumps(result.__dict__)))
         return result
 
