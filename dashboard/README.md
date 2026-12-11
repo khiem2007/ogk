@@ -24,6 +24,10 @@ npm run dev
 | Variable | Mô tả | Mặc định |
 |----------|--------|----------|
 | `VITE_API_MODE` | `demo` (không cần server) hoặc `api` (kết nối thật) | `demo` |
+| `OGK_DEV_API_TARGET` | Backend của Vite proxy `/api` (chỉ development) | `http://127.0.0.1:8000` |
+| `NODE_EXTRA_CA_CERTS` | File CA PEM bổ sung cho Node khi proxy tới HTTPS lab; đặt trước khi khởi động Vite | Không đặt |
+
+Quy trình chạy thật đầy đủ, gồm tài khoản/CA/policy đầu tiên và Agent, nằm trong [hướng dẫn triển khai toàn hệ thống](../agent/windows/DEPLOYMENT.md). Với backend HTTPS lab, dùng `OGK_DEV_API_TARGET=https://127.0.0.1:8443` và CA tương ứng; vẫn giữ TLS verification. Đây là cấu hình dev proxy, không tự triển khai frontend lên Docker/Nginx.
 
 ## Chạy Unit Tests (Vitest) & Typecheck
 

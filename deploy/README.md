@@ -1,5 +1,7 @@
 # Deployment
 
+This file covers **server infrastructure only (TV1)**. For the entire project, start with the [whole-system deployment and acceptance guide](../agent/windows/DEPLOYMENT.md): prerequisites, lab accounts/HTTPS, Dashboard, Agent/Tray/DNS and stability test cases. The current Compose stack does not build or serve `dashboard/dist`; Nginx forwards all paths to FastAPI. Do not treat a healthy Compose backend as a deployed Dashboard or an accepted Windows Agent.
+
 Compose runs one FastAPI worker with SQLite on a persistent volume behind Nginx. The app port is internal to the Compose network; only HTTPS port 443 is published. Nginx accepts TLS 1.2 and TLS 1.3. The mounted certificate must include the hostname used by agents.
 
 ## Configure and start

@@ -7,6 +7,7 @@ Lab 07/12 đã xác minh nhiều ca service/IPC/app hash/DNS/SafeSearch và life
 
 ## Tài liệu bắt đầu
 
+- [Hướng dẫn triển khai và kiểm thử toàn hệ thống](agent/windows/DEPLOYMENT.md) — phần mềm cần cài, Demo, backend HTTPS/tài khoản lab, Dashboard API thật, Agent/Tray/DNS, 32 ca nghiệm thu và điều kiện đánh giá ổn định.
 - [Đề bài chính thức ngày 05/11/2026](docs/DoAn_UD_QL_SD_PC_TreEm.pdf) và [ma trận truy vết yêu cầu](docs/REQUIREMENTS_TRACEABILITY.md).
 - [Bảng phân công chi tiết, kiến thức cần học và lịch 5 tuần](docs/PHAN_CONG.md).
 - [Nội dung cốt lõi tuần 1 dành cho Thành viên 2](docs/TV2_TUAN_1_COT_LOI.md) — kiến thức, bài thực hành và checklist B01–B02.
@@ -40,7 +41,11 @@ ogk/
   .github/                # mẫu issue/PR và kiểm tra cấu trúc
 ```
 
-## Cài đặt và chạy kiểm thử trên máy sạch (≤ 15 phút)
+## Bắt đầu chạy thử
+
+Muốn thử giao diện: chạy Dashboard với `VITE_API_MODE=demo`, không cần VM/backend. Muốn thử khóa phiên, usage hoặc DNS thật: làm theo **toàn bộ mục 4–9** của [hướng dẫn triển khai](agent/windows/DEPLOYMENT.md). Hướng dẫn đó có bước tạo tài khoản, policy đầu tiên, CA/SPKI/Ed25519 và cấu hình proxy; chỉ chạy Uvicorn + Tray riêng lẻ bên dưới chưa tạo thành hệ thống đã enrollment. VM không bắt buộc cho thao tác thủ công; harness TV2 có sẵn yêu cầu lab VirtualBox riêng.
+
+Các lệnh dưới là tham khảo development/kiểm thử từng module, không thay quy trình triển khai toàn hệ thống. Kiểm tra `.venv` là CPython x64 trước khi dùng; không dùng lại venv PyPy hiện có. Thời gian tải/cài tùy máy và mạng.
 
 ### 1. Python (Server + Agent + Tray)
 

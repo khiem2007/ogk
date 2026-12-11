@@ -1,5 +1,14 @@
 # Tiến độ thực tế
 
+## 2026-12-11 — Hướng dẫn deployment toàn dự án
+
+- Mở rộng `agent/windows/DEPLOYMENT.md` từ phạm vi TV2 thành runbook Backend/SQLite/HTTPS, Dashboard API/Demo, Agent/Tray/DNS; giữ phần kỹ thuật/harness Windows làm tham chiếu. Bổ sung phần mềm, bootstrap tài khoản/policy đầu tiên, lifecycle/backup, 32 test case và tiêu chí ổn định.
+- Thêm `OGK_DEV_API_TARGET` cho Vite dev proxy; giữ mặc định HTTP8000 và xác minh TLS khi dùng HTTPS lab qua `NODE_EXTRA_CA_CERTS`. README gốc/Dashboard/deploy dẫn về runbook; nêu rõ Compose chưa phục vụ Dashboard static.
+- Kiểm chứng trên thư mục tạm ổ C: thực thi Python trong runbook với DB/CA riêng; migration, guard chống ghi đè, strict HTTPS, Parent/child-view login, enrollment API, policy Ed25519 đầu tiên và Vite HTTPS proxy/session cookies PASS. Không cài service hoặc sửa DNS trong lượt này.
+- Frontend trên bản sao cùng source/contracts/lockfile: 14 unit tests PASS, TypeScript PASS, production build PASS. Cú pháp lệnh nhúng và liên kết Markdown được kiểm tra riêng.
+- Ổ D đầy gây lỗi cài dependencies và gián đoạn ghi tài liệu. Sau người dùng giải phóng, đã phục hồi file deployment và các tệp runtime bị ảnh hưởng từ bản sao C; nội dung profiler/log được xác minh bằng SHA-256. Đây là sự cố môi trường, không phải kết quả nghiệm thu Agent.
+- Chưa chạy lại full Python regression, Agent native/campaign một giờ/M5/S3/reboot hoặc Docker/Nginx thực tế. Các ca/lỗi còn mở 08/12 không được đánh dấu đã đạt chỉ từ cập nhật tài liệu.
+
 ## 2026-10-24 — Khởi tạo bộ khung
 
 - Đã đọc kế hoạch và xem 9 ảnh; giữ bản sao nguồn trong docs.
