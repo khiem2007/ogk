@@ -1,9 +1,10 @@
 # Khai báo sử dụng công cụ AI
 
-Trạng thái: **bản ghi đang cập nhật; cả nhóm phải bổ sung mọi lần sử dụng trước khi nộp**.
+Đây là bản khai chung của cả nhóm, cần bổ sung các lần sử dụng trước khi nộp. Giữ đúng người thực hiện và phạm vi kiểm chứng của từng dòng. Các ghi nhận hiện có chưa đầy đủ cho phần Backend/DNS của TV1; thành viên phụ trách cần bổ sung theo công cụ thực tế đã dùng.
 
 | Ngày | Công cụ | Phần việc có AI hỗ trợ | Người kiểm chứng | Cách kiểm chứng/kết quả |
 |---|---|---|---|---|
+| 2026-12-13 | OpenAI Codex | Rà soát Markdown toàn dự án; cân bằng mô tả Backend/DNS, Agent và Dashboard/Tray; thêm hướng dẫn khởi động nhóm; cập nhật mô tả và dẫn nguồn README tham khảo | Chưa có xác nhận review thủ công của nhóm | Đối chiếu mã/tài liệu/evidence, kiểm tra liên kết và diff; không chạy lại test sản phẩm hoặc lab trong lượt biên tập |
 | 2026-11-02 | OpenAI Codex | B01 spike Windows, B02 clock/models/tests và tài liệu TV2 | TV2 | pytest 15 pass; compile/import/structure pass; Windows host chỉ smoke-test read-only; VM acceptance còn mở |
 | 2026-11-05 | OpenAI Codex | Đọc PDF đề bài, lập traceability, đồng bộ brief/phân công và tài liệu privacy/threat | TV2 | Đối chiếu text + render đủ 12 trang; review diff và liên kết Markdown |
 | 2026-11-26 | Google Antigravity | TV3 C01–C10: UI/UX plan, React dashboard (8 trang), demo adapter, domainCatalog 200+ entries, PySide6 tray module, Playwright E2E 17 test cases, unit tests (14 tray + 9 JS = 23 tests) | TV3 | npm test: 9 pass; pytest tray: 14 pass; tsc --noEmit: clean; vite build: 282kB; check_structure.py: pass |

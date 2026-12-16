@@ -1,16 +1,41 @@
-# Khung Báo cáo kỹ thuật hệ thống và mạng
+# Báo cáo kỹ thuật hệ thống và mạng
 
-Đầu ra cuối: `docs/BaoCaoKyThuatMang.pdf`. Bản Markdown này là khung thu thập bằng chứng, chưa phải báo cáo đã hoàn tất.
+Báo cáo trình bày luồng mạng, lựa chọn kỹ thuật và kết quả thử của toàn bộ OGK. Bản Markdown còn đang hoàn thiện để xuất `docs/BaoCaoKyThuatMang.pdf`; các phép đo bên dưới giữ nguyên môi trường, phiên bản và giới hạn của lần chạy.
+
+| Phần đóng góp | Nội dung cần hoàn thiện |
+|---|---|
+| TV1 — Backend, DNS và triển khai | M1 bắt gói DNS/HTTPS, M2 so sánh phương án; phối hợp đo độ trễ, ACK và thời gian server |
+| TV2 — Windows Agent | M3 đường vòng, M4 tài nguyên/độ trễ, M5 phục hồi, M6 bộ đếm và đồng hồ trên Windows |
+| TV3 — Dashboard, Tray và tài liệu | Minh họa thao tác đầu/cuối của luồng, đối chiếu thông báo với kết quả API/Agent, tổng hợp hình/bảng vào báo cáo và demo |
+
+Cả nhóm review kết luận. M1 chưa có packet capture hoàn chỉnh; M2 dưới đây là phân tích thiết kế; M3–M6 đã có một phần số liệu lab nhưng còn ca chưa đạt.
 
 ## M1. Sơ đồ luồng gói tin
 
-- Vẽ browser → Windows stub resolver → OGK DNS proxy `127.0.0.1:53` → chuẩn hóa/tra rule → upstream hoặc block response.
-- Tách UDP/TCP, cache hit/miss, timeout và IPv4/IPv6.
-- Chèn ảnh Wireshark/tcpdump đã che dữ liệu; ghi filter, môi trường, expected/actual.
+Hai luồng cần trình bày là truy vấn DNS trên máy trẻ và đồng bộ chính sách/sự kiện với server:
+
+```text
+Trình duyệt → Windows stub resolver → DNS proxy loopback → rule/cache → upstream
+Dashboard → HTTPS API → lưu chính sách → Agent tải và xác minh → Tray hiển thị
+Agent → HTTPS gửi sự kiện/kết quả lệnh → server lưu và ACK → Dashboard cập nhật
+```
+
+DNS proxy xử lý truy vấn UDP/TCP cục bộ; adapter Windows đưa truy vấn về proxy và lưu cấu hình gốc để khôi phục. Truy vấn được trả lời theo rule/cache hoặc chuyển tới upstream. Dashboard làm việc với API, không kết nối trực tiếp vào Service trên máy trẻ.
+
+**Cần bổ sung bằng chứng:** ảnh và tệp bắt gói cho UDP/TCP, IPv4/IPv6, cache hit/miss và timeout; ghi filter, cấu hình lab, bước thao tác và kết quả thực tế. TV1 chủ trì bắt gói/giải thích giao thức, TV2 đối chiếu proxy/adapter, TV3 ghi lại trạng thái giao diện ở cùng lượt chạy. Sơ đồ trên mô tả thiết kế, chưa thay cho packet capture.
 
 ## M2. So sánh phương án chặn
 
-So sánh hosts, DNS proxy cục bộ, HTTP(S) proxy và WFP theo: độ chính xác, chặn HTTPS, chi phí hiện thực, khả năng bị vượt, ảnh hưởng hiệu năng. Kết luận vì sao DNS proxy là phương án chính và không tuyên bố thấy URL/path HTTPS.
+| Phương án | Phạm vi và độ chính xác | Với HTTPS | Chi phí hiện thực | Đường vòng/giới hạn | Hiệu năng cần đánh giá |
+|---|---|---|---|---|---|
+| File hosts | Ánh xạ tên máy; khó biểu diễn rule động theo lịch/danh mục | Không đọc URL/path hay nội dung mã hóa | Thấp cho danh sách nhỏ; cần quyền sửa và khôi phục file | Resolver riêng, IP trực tiếp, quyền admin | Tra cứu cục bộ; cần đo khi danh sách lớn |
+| DNS proxy cục bộ | Lọc theo tên miền và ranh giới nhãn; dùng chung catalog/quy tắc | Chặn ở bước phân giải; không thấy đường dẫn trang | Vừa; cần cache, UDP/TCP và restore adapter | DoH/DoT/VPN, cache, kết nối đã mở | Đo độ trễ truy vấn và CPU/RAM; số liệu hiện có ở M4 |
+| HTTP(S) proxy | Có thể xử lý yêu cầu HTTP; mức quan sát HTTPS tùy cấu hình tunnel/giải mã | Tunnel không tự cung cấp URL/path bên trong TLS; giải mã cần cơ chế tin cậy riêng | Cao hơn, nhất là khi phải tương thích nhiều ứng dụng | Ứng dụng không qua proxy, pinning và giao thức khác | Cần đo chi phí trung chuyển/xử lý lưu lượng |
+| Windows Filtering Platform (WFP) | Lọc luồng/kết nối ở các lớp mạng Windows; lọc nội dung cần thêm cơ chế | Không tự giải mã TLS | Cao; cần thiết kế filter, quyền và kiểm thử Windows | Kết quả phụ thuộc lớp lọc và quyền quản trị | Cần đo trên tải thực tế và kiểm tra ảnh hưởng hệ thống |
+
+OGK chọn DNS proxy vì phù hợp phạm vi lọc tên miền và SafeSearch của đồ án, đồng thời có thể ghép với rule, cache và khôi phục cấu hình Windows. Các ứng dụng chia sẻ một tên miền không thể được phân biệt bằng URL/path ở lớp DNS. Dự án chưa triển khai HTTP(S) interception hay WFP; bảng là cơ sở thiết kế, không phải kết quả benchmark bốn phương án. Các đường vòng đã thử được ghi riêng ở M3.
+
+Tham khảo về phạm vi kỹ thuật: [giới hạn lọc DNS của AdGuard Home](https://github.com/AdguardTeam/AdGuardHome#comparison-limitations) và [Windows Filtering Platform của Microsoft](https://learn.microsoft.com/en-us/windows/win32/fwp/windows-filtering-platform-start-page).
 
 ## M3. Phân tích đường vòng
 

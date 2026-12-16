@@ -1,13 +1,12 @@
-# Kịch bản Demo Video 5–7 phút — OpenGuard Kids (C10)
+# Kịch bản video demo 5–7 phút — OpenGuard Kids
 
-**Trạng thái:** Đã chuẩn bị kịch bản chi tiết, câu lệnh chạy dữ liệu thật và checklist quay hình. Tệp `demo/video.mp4` chưa được ghi hình vì cần bản đóng gói Windows VM (B10) hoàn chỉnh từ TV2 để quay đủ phần Windows Service + DNS adapter trên máy ảo 2 tài khoản.
+Video giới thiệu luồng đầy đủ từ Dashboard qua Backend tới Agent/Tray trên máy trẻ. TV3 phụ trách kịch bản và dựng video; TV1 chuẩn bị API/dữ liệu/DNS, TV2 chuẩn bị Windows Agent và môi trường lab; cả nhóm đối chiếu kết quả trước khi quay.
+
+**Trạng thái:** Đã có kịch bản và bản đóng gói Windows từng chạy trong VM hai tài khoản. `demo/video.mp4` chưa được ghi hình; còn cần chốt bản tích hợp, kết quả nghiệm thu và dữ liệu demo của cả hệ thống. Các lỗi ổn định ngày 08/12 và việc còn mở xem trong [tiến độ](../docs/PROGRESS.md).
 
 ## Điều kiện trước khi bấm quay
 
-1. Chạy sạch trên máy lab/VM với dữ liệu thật (không dùng chế độ Demo mock cho phần nghiệm thu chính):
-   - Backend: `.venv\Scripts\python.exe -m uvicorn server.app.main:app --host 127.0.0.1 --port 8000`
-   - Dashboard: `VITE_API_MODE=api npm --prefix dashboard run dev` (`http://127.0.0.1:5173`)
-   - Tray: `.venv\Scripts\python.exe -m agent.tray.app`
+1. Chuẩn bị tài khoản lab, Backend HTTPS, Dashboard ở chế độ API và Agent đã enroll theo [hướng dẫn triển khai toàn hệ thống](../agent/windows/DEPLOYMENT.md). Dùng dữ liệu thử nghiệm đi qua API/Agent thật cho phần nghiệm thu; kiểm tra Service, Tray và DNS cùng hoạt động trên bản sẽ quay.
 2. Che toàn bộ secret/token/IP thật nếu ghi màn hình thật.
 3. Có thuyết minh hoặc phụ đề tiếng Việt rõ ràng; độ dài chuẩn **5–7 phút**.
 
@@ -21,4 +20,4 @@
 | `2:45 – 3:45` | 4. Trải nghiệm của trẻ trên Tray, Yêu cầu & Lệnh khẩn (T09–T10) | TV2 + TV3 | Trẻ gửi yêu cầu *"Xin thêm giờ"* / *"Báo chặn nhầm"* (kể cả trạng thái offline *"Chưa gửi"*); phụ huynh duyệt 1 lần (atomic); gửi lệnh `LOCK_SESSION` và nhấn mạnh `queued → delivered → executed` (không báo thành công trước ACK). |
 | `3:45 – 4:45` | 5. Lọc web 6 nhóm, NT6 Protected Allowlist & SafeSearch (T13–T15) | TV1 + TV2 | Trình bày bảng phân loại 215 tên miền, chứng minh `tongdai111.vn` bị khóa bảo vệ không thể chặn, và giới hạn trung thực của DNS proxy (DoH/VPN/Admin — M2, M3). |
 | `4:45 – 5:45` | 6. Minh bạch hai chiều `child-view`, Audit & Xóa toàn bộ dữ liệu (NT5, T23) | TV3 | Đăng nhập `child-view`: trẻ xem cùng báo cáo ngày/tuần và nhật ký sửa luật nhưng không có nút sửa. Quay lại phụ huynh kích hoạt nút *"Xóa toàn bộ dữ liệu của con tôi"* 2 bước (server purge + lệnh `DELETE_ALL_DATA` cho agent). |
-| `5:45 – 6:30` | 7. Tổng kết kết quả kiểm thử & Giới hạn | Cả nhóm | Trình bày kết quả kiểm thử tự động (168 Python tests, 14 Vitest, 22 Demo E2E + Live FastAPI E2E) và nêu trung thực các giới hạn/hướng mở rộng (2FA, YouTube Restricted, WFP/HTTP proxy). |
+| `5:45 – 6:30` | 7. Tổng kết kết quả kiểm thử & Giới hạn | Cả nhóm | Trình bày kết quả Backend, Agent, Dashboard/Tray theo evidence của bản quay; ghi ngày và môi trường, nêu các ca chưa đạt/chưa chạy cùng hướng mở rộng (2FA, YouTube Restricted, WFP/HTTP proxy). |

@@ -16,9 +16,13 @@ from agent.windows.dns_driver import WindowsDNSDriver,canonical_guid
 
 
 class DNSLifecycle:
-    def __init__(self,config,state: Path,policy_source,notice=None):
+    def __init__(self,config,state: Path,policy_source,notice=None,*,filtering_source=lambda: True):
         self.config,self.state,self.policy_source=config,state,policy_source
         self.notice=notice
+        self.filtering_source=filtering_source
+        self.last_filtering=None
+        self.cache_generation=0
+        self.flushed_generation=-1
         self.state.mkdir(parents=True,exist_ok=True)
         self.servers=[]
         self.stack=ExitStack()
@@ -35,6 +39,10 @@ class DNSLifecycle:
             raise ValueError('DNS requires unique adapter GUIDs')
 
     def policy(self):
+        # Adapter DNS is machine-wide. Only the supervised active Child
+        # session may enable filtering; other sessions use ordinary forwarding.
+        if not self.filtering_source():
+            return None
         snapshot=self.policy_source()
         if snapshot is None:
             return None
@@ -46,7 +54,12 @@ class DNSLifecycle:
             for server in self.servers)
 
     def refresh_policy(self,version):
-        if version==self.policy_version or self.flush_thread and self.flush_thread.is_alive():
+        filtering=bool(self.filtering_source())
+        if filtering!=self.last_filtering:
+            self.last_filtering=filtering
+            self.cache_generation+=1
+        generation=self.cache_generation
+        if (version==self.policy_version and generation==self.flushed_generation) or self.flush_thread and self.flush_thread.is_alive():
             return
         def flush():
             try:
@@ -57,6 +70,7 @@ class DNSLifecycle:
                 if result.returncode:
                     raise RuntimeError('Windows DNS cache flush failed')
                 self.policy_version=version
+                self.flushed_generation=generation
             except Exception as exc:
                 logging.warning('dns_cache_flush_failed kind=%s',type(exc).__name__)
         self.flush_thread=threading.Thread(target=flush,name='ogk-dns-cache',daemon=True)

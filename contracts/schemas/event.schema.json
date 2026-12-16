@@ -81,6 +81,11 @@
                             "app_id": {
                                 "$ref": "common.schema.json#/$defs/uuid"
                             },
+                            "executable_name": {
+                                "type": "string",
+                                "maxLength": 255,
+                                "pattern": "^[^<>:\"/\\\\|?*\\x00-\\x1f\\x7f]{1,251}\\.(?:[eE][xX][eE]|[cC][oO][mM]|[sS][cC][rR])$"
+                            },
                             "category": {
                                 "$ref": "common.schema.json#/$defs/category"
                             },

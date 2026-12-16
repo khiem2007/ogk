@@ -18,6 +18,7 @@ from server.app.auth.security import (
 )
 from server.app.db.session import get_db_session
 from server.app.models.entities import AuthSession, Child, LoginAttempt, User
+from server.app.api.children import child_summary
 
 
 router = APIRouter()
@@ -41,6 +42,8 @@ class ChildResponse(BaseModel):
     display_name: str
     age_band: str | None = None
     timezone: str
+    consent_acknowledged_at: str | None = None
+    explanation_version: str = '1.0'
 
 
 def _client_ip(request: Request) -> str:
@@ -163,6 +166,6 @@ def list_children(
     else:
         children = db.query(Child).filter(Child.owner_id == user.id).all()
     return [
-        ChildResponse(id=item.id, display_name=item.display_name, age_band=item.age_band, timezone=item.timezone)
+        ChildResponse(**child_summary(db, item))
         for item in children
     ]

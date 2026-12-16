@@ -5,13 +5,13 @@
 Phân công đề xuất cho **3 sinh viên, 5 tuần, trung bình 27,2 giờ/người/tuần**. Chưa có tên và năng lực thực tế;
 thay TV1–TV3 bằng tên/MSSV/GitHub handle khi nhóm thống nhất. Lịch đã chốt: **26/10/2026–29/11/2026**, ngày địa phương UTC+7. Ngày kết thúc từng task là hạn hoàn thành trong ngày đó.
 Đã đối chiếu [PDF đề bài chính thức ngày 05/11/2026](DoAn_UD_QL_SD_PC_TreEm.pdf), ma trận truy vết và 9 ảnh prototype. PDF quy định thời lượng 6 tuần; deadline nội bộ 5 tuần 26/10–29/11 vẫn giữ theo lựa chọn trước của người dùng để hoàn thành sớm.
-Mỗi dòng là một task có thể chuyển thành GitHub issue; trạng thái thực tế xem `PROGRESS.md` (hiện mới có B01 spike và B02 core/tests).
+Mỗi dòng là một task có thể chuyển thành GitHub issue. Đây là lịch và ước lượng ban đầu; tiến độ Backend, Windows Agent và Dashboard/Tray hiện được tổng hợp trong [PROGRESS.md](PROGRESS.md), gồm cả các đợt tích hợp sau mốc 29/11. Hướng dẫn chuẩn bị cho cả ba thành viên ở [KHOI_DONG_NHOM.md](KHOI_DONG_NHOM.md).
 Ước lượng bao gồm học, code, test và tài liệu; không phải cam kết. Quỹ cũ vẫn là 136 giờ/người (408 giờ nhóm), nhưng PDF đã đưa WebSocket, SafeSearch, security và M1–M6 thành bắt buộc nên nhóm phải re-estimate; không được ngầm coi các yêu cầu mới là đã nằm trọn trong số giờ cũ.
 
 | Thành viên | Vai trò chính | Sở hữu file | Người review chính |
 |---|---|---|---|
 | TV1 — điền tên | Backend, dữ liệu, API; DNS resolver; triển khai server | server/, agent/dns/, deploy/, contracts/ | TV2; TV3 review API UI |
-| TV2 — điền tên | Core policy/counter, Windows service/helper, sync; DNS adapter | agent/core/, agent/windows/, agent/spikes/ | TV1; TV3 review IPC/Tray |
+| TV2 — điền tên | Core policy/counter, Windows service/helper, sync; DNS adapter | agent/core/, agent/windows/, agent/sync/, agent/spikes/; phối hợp agent/net/ với TV1 | TV1; TV3 review IPC/Tray |
 | TV3 — điền tên | Dashboard, Tray, E2E, tài liệu người dùng và demo | dashboard/, agent/tray/, dashboard/e2e/ | TV1; TV2 review IPC |
 
 DNS chia resolver (TV1) và adapter Windows (TV2); Tray do TV3 viết UI, TV2 giữ helper/IPC.

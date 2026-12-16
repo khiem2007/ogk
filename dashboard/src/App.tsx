@@ -65,6 +65,7 @@ export function App() {
   const [commands, setCommands] = useState<CommandItem[]>([]);
   const [reportPeriod, setReportPeriod] = useState<'daily' | 'weekly'>('weekly');
   const [report, setReport] = useState<ReportSummary | null>(null);
+  const [dailyReport, setDailyReport] = useState<ReportSummary | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [deleteStatus, setDeleteStatus] = useState<DeleteAllStatus>({
     status: 'idle',
@@ -91,6 +92,7 @@ export function App() {
       deviceId: string,
       period: 'daily' | 'weekly',
       role?: UserRole,
+      timezone = 'Asia/Ho_Chi_Minh',
     ) => {
       const [reqs, audits, del] = await Promise.all([
         activeClient.listRequests(),
@@ -111,9 +113,7 @@ export function App() {
 
       if (deviceId) {
         const readOnlyChild = role === 'child-view';
-        const policyPromise = readOnlyChild
-          ? Promise.resolve<PolicySnapshotResponse | null>(null)
-          : activeClient.getPolicy(deviceId).catch((err: unknown) => {
+        const policyPromise = activeClient.getPolicy(deviceId).catch((err: unknown) => {
               if (
                 typeof err === 'object' &&
                 err !== null &&
@@ -127,16 +127,19 @@ export function App() {
         const commandsPromise = readOnlyChild
           ? Promise.resolve<CommandItem[]>([])
           : activeClient.listCommands(deviceId);
-        const reportPromise = activeClient.getReport(deviceId, period);
+        const reportPromise = activeClient.getReport(deviceId, period, timezone);
+        const dailyPromise = period === 'daily' ? reportPromise : activeClient.getReport(deviceId, 'daily', timezone);
 
-        const [pol, cmds, rep] = await Promise.all([
+        const [pol, cmds, rep, daily] = await Promise.all([
           policyPromise,
           commandsPromise,
           reportPromise,
+          dailyPromise,
         ]);
         setPolicySnapshot(pol);
         setCommands(cmds);
         setReport(rep);
+        setDailyReport(daily);
 
         if (pol && activeClient.mode === 'api') {
           setDevices((prev) =>
@@ -156,6 +159,7 @@ export function App() {
         setPolicySnapshot(null);
         setCommands([]);
         setReport(null);
+        setDailyReport(null);
       }
     },
     [],
@@ -194,6 +198,7 @@ export function App() {
           nextDeviceId,
           reportPeriod,
           activeRole ?? user?.role,
+          kids.find((kid) => kid.id === nextChildId)?.timezone,
         );
       } catch (err) {
         setGlobalError(err instanceof Error ? err.message : 'Lỗi tải dữ liệu từ server.');
@@ -247,7 +252,7 @@ export function App() {
     setSelectedDeviceId(nextDev);
     setGlobalError(null);
     try {
-      await loadDeviceScopedData(client, nextChildId, nextDev, reportPeriod, user?.role);
+      await loadDeviceScopedData(client, nextChildId, nextDev, reportPeriod, user?.role, childrenList.find((kid) => kid.id === nextChildId)?.timezone);
     } catch (err) {
       setGlobalError(err instanceof Error ? err.message : 'Không tải được dữ liệu trẻ.');
     }
@@ -257,7 +262,7 @@ export function App() {
     setSelectedDeviceId(nextDeviceId);
     setGlobalError(null);
     try {
-      await loadDeviceScopedData(client, selectedChildId, nextDeviceId, reportPeriod, user?.role);
+      await loadDeviceScopedData(client, selectedChildId, nextDeviceId, reportPeriod, user?.role, selectedChild?.timezone);
     } catch (err) {
       setGlobalError(err instanceof Error ? err.message : 'Không tải được dữ liệu thiết bị.');
     }
@@ -267,7 +272,7 @@ export function App() {
     setReportPeriod(nextPeriod);
     if (!selectedDevice) return;
     try {
-      const rep = await client.getReport(selectedDevice.id, nextPeriod);
+      const rep = await client.getReport(selectedDevice.id, nextPeriod, selectedChild?.timezone);
       setReport(rep);
     } catch (err) {
       setGlobalError(err instanceof Error ? err.message : 'Lỗi tải báo cáo.');
@@ -498,6 +503,7 @@ export function App() {
 
             {activeTab === 'overview' && selectedChild && (
               <OverviewPage
+                dailyReport={dailyReport}
                 child={selectedChild}
                 device={selectedDevice}
                 policySnapshot={policySnapshot}

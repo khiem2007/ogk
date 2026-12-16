@@ -1,6 +1,7 @@
-# Phân tích UI/UX, Luồng sử dụng và Kế hoạch kiểm thử (TV3 — C01)
+# UI/UX, luồng sử dụng và kế hoạch kiểm thử
 
-**Mã công việc:** TV3-C01  
+TV3 chủ trì thiết kế giao diện và kiểm thử luồng sử dụng. TV1 cung cấp API, dữ liệu và các tình huống lỗi; TV2 cung cấp trạng thái Agent, IPC và kết quả thực thi trên Windows. Kế hoạch này mô tả trải nghiệm chung của hệ thống, bắt đầu từ công việc C01.
+
 **Nguồn chuẩn ưu tiên:** [DoAn_UD_QL_SD_PC_TreEm.pdf](DoAn_UD_QL_SD_PC_TreEm.pdf) (12 trang, 05/11/2026)  
 **Tài liệu đối chiếu:** [PROJECT_BRIEF.md](PROJECT_BRIEF.md), [REQUIREMENTS_TRACEABILITY.md](REQUIREMENTS_TRACEABILITY.md), [SRS.md](SRS.md), [API.md](API.md), [POLICY_RULES.md](POLICY_RULES.md), [9 ảnh prototype](reference/README.md).
 
@@ -51,9 +52,9 @@ OpenGuard Kids (OGK — *Người Bạn Đồng Hành*) được thiết kế th
 
 ---
 
-## 4. Ma trận truy vết TV3: Chức năng (F1–F5, NT1–NT6) & Kịch bản kiểm thử (T01–T23)
+## 4. Ma trận giao diện: chức năng (F1–F5, NT1–NT6) và kịch bản (T01–T23)
 
-| Mã yêu cầu / Test ID | Trách nhiệm của TV3 (UI / Tray / E2E / Docs) | Cách kiểm chứng |
+| Mã yêu cầu / Test ID | Hành vi cần có trên Dashboard/Tray | Cách kiểm chứng |
 |---|---|---|
 | **NT1** | Tray icon luôn hiện (tự dừng nếu không hiện icon), thông báo khởi động, trang *"Phần mềm này làm gì?"* cho trẻ cấp 1 | Unit test `test_tray_state.py` + PySide6 offscreen test + E2E tab Minh bạch |
 | **NT2** | UI/Tray không nhận/gửi `window_title`, full URL, screenshot, keylog, hay `device_token` | Unit test IPC payload guard (`test_tray_state.py`) + review schema |
@@ -72,7 +73,17 @@ OpenGuard Kids (OGK — *Người Bạn Đồng Hành*) được thiết kế th
 
 ---
 
-## 5. Kế hoạch kiểm thử chi tiết của TV3
+## 5. Kiểm thử giao diện và phối hợp tích hợp
+
+| Luồng | Backend — TV1 | Agent — TV2 | Dashboard/Tray — TV3 |
+|---|---|---|---|
+| Đăng nhập và ghép thiết bị | Auth, CSRF, ownership, mã ghép hết hạn/dùng lại | Enroll, giữ credential và heartbeat đúng thiết bị | Biểu mẫu, lỗi rõ ràng, trạng thái thiết bị |
+| Đổi lịch/quota | Validation, version conflict, ký policy | Xác minh và áp dụng; trả applied version | Giữ dữ liệu khi lỗi, phân biệt đã lưu/đã áp dụng |
+| Xin thêm giờ và lệnh khẩn | Quyết định atomic, grant/expiry, queue/ACK | Queue offline, thực thi đúng phiên và xác nhận tác động | Trạng thái chờ/đã nhận/hoàn tất, lý do và người đặt luật |
+| Lọc web | Resolver, catalog và protected allowlist | DNS adapter, health check, restore | Cấu hình luật và hiển thị giới hạn SafeSearch |
+| Báo cáo và xóa dữ liệu | Tổng hợp, phân quyền, retention/delete-all | Usage/event, gửi lại không trùng, xóa cache | Parent/child-view, audit và tiến trình xóa |
+
+Các ca dưới tập trung vào giao diện. Nghiệm thu luồng đầy đủ cần kết quả của cả ba cột và các ca trong [hướng dẫn triển khai](../agent/windows/DEPLOYMENT.md).
 
 1. **Unit test Frontend (`dashboard/`):** Kiểm tra validator lịch `7×48` (empty, overlap, qua nửa đêm), tính toàn vẹn bảng phân loại ≥ 200 domain và đủ 6 nhóm, `protected allowlist` bất biến, xử lý error envelope chuẩn API v1.
 2. **Unit test Tray & IPC (`agent/tests/test_tray_*.py`):**
@@ -90,4 +101,4 @@ OpenGuard Kids (OGK — *Người Bạn Đồng Hành*) được thiết kế th
    - Luồng 6: Lọc web — tìm kiếm trong ≥ 200 mục / 6 nhóm, thử ghi đè `protected allowlist` bị khóa, kiểm tra cảnh báo SafeSearch chưa xác minh.
    - Luồng 7: Báo cáo + Audit + chuyển sang `child-view` (kiểm tra ẩn nút sửa) + nút xóa toàn bộ dữ liệu + banner lỗi mạng + kiểm tra giao diện mobile (`390×844`) và điều hướng bàn phím (`Tab`).
 
-> **Giới hạn trung thực:** Toàn bộ test UI/E2E trong giai đoạn chờ backend A03–A10 của TV1 chạy với **Chế độ Demo / Fixture Adapter có nhãn công khai trên giao diện**; đây không phải bằng chứng nghiệm thu API server thật hoặc Windows VM của TV2.
+Kết quả ngày 03/12 đã gồm E2E Demo và một luồng E2E với FastAPI thật; xem [bằng chứng C09](evidence/C09-e2e-results.md). Demo vẫn cần nhãn công khai trên giao diện. Kiểm thử web/API không xác nhận tác động khóa phiên, DNS hay độ chính xác usage trên Windows; các phần đó cần đối chiếu [bằng chứng Agent](evidence/README.md) trên bản tích hợp tương ứng.

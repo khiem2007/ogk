@@ -54,6 +54,19 @@ def test_tray_cannot_invent_an_application_or_submit_after_data_deletion(coordin
         coordinator.submit_request(payload)
 
 
+def test_usage_keeps_previous_interval_executable_without_private_path(coordinator):
+    from datetime import datetime, timedelta, timezone
+    start = datetime.now(timezone.utc)
+    coordinator.counter.credited_intervals = [(start, start + timedelta(seconds=2), 'Notepad.EXE', 2)]
+    coordinator.usage_event(start, start + timedelta(seconds=2), 2, {'foreground_executable': 'chrome.exe'})
+    event = coordinator.events.pending()[0]
+    assert event['payload']['executable_name'] == 'notepad.exe'
+    assert 'app_id' not in event['payload']
+    coordinator.counter.credited_intervals = [(start, start + timedelta(seconds=2), r'C:\private\secret.exe', 2)]
+    coordinator.usage_event(start, start + timedelta(seconds=2), 2, {})
+    assert 'executable_name' not in coordinator.events.pending()[-1]['payload']
+
+
 def test_completed_delete_erases_credentials_and_does_not_start_network(coordinator):
     coordinator.effects.connection.execute("INSERT INTO local_state VALUES ('deleted','true')")
     coordinator.effects.connection.commit()

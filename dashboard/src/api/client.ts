@@ -27,7 +27,7 @@ import {
   DEMO_CHILD_VIEW_USER,
   type DemoStoreState,
 } from '../data/demoFixtures';
-import { PROTECTED_ALLOWLIST_ENTRIES, WEB_CATEGORY_META } from '../data/domainCatalog';
+import { DOMAIN_CATALOG, PROTECTED_ALLOWLIST_ENTRIES } from '../data/domainCatalog';
 
 export type ApiMode = 'demo' | 'api';
 
@@ -106,7 +106,7 @@ export interface OgkClient {
   ): Promise<ChildRequestItem>;
   listCommands(deviceId: string): Promise<CommandItem[]>;
   issueCommand(deviceId: string, commandType: CommandType): Promise<CommandItem>;
-  getReport(deviceId: string, period: 'daily' | 'weekly'): Promise<ReportSummary>;
+  getReport(deviceId: string, period: 'daily' | 'weekly', timezone?: string): Promise<ReportSummary>;
   listAuditLogs(): Promise<AuditLogItem[]>;
   getDeleteAllStatus(childId: string): Promise<DeleteAllStatus>;
   requestDeleteAllChildData(childId: string): Promise<DeleteAllStatus>;
@@ -188,6 +188,18 @@ export function getUtcMondayIso(now: Date = new Date()): string {
   return getUtcDateIso(copy);
 }
 
+export function getLocalDateIso(timezone = 'Asia/Ho_Chi_Minh', now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(now);
+  const part = (name: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === name)!.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+export function getLocalMondayIso(timezone = 'Asia/Ho_Chi_Minh', now: Date = new Date()): string {
+  return getUtcMondayIso(new Date(`${getLocalDateIso(timezone, now)}T00:00:00Z`));
+}
+
 /**
  * Serialize Dashboard PolicyDocument into a strict contracts/schemas/policy.schema.json
  * payload (`additionalProperties: false`) accepted by TV1's PUT /api/v1/devices/{id}/policy.
@@ -231,7 +243,9 @@ export function serializePolicyForContract(policy: PolicyDocument): Record<strin
   const categoryRules = (policy.domains.category_rules ?? []).map((rule) => ({
     category: rule.category,
     decision: rule.decision,
-    domains: dedupStrings(rule.domains ?? []),
+    domains: dedupStrings(rule.domains?.length
+      ? rule.domains
+      : DOMAIN_CATALOG.filter((entry) => entry.category === rule.category).map((entry) => entry.domain)),
   }));
 
   return {
@@ -369,15 +383,8 @@ function adaptServerPolicySnapshot(raw: RawServerPolicySnapshot): PolicySnapshot
     (sig ? `${sig.algorithm}:${sig.key_id}:${sig.value.slice(0, 12)}…` : 'unsigned');
 
   const rawCategories = raw.policy.domains.category_rules ?? [];
-  const allCategories = Object.keys(WEB_CATEGORY_META) as WebCategory[];
-  const categoryRules = allCategories.map((cat) => {
-    const found = rawCategories.find((r) => r.category === cat);
-    return {
-      category: cat,
-      decision: found?.decision ?? WEB_CATEGORY_META[cat].default6To11,
-      domains: found?.domains ?? [],
-    };
-  });
+  // Missing categories are not saved rules. Suggestions belong in the editor.
+  const categoryRules = rawCategories.map((rule) => ({ ...rule, domains: rule.domains ?? [] }));
 
   return {
     schema_version: 1,
@@ -395,12 +402,7 @@ function adaptServerPolicySnapshot(raw: RawServerPolicySnapshot): PolicySnapshot
         total_daily_seconds: raw.policy.quotas.total_daily_seconds,
         weekend_daily_seconds:
           raw.policy.quotas.weekend_daily_seconds ?? raw.policy.quotas.total_daily_seconds,
-        category_daily_seconds: {
-          education: raw.policy.quotas.category_daily_seconds?.education ?? 7200,
-          entertainment: raw.policy.quotas.category_daily_seconds?.entertainment ?? 3600,
-          games: raw.policy.quotas.category_daily_seconds?.games ?? 1800,
-          other: raw.policy.quotas.category_daily_seconds?.other ?? 1800,
-        },
+        category_daily_seconds: { ...raw.policy.quotas.category_daily_seconds },
       },
       apps: (raw.policy.apps ?? []).map((app) => ({
         app_id: app.app_id,
@@ -591,21 +593,10 @@ export class HttpOgkClient implements OgkClient {
     age_band: '6-8' | '9-11' | '12-14';
     timezone: string;
   }): Promise<ChildProfile> {
-    try {
-      return await this.request<ChildProfile>('/children', {
-        method: 'POST',
-        body: JSON.stringify(input),
-      });
-    } catch (err) {
-      if (err instanceof OgkApiError && (err.status === 404 || err.status === 405)) {
-        throw new OgkApiError(
-          err.status,
-          'ENDPOINT_NOT_IMPLEMENTED',
-          'Backend hiện chỉ cung cấp GET /api/v1/auth/children; tạo hồ sơ trẻ qua API cần mở rộng phía server (TV1).',
-        );
-      }
-      throw err;
-    }
+    return this.request<ChildProfile>('/children', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
   }
 
   async updateChild(
@@ -614,21 +605,10 @@ export class HttpOgkClient implements OgkClient {
       Pick<ChildProfile, 'display_name' | 'age_band' | 'timezone' | 'consent_acknowledged_at'>
     >,
   ): Promise<ChildProfile> {
-    try {
-      return await this.request<ChildProfile>(`/children/${childId}`, {
-        method: 'PATCH',
-        body: JSON.stringify(patch),
-      });
-    } catch (err) {
-      if (err instanceof OgkApiError && (err.status === 404 || err.status === 405)) {
-        throw new OgkApiError(
-          err.status,
-          'ENDPOINT_NOT_IMPLEMENTED',
-          'Backend hiện chưa cung cấp PATCH /api/v1/children/{id}; cần mở rộng phía server (TV1).',
-        );
-      }
-      throw err;
-    }
+    return this.request<ChildProfile>(`/children/${childId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
   }
 
   async listDevices(): Promise<DeviceInfo[]> {
@@ -667,7 +647,7 @@ export class HttpOgkClient implements OgkClient {
             ? 'verified'
             : 'pending',
         revoked_at: isRevoked ? (dev.revoked_at ?? dev.last_seen_at ?? new Date().toISOString()) : null,
-        remaining_seconds_today: 0,
+        remaining_seconds_today: null,
         manual_lock: Boolean(dev.manual_lock),
         clock_suspect: Boolean(dev.clock_suspect),
       };
@@ -830,11 +810,11 @@ export class HttpOgkClient implements OgkClient {
     };
   }
 
-  async getReport(deviceId: string, period: 'daily' | 'weekly'): Promise<ReportSummary> {
+  async getReport(deviceId: string, period: 'daily' | 'weekly', timezone = 'Asia/Ho_Chi_Minh'): Promise<ReportSummary> {
     const query =
       period === 'weekly'
-        ? `device_id=${encodeURIComponent(deviceId)}&week_start=${encodeURIComponent(getUtcMondayIso())}`
-        : `device_id=${encodeURIComponent(deviceId)}&date=${encodeURIComponent(getUtcDateIso())}`;
+        ? `device_id=${encodeURIComponent(deviceId)}&week_start=${encodeURIComponent(getLocalMondayIso(timezone))}`
+        : `device_id=${encodeURIComponent(deviceId)}&date=${encodeURIComponent(getLocalDateIso(timezone))}`;
 
     const raw = await this.request<{
       device_id: string;
@@ -844,7 +824,8 @@ export class HttpOgkClient implements OgkClient {
       machine_total_seconds?: number;
       measured_total_seconds?: number;
       estimated_degraded_seconds?: number;
-      top_10_apps?: Array<{ app: string; seconds: number }>;
+      top_10_apps?: Array<{ app: string; category?: string; seconds: number }>;
+      category_breakdown?: Array<{ category: string; seconds: number }>;
       top_10_domains?: Array<{ domain: string; count: number }>;
       top_apps?: TopUsageItem[];
       top_domains?: TopUsageItem[];
@@ -868,7 +849,7 @@ export class HttpOgkClient implements OgkClient {
     const topApps: TopUsageItem[] = raw.top_10_apps
       ? raw.top_10_apps.map((item) => ({
           name: item.app,
-          category: 'other',
+          category: item.category ?? 'other',
           seconds: item.seconds,
           blocked_count: appBlockMap.get(item.app) ?? 0,
         }))
@@ -895,7 +876,7 @@ export class HttpOgkClient implements OgkClient {
     const defaultBars: ReportSummary['weekly_bars'] = raw.weekly_bars ?? [
       {
         label: period === 'daily' ? 'Hôm nay' : 'Tuần',
-        date: raw.start_date ?? getUtcDateIso(),
+        date: raw.start_date ?? getLocalDateIso(timezone),
         measured_seconds: totalMeasured,
         estimated_degraded_seconds: raw.estimated_degraded_seconds ?? 0,
       },
@@ -913,6 +894,7 @@ export class HttpOgkClient implements OgkClient {
       weekly_bars: defaultBars,
       top_apps: topApps,
       top_domains: topDomains,
+      category_breakdown: raw.category_breakdown ?? [],
     };
   }
 
@@ -1399,7 +1381,7 @@ export class DemoOgkClient implements OgkClient {
     if (decision === 'approved' && target.request_type === 'time_extension' && target.payload.amount_seconds) {
       const dev = this.state.devices.find((d) => d.id === target.device_id);
       if (dev) {
-        dev.remaining_seconds_today += target.payload.amount_seconds;
+        if (dev.remaining_seconds_today !== null) dev.remaining_seconds_today += target.payload.amount_seconds;
       }
     }
 

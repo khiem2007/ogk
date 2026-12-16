@@ -1,3 +1,5 @@
+import base64
+import json
 from concurrent.futures import ThreadPoolExecutor
 from collections.abc import Iterator
 from datetime import timedelta
@@ -28,6 +30,8 @@ def enrolled_api(
 ) -> Iterator[tuple[TestClient, sessionmaker[Session], str, str]]:
     _, TestSession = migrated_sqlite
     monkeypatch.setenv("OGK_ENROLLMENT_PEPPER", "test-enrollment-pepper-value-32-bytes-minimum")
+    monkeypatch.setenv("OGK_POLICY_SIGNING_KEY_ID", "test-policy-key")
+    monkeypatch.setenv("OGK_POLICY_SIGNING_PRIVATE_KEY", base64.b64encode(bytes(range(32))).decode())
     parent_id = "11111111-1111-1111-1111-111111111111"
     child_id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
     db = TestSession()
@@ -75,6 +79,40 @@ def create_code(client: TestClient, child_id: str) -> str:
     response = client.post("/api/v1/enrollment-codes", json={"child_id": child_id})
     assert response.status_code == 201
     return response.json()["code"]
+
+
+def test_enrollment_creates_signed_neutral_policy_and_device_summary(enrolled_api):
+    from server.app.models.entities import Policy
+    from agent.core.policy_integrity import verify_policy_snapshot
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+    client, sessions, _, child_id = enrolled_api
+    tokens = enroll(client, create_code(client, child_id))
+    device_id = tokens['device_id']
+    body = client.get(f'/api/v1/devices/{device_id}/policy').json()
+    public = Ed25519PrivateKey.from_private_bytes(bytes(range(32))).public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    verify_policy_snapshot(body, {'test-policy-key': public}, expected_device_id=device_id, minimum_policy_version=0)
+    assert body['policy_version'] == 1
+    assert body['policy']['timezone'] == 'Asia/Ho_Chi_Minh'
+    assert body['policy']['schedule'] == []
+    assert body['policy']['domains']['category_rules'] == []
+    summary = client.get('/api/v1/devices').json()[0]
+    assert summary['server_policy_version'] == 1
+    assert summary['manual_lock'] is False
+    assert 'windows_sid' in summary and 'applied_policy_version' in summary
+    with sessions() as db:
+        assert db.query(Policy).filter_by(device_id=device_id).count() == 1
+
+
+def test_missing_signing_key_rolls_back_enrollment(enrolled_api, monkeypatch):
+    client, sessions, _, child_id = enrolled_api
+    code = create_code(client, child_id)
+    monkeypatch.delenv('OGK_POLICY_SIGNING_PRIVATE_KEY')
+    response = client.post('/api/v1/agent/enroll', json={'code': code, 'name': 'PC'})
+    assert response.status_code == 503
+    with sessions() as db:
+        assert db.query(Device).count() == 0
+        assert db.query(EnrollmentCode).one().consumed_at is None
 
 
 def enroll(client: TestClient, code: str, name: str = "Child PC") -> dict[str, str]:
@@ -318,6 +356,8 @@ def test_reenroll_same_child_sid_preserves_device_and_replaces_token_family(enro
         assert db.query(Device).count()==1
         assert db.get(Device,second['device_id']).applied_policy_version==9
         assert db.query(DeviceAuthCredential).one().id!=credential_id
+        from server.app.models.entities import Policy
+        assert db.query(Policy).filter_by(device_id=second['device_id']).count()==1
     assert client.post('/api/v1/agent/refresh',json={'refresh_token':first['refresh_token']}).status_code==401
     assert client.get('/api/v1/agent/me',headers={'Authorization':'Bearer '+second['access_token']}).status_code==200
     assert client.get('/api/v1/agent/me',headers={'Authorization':'Bearer '+first['access_token']}).status_code==401

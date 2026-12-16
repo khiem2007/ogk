@@ -64,8 +64,9 @@ def create_policy_snapshot(
     policy: dict[str, Any],
     key_id: str,
     private_key: bytes,
+    acquire_write_lock: bool = True,
 ) -> dict[str, Any]:
-    if db.get_bind().dialect.name == "sqlite":
+    if acquire_write_lock and db.get_bind().dialect.name == "sqlite":
         db.connection().exec_driver_sql("BEGIN IMMEDIATE")
 
     locked_device = db.execute(
@@ -130,6 +131,16 @@ def create_policy_snapshot(
     ))
     db.flush()
     return signed_snapshot
+
+
+def initial_policy(timezone_name: str) -> dict[str, Any]:
+    """Neutral starting policy. Parents explicitly choose restrictive rules."""
+    return {
+        "timezone": timezone_name, "idle_threshold_seconds": 300, "manual_lock": False,
+        "schedule": [], "quotas": {"total_daily_seconds": 86400, "category_daily_seconds": {}},
+        "apps": [], "domains": {"mode": "blocklist", "hard_block": [], "explicit_allow": [],
+                                  "restricted_schedule": [], "category_rules": [], "safesearch_enabled": False},
+    }
 
 
 def parse_policy_document(document_json: str) -> dict[str, Any]:

@@ -1,12 +1,13 @@
 # Kế hoạch đồ án và bộ prompt coding agent — Người Bạn Đồng Hành (OGK)
 
+Tài liệu mô tả phạm vi chung của nhóm: Backend/dữ liệu/DNS resolver, Windows Agent/đồng bộ và Dashboard/Tray. Mục 9 phân công cho cả ba thành viên; mục 12 là bộ prompt theo từng phần việc. Đây là kế hoạch thiết kế, còn tình hình triển khai và nghiệm thu xem tại [PROGRESS.md](PROGRESS.md).
+
 > Cập nhật 05/11/2026 theo [đề bài chính thức](DoAn_UD_QL_SD_PC_TreEm.pdf) và [ma trận truy vết](REQUIREMENTS_TRACEABILITY.md). Đề bài quy định thời lượng môn học 6 tuần; kế hoạch nội bộ hiện hành vẫn là **5 tuần, 26/10–29/11/2026** theo lựa chọn trước đó của người dùng. Chi tiết task xem [PHAN_CONG.md](PHAN_CONG.md).
 
 ## 1. Cơ sở và giả định
 
-Nguồn yêu cầu ưu tiên là PDF 12 trang `DoAn_UD_QL_SD_PC_TreEm.pdf`, xuất ngày 05/11/2026. Chín ảnh trước đó tiếp tục dùng làm tham chiếu prototype UI/kiến trúc, nhưng không được hạ hoặc thay thế yêu cầu bắt buộc trong PDF.
-
-Giả định để lập kế hoạch: 3 sinh viên, 5 tuần (26/10–29/11/2026), trung bình 27,2 giờ/người/tuần; demo với 1 máy Windows được quản lý, 1 phụ huynh và 1 trẻ. Hệ thống dữ liệu vẫn hỗ trợ nhiều gia đình và thiết bị, nhưng bản đầu chỉ hỗ trợ 1 phiên trẻ hoạt động trên mỗi thiết bị; tổng hạn mức tính riêng từng thiết bị. Máy trẻ dùng tài khoản Windows standard user; tài khoản quản trị thuộc phụ huynh. Nếu cần tổng hạn mức chung cho nhiều máy hoặc Fast User Switching đầy đủ, phải mở rộng thiết kế.
+Nguồn yêu cầu ưu tiên là file PDF mô tả đồ án `DoAn_UD_QL_SD_PC_TreEm.pdf`
+Giả định để lập kế hoạch: 3 sinh viên, 5 tuần, trung bình 27,2 giờ/người/tuần; demo với 1 máy Windows được quản lý, 1 phụ huynh và 1 trẻ. Hệ thống dữ liệu vẫn hỗ trợ nhiều gia đình và thiết bị, nhưng bản đầu chỉ hỗ trợ 1 phiên trẻ hoạt động trên mỗi thiết bị; tổng hạn mức tính riêng từng thiết bị. Máy trẻ dùng tài khoản Windows standard user; tài khoản quản trị thuộc phụ huynh. Nếu cần tổng hạn mức chung cho nhiều máy hoặc Fast User Switching đầy đủ, phải mở rộng thiết kế.
 
 Tên đề tài gợi ý: “Xây dựng hệ thống quản lý thời gian và hoạt động sử dụng máy tính của trẻ trên Windows, có cấu hình từ xa và hoạt động khi mất kết nối”.
 

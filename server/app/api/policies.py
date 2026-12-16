@@ -87,9 +87,12 @@ def get_parent_policy(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db_session),
 ) -> dict[str, Any]:
-    if user.role != "parent":
+    if user.role == "child-view":
+        device = db.query(Device).filter(Device.id == device_id, Device.child_id == user.child_id).first() if user.child_id else None
+    elif user.role == "parent":
+        device = get_owned_device(db, device_id=device_id, owner_id=user.id)
+    else:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="ROLE_FORBIDDEN")
-    device = get_owned_device(db, device_id=device_id, owner_id=user.id)
     if device is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="DEVICE_NOT_FOUND")
     current = get_current_policy(db, device_id=device.id)

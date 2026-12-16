@@ -1,6 +1,6 @@
 # Quy tắc policy — OpenGuard Kids (OGK)
 
-**Trạng thái:** quy tắc nghiệp vụ đề xuất theo PROJECT_BRIEF; chưa có policy engine/validator. Các rule domain schedule cần được phản ánh vào schema policy trước khi triển khai.
+Quy tắc dùng chung khi Backend phát hành chính sách, Agent đánh giá và Dashboard/Tray giải thích kết quả. Policy engine, validator và DNS rules đã có mã; việc nghiệm thu từng hành vi cần đối chiếu [tiến độ](PROGRESS.md) và [ma trận yêu cầu](REQUIREMENTS_TRACEABILITY.md).
 
 ## 1. Thời gian và interval
 
@@ -78,4 +78,4 @@ Policy engine trả một kết quả thống nhất gồm `allowed`, `reason_co
 - TV2 xác nhận precedence, category quota, timezone/day boundary, grant expiry và cách biểu diễn Decision trong core.
 - TV1 xác nhận policy/event schema, semantics domain schedule, ownership và event dedup.
 - TV3 xác nhận reason/status đủ để trình bày rõ trạng thái cho phụ huynh và trẻ.
-- Đây là tài liệu đặc tả; chưa phải bằng chứng policy engine, DNS proxy, Windows enforcement hoặc các test tương ứng đã tồn tại.
+- Mỗi thay đổi quy tắc cần được đối chiếu giữa schema, Backend, Agent và giao diện. Kết quả test hoặc lab phải có bằng chứng riêng trong [evidence](evidence/README.md).

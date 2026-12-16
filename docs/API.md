@@ -1,6 +1,6 @@
 # API v1 — OpenGuard Kids
 
-**Mã công việc:** TV1-A01. Contract/schema mẫu nằm trong [contracts/schemas](../contracts/schemas/README.md) và [fixtures](../contracts/fixtures/README.md). API v1 đang được triển khai theo từng task; auth và enrollment/device-token endpoints đã có runtime.
+API kết nối Backend với Dashboard và Windows Agent: xác thực, hồ sơ trẻ, ghép thiết bị, policy, telemetry, yêu cầu/lệnh và báo cáo. Contract nằm trong [contracts/schemas](../contracts/schemas/README.md) và [fixtures](../contracts/fixtures/README.md). Cập nhật 15/12/2026; xem [kết quả hồi quy](evidence/E2E-fixes-2026-12-15.md) để phân biệt kiểm thử tự động với nghiệm thu Windows thực tế.
 
 ## 1. Quy ước chung
 
@@ -24,20 +24,20 @@
 | `POST /auth/login` | Public + rate limit | Xác thực; set session cookie. Body `{email,password}`. |
 | `POST /auth/logout` | Parent + CSRF | Revoke session; `204`. |
 | `GET /auth/me` | Parent | User/session summary, không trả secret. |
-| `GET /children` | Parent | Danh sách child thuộc owner. |
-| `POST /children` | Parent + CSRF | Tạo child `{display_name, age_band?, timezone}`. |
-| `PATCH /children/{child_id}` | Parent + CSRF | Sửa child nếu ownership đúng. |
+| `GET /auth/children` | Parent, child-view | Danh sách thuộc owner; child-view chỉ nhận hồ sơ của mình. |
+| `POST /children` | Parent + CSRF | Tạo child `{display_name, age_band, timezone?}`; nhóm tuổi `6-8`, `9-11`, `12-14`; mặc định `Asia/Ho_Chi_Minh`. |
+| `PATCH /children/{child_id}` | Parent + CSRF | Sửa tên, nhóm tuổi, múi giờ hoặc xác nhận minh bạch. Múi giờ mới tạo phiên bản policy mới cho các device đã có policy, trong cùng transaction. |
 | `POST /enrollment-codes` | Parent + CSRF | Body `{child_id}`; tạo code 8 ký tự, hạn 10 phút, gắn child thuộc parent; trả code đúng một lần. |
-| `GET /devices` | Parent | Chỉ devices thuộc owner; connection/applied version metadata. |
+| `GET /devices` | Parent, child-view | Device thuộc owner/child; có `windows_sid`, `server_policy_version`, `applied_policy_version`, `manual_lock` từ policy hiện hành. |
 | `POST /devices/{device_id}/revoke` | Parent + CSRF | Revoke device và credential; audit; `204`. |
-| `GET /devices/{device_id}/policy` | Parent | Snapshot/version hiện hành. |
+| `GET /devices/{device_id}/policy` | Parent, child-view | Snapshot hiện hành của device thuộc owner/child; child-view không được PUT. |
 | `PUT /devices/{device_id}/policy` | Parent + CSRF + `If-Match` hoặc `expected_version` | Body `{policy, expected_version?}`; validate schema, create immutable signed next version, audit; trả ETag và snapshot mới. `If-Match` phải là version quoted; lần đầu dùng version `0`. |
 | `GET /requests?status=pending` | Parent | Requests thuộc owner, phân trang. |
 | `POST /requests/{request_id}/decision` | Parent + CSRF | `{decision: approved|rejected, grant?}`; một transition atomic, trả request và grant nếu tạo. |
 | `POST /devices/{device_id}/commands` | Parent + CSRF | Tạo allowlisted command có expiry và dedup key; trả `queued`, chưa phải executed. |
 | `GET /devices/{device_id}/commands` | Parent | Lịch sử command, lifecycle và `result_code` (`null` trước ACK) của đúng device. `SESSION_DISCONNECTED` khác `SESSION_LOCKED`; trường này chỉ ở phản hồi Parent, không thêm vào envelope poll của agent. |
-| `GET /reports/daily` | Parent | Filter `device_id`, `date`; timezone của device; usage/block counts/delayed indicators. |
-| `GET /reports/weekly` | Parent | Filter `device_id`, `week_start`; tuần theo local date. |
+| `GET /reports/daily` | Parent, child-view | Filter `device_id`, `date`; bỏ ngày thì dùng hôm nay theo `child.timezone`. Có `category_breakdown` và category của từng app. |
+| `GET /reports/weekly` | Parent, child-view | Filter `device_id`, `week_start`; mặc định thứ Hai của tuần hiện tại theo `child.timezone`, có bảy `weekly_bars`. |
 | `GET /audit` | Parent, child-view | Filter/paginate audit thuộc owner/child; secrets và payload nhạy cảm đã redacted. |
 | `POST /children/{child_id}/delete-all` | Parent + CSRF | Idempotent delete dữ liệu server của child, enqueue `DELETE_ALL_DATA` cho từng device và ghi tombstone audit redacted. |
 
@@ -57,6 +57,12 @@
 | `WS /agent/commands/notify` | `Authorization: Bearer <access_token>` | Không đặt token trong URL/query string. Notification chỉ phát `command.created` với `command_id`; polling và queue vẫn là authority, reconnect không mất intent. |
 
 Heartbeat 60s và command polling ~5s là target ban đầu; jitter/backoff và server load phải được đo. Agent luôn kết nối outbound; server không mở kết nối vào máy trẻ.
+
+Enrollment mới tạo policy v1 có chữ ký trong cùng transaction; nếu khóa ký thiếu/hỏng, trả 503 và không tiêu thụ mã. Policy ban đầu chưa hạn chế lịch, app hay nhóm miền, quota tổng 86400 giây/ngày, chưa bật SafeSearch. Parent chỉnh tiếp trên Dashboard. Khi re-enroll device đã có policy, policy đó được giữ nguyên.
+
+Payload `usage.interval` có thể gửi `executable_name` (basename `.exe`, `.com`, `.scr`; không đường dẫn hay tiêu đề cửa sổ). Server gán danh tính app trong phạm vi gia đình; app chưa có rule nhận category `other`. Với `app_id` chưa có trong catalog, server chỉ nhận nếu ID nằm trong policy hiện hành của device, rồi lấy tên/category từ policy. Dữ liệu cũ thiếu thông tin app vẫn là `Unattributed`; không suy đoán hoặc sửa ngược lịch sử.
+
+`category_rules[].domains` cần ít nhất một domain. Dashboard điền domain từ catalog khi chọn quy tắc nhóm; server từ chối mảng rỗng trước khi ký policy. Nhóm chưa có trong snapshot được hiển thị là chưa lưu luật, không tự chuyển thành rule đã có hiệu lực.
 
 Enrollment code chỉ được tạo với `OGK_ENROLLMENT_PEPPER` đã cấu hình; production cần giữ giá trị này ổn định và bí mật để xác minh code đang còn hiệu lực. Thay pepper làm các enrollment code chưa dùng mất hiệu lực. Access token chỉ hợp lệ trong 15 phút; agent cần refresh trước khi hết hạn. Mọi endpoint agent phải dùng dependency xác thực device, không tự đọc `device_id` từ request body.
 
@@ -115,4 +121,4 @@ Status tối thiểu: `400` validation, `401` missing/invalid auth, `403` forbid
 
 ## 7. A01 review checklist
 
-TV2 review schedule/quota/event/command/grant/IPC semantics và việc core parse schema độc lập Windows. TV3 review form-facing request/error/status semantics và version/ACK display. TV1 tổng hợp thay đổi trước khi contract v1 được dùng trong implementation; review chưa diễn ra ở A01 nếu chưa có xác nhận nhóm.
+TV1 phụ trách API, ownership, transaction và tổng hợp thay đổi contract. TV2 đối chiếu lịch/quota, sự kiện, lệnh/ngoại lệ và IPC với core/Windows. TV3 đối chiếu dữ liệu biểu mẫu, lỗi và cách hiển thị version/ACK. API đã có mã triển khai; việc xác nhận review contract cần được ghi riêng trong [tiến độ](PROGRESS.md), không suy ra từ việc test chạy qua.

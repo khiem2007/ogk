@@ -1,5 +1,26 @@
 # Tiến độ thực tế
 
+## Tổng quan cả nhóm
+
+Bảng này tổng hợp các bản ghi đến **15/12/2026**. Các mục có ngày bên dưới là nhật ký tại thời điểm thực hiện; số test và nhận xét cũ không tự áp dụng cho phiên bản hiện tại.
+
+Lượt sửa 15/12 dựa trên ghi chú kiểm thử máy thật ngày 14/12 đã bổ sung policy v1 khi enrollment, API hồ sơ trẻ, báo cáo theo múi giờ, quyền đọc policy của Child-view, tên app trong telemetry, DNS chuyển chế độ theo phiên, WebSocket timeout và giao diện lọc web. Dashboard static được đưa vào image server; có thêm script chạy lab và cài/gỡ Agent gọn hơn. Chi tiết thay đổi, số kiểm thử và giới hạn xác minh nằm trong [bản ghi hồi quy](evidence/E2E-fixes-2026-12-15.md). Kết quả 526 giây trên máy bạn cùng nhóm chưa thay cho nghiệm thu usage một giờ/M5.
+
+| Phần việc | Đã có | Việc còn mở | Bằng chứng |
+|---|---|---|---|
+| TV1 — Backend, dữ liệu, contracts, DNS resolver và triển khai server | API xác thực/ghép thiết bị, policy ký số, sự kiện/ACK, yêu cầu/lệnh, báo cáo, retention; DNS core và cấu hình triển khai | Xác nhận review contract; Docker/Nginx thực tế; packet capture M1 và hoàn thiện M2 | [Review Backend](evidence/A12-backend-review.md), [E2E API](evidence/C09-e2e-results.md), bản ghi triển khai 11/12 bên dưới |
+| TV2 — Core, Windows Service/helper, đồng bộ, DNS adapter và đóng gói | Runtime tích hợp, bản PyInstaller, các ca cài/enroll, IPC, app hash, DNS/SafeSearch và lifecycle trên VM | Usage một giờ/M5 chưa đạt; điều tra telemetry/clock, nghiệm thu khóa dự phòng, sleep/resume và reboot | [Bàn giao Windows](evidence/TV2-handoff-2026-12-07.md), [điều tra 08/12](evidence/TV2-clock-and-profile-findings-2026-12-08.md) |
+| TV3 — Dashboard, Tray, kiểm thử luồng sử dụng, tài liệu và demo | Dashboard Demo/API, Tray/IPC, unit tests/build và E2E; kịch bản demo, bản báo cáo tổng hợp | Kiểm thử giao diện trên bản Agent cuối; cập nhật báo cáo và quay video từ kết quả đã nghiệm thu | [Dashboard](evidence/C02-dashboard-build.md), [Tray](evidence/C05-tray-tests.md), [E2E](evidence/C09-e2e-results.md), [demo](../demo/README.md) |
+
+Để chốt bản bàn giao, cả nhóm cần ghép kết quả Backend, Agent và giao diện trên cùng phiên bản. Một module đã qua unit test hoặc một luồng web đã chạy không có nghĩa toàn bộ hệ thống đã nghiệm thu. Danh mục bằng chứng ở [evidence/README.md](evidence/README.md).
+
+## 2026-12-13 — Rà soát mô tả dự án cho cả nhóm
+
+- Viết lại phần giới thiệu và tiến độ ở README để bao quát Backend/DNS, Windows Agent và Dashboard/Tray; thêm hướng dẫn khởi động cho ba thành viên.
+- Cập nhật README module, kiến trúc, đặc tả, ma trận yêu cầu, UI test plan và mục lục evidence theo mã và bản ghi hiện có. Bổ sung luồng mạng, bảng so sánh phương án và vai trò của từng thành viên trong báo cáo/demo.
+- Tham khảo bố cục README của AdGuard Home và Full Stack FastAPI Template; ghi nguồn trong CONTRIBUTING. Giữ nguyên các bản ghi kiểm thử lịch sử và số liệu gốc.
+- Kiểm tra cấu trúc/liên kết Markdown và `git diff --check` đạt. Lượt này chỉ sửa tài liệu, không chạy lại kiểm thử sản phẩm hoặc nghiệm thu lab.
+
 ## 2026-12-11 — Hướng dẫn deployment toàn dự án
 
 - Mở rộng `agent/windows/DEPLOYMENT.md` từ phạm vi TV2 thành runbook Backend/SQLite/HTTPS, Dashboard API/Demo, Agent/Tray/DNS; giữ phần kỹ thuật/harness Windows làm tham chiếu. Bổ sung phần mềm, bootstrap tài khoản/policy đầu tiên, lifecycle/backup, 32 test case và tiêu chí ổn định.

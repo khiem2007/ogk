@@ -1,6 +1,6 @@
 import json
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from server.app.auth.dependencies import get_current_user, require_csrf
 from server.app.auth.security import utc_now
 from server.app.db.session import get_db_session
+from server.app.services.app_catalog import prune_unused_apps
 from server.app.models.entities import (
     AppCatalog,
     AuditLog,
@@ -61,6 +62,11 @@ def _timezone(child: Child) -> ZoneInfo:
 
 def _utc_boundary(local: datetime, tz: ZoneInfo) -> datetime:
     return datetime(local.year, local.month, local.day, tzinfo=tz).astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
+
+
+def _local_today(child: Child):
+    # security.utc_now stores naive UTC; never interpret it in the host timezone.
+    return utc_now().replace(tzinfo=timezone.utc).astimezone(_timezone(child)).date()
 
 
 def _authorized_child(db: Session, user: User, child_id: str) -> Child:
@@ -119,6 +125,7 @@ def _build_report(db: Session, device: Device, child: Child, start_date: datetim
     all_intervals: list[tuple[datetime, datetime]] = []
     app_intervals: dict[str, list[tuple[datetime, datetime]]] = {}
     category_intervals: dict[str, list[tuple[datetime, datetime]]] = {}
+    app_categories: dict[str, str] = {}
 
     for row in _usage_rows(db, device.id, start_utc, end_utc):
         if row.event_id in seen:
@@ -141,11 +148,12 @@ def _build_report(db: Session, device: Device, child: Child, start_date: datetim
         else:
             category = "other"
         app_intervals.setdefault(app_label, []).append(interval)
+        app_categories[app_label] = category
         category_intervals.setdefault(category, []).append(interval)
 
     total = _merge_seconds(all_intervals)
     top_apps = sorted(
-        ({"app": name, "seconds": _merge_seconds(intervals)} for name, intervals in app_intervals.items()),
+        ({"app": name, "category": app_categories[name], "seconds": _merge_seconds(intervals)} for name, intervals in app_intervals.items()),
         key=lambda item: (-item["seconds"], item["app"]),
     )[:10]
     category_breakdown = sorted(
@@ -232,9 +240,6 @@ def daily_report(
 ) -> dict:
     if user.role not in {"parent", "admin", "child-view"}:
         raise HTTPException(status_code=403, detail="ROLE_FORBIDDEN")
-    if date is None:
-        date = utc_now().astimezone(ZoneInfo("UTC")).date().isoformat()
-    local_day = _parse_local_date(date)
     device_id = _uuid(device_id, "device_id")
     device = db.get(Device, device_id)
     if device is None:
@@ -248,6 +253,8 @@ def daily_report(
     elif user.role == "parent" and child.owner_id != user.id:
         raise HTTPException(status_code=404, detail="DEVICE_NOT_FOUND")
 
+    date = date or _local_today(child).isoformat()
+    local_day = _parse_local_date(date)
     report = _build_report(db, device, child, local_day, local_day + timedelta(days=1))
     report.update({"date": date, "period": "daily", "start_date": date, "end_date": date})
     return report
@@ -262,11 +269,6 @@ def weekly_report(
 ) -> dict:
     if user.role not in {"parent", "admin", "child-view"}:
         raise HTTPException(status_code=403, detail="ROLE_FORBIDDEN")
-    if week_start is None:
-        week_start = utc_now().date().isoformat()
-    start = _parse_local_date(week_start)
-    if start.weekday() != 0:
-        raise HTTPException(status_code=422, detail="WEEK_START_MUST_BE_MONDAY")
     device_id = _uuid(device_id, "device_id")
     device = db.get(Device, device_id)
     if device is None:
@@ -280,7 +282,22 @@ def weekly_report(
     elif user.role == "parent" and child.owner_id != user.id:
         raise HTTPException(status_code=404, detail="DEVICE_NOT_FOUND")
 
+    if week_start is None:
+        today = _local_today(child)
+        week_start = (today - timedelta(days=today.weekday())).isoformat()
+    start = _parse_local_date(week_start)
+    if start.weekday() != 0:
+        raise HTTPException(status_code=422, detail="WEEK_START_MUST_BE_MONDAY")
     report = _build_report(db, device, child, start, start + timedelta(days=7))
+    report["weekly_bars"] = [
+        {
+            "date": (start + timedelta(days=day)).strftime("%Y-%m-%d"),
+            "label": ["T2", "T3", "T4", "T5", "T6", "T7", "CN"][day],
+            "measured_seconds": _build_report(db, device, child, start + timedelta(days=day), start + timedelta(days=day + 1))["machine_total_seconds"],
+            "estimated_degraded_seconds": 0,
+        }
+        for day in range(7)
+    ]
     report.update({"week_start": week_start, "period": "weekly", "start_date": week_start, "end_date": (start + timedelta(days=6)).strftime("%Y-%m-%d")})
     return report
 
@@ -443,6 +460,7 @@ def delete_all_child_data(
         db.query(Policy).filter(Policy.device_id == device.id).delete(synchronize_session=False)
         db.query(Command).filter(Command.device_id == device.id, Command.type != "DELETE_ALL_DATA").delete(synchronize_session=False)
     db.query(TransparencyRecord).filter(TransparencyRecord.child_id == child.id).delete(synchronize_session=False)
+    prune_unused_apps(db, owner_id=child.owner_id)
     db.commit()
 
     return {

@@ -58,6 +58,25 @@ def cookies():
     return {"ogk_session": SESSION_ID}
 
 
+def test_default_daily_and_weekly_dates_follow_child_timezone(reports_api, monkeypatch):
+    from server.app.api import reports
+    client, sessions = reports_api
+    # Monday 00:30 in Vietnam, still Sunday in UTC.
+    monkeypatch.setattr(reports, 'utc_now', lambda: datetime(2026, 12, 6, 17, 30))
+    with sessions() as db:
+        db.add(UsageInterval(id=str(uuid.uuid4()), event_id=str(uuid.uuid4()), device_id=DEVICE_ID,
+            start_utc=datetime(2026, 12, 6, 17, 10), end_utc=datetime(2026, 12, 6, 17, 11),
+            active_seconds=60, sequence=2, boot_id=str(uuid.uuid4())))
+        db.commit()
+    daily = client.get(f'/api/v1/reports/daily?device_id={DEVICE_ID}', cookies=cookies())
+    weekly = client.get(f'/api/v1/reports/weekly?device_id={DEVICE_ID}', cookies=cookies())
+    assert daily.status_code == weekly.status_code == 200
+    assert daily.json()['start_date'] == weekly.json()['start_date'] == '2026-12-07'
+    assert daily.json()['machine_total_seconds'] == weekly.json()['machine_total_seconds'] == 60
+    assert len(weekly.json()['weekly_bars']) == 7
+    assert weekly.json()['weekly_bars'][0]['measured_seconds'] == 60
+
+
 def test_daily_report_deduplicates_event_and_respects_timezone(reports_api):
     client, TestSession = reports_api
     response = client.get(
@@ -108,3 +127,41 @@ def test_retention_deletes_only_records_past_90_days(reports_api):
     assert counts["usage_intervals"] >= 1
     assert db.query(UsageInterval).filter_by(event_id=event_id).count() == 0
     db.close()
+
+
+def test_delete_all_removes_observed_app_names_without_touching_other_family(reports_api):
+    from server.app.models.entities import AppCatalog
+    client, sessions = reports_api
+    own_app, other_app, other_owner = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
+    with sessions() as db:
+        db.add(User(id=other_owner, email="other-catalog@example.test", password_hash="hash", role="parent", created_at=utc_now()))
+        db.flush()
+        db.add_all([
+            AppCatalog(id=own_app, owner_id=PARENT_ID, display_name="notepad.exe", normalized_exe_name="notepad.exe", category="other"),
+            AppCatalog(id=other_app, owner_id=other_owner, display_name="other.exe", normalized_exe_name="other.exe", category="other"),
+        ])
+        db.flush()
+        db.query(UsageInterval).one().app_id = own_app
+        db.commit()
+    response = client.post(f"/api/v1/children/{CHILD_ID}/delete-all", cookies=cookies(), headers={"X-CSRF-Token": CSRF})
+    assert response.status_code == 200
+    with sessions() as db:
+        assert db.get(AppCatalog, own_app) is None
+        assert db.get(AppCatalog, other_app) is not None
+
+
+def test_retention_removes_app_identity_after_last_usage_expires(reports_api):
+    from server.app.models.entities import AppCatalog
+    _, sessions = reports_api
+    app_id = str(uuid.uuid4())
+    with sessions() as db:
+        db.add(AppCatalog(id=app_id, owner_id=PARENT_ID, display_name="old.exe", normalized_exe_name="old.exe", category="other"))
+        db.flush()
+        usage = db.query(UsageInterval).one()
+        usage.app_id = app_id
+        usage.start_utc = utc_now() - timedelta(days=91)
+        usage.end_utc = usage.start_utc + timedelta(seconds=60)
+        db.commit()
+        counts = run_retention(db)
+        assert counts["app_catalog"] == 1
+        assert db.get(AppCatalog, app_id) is None

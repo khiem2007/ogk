@@ -83,6 +83,51 @@ def auth_headers() -> dict[str, str]:
     return {"Authorization": f"Bearer {ACCESS_TOKEN}"}
 
 
+def test_observed_executable_is_named_deduplicated_and_scoped_to_family(sync_api):
+    from server.app.models.entities import AppCatalog
+    from server.app.api.reports import _build_report
+    client, sessions = sync_api
+    event = usage_event(str(uuid4()))
+    event['payload'].update(executable_name='NOTEPAD.EXE', category='education')
+    for _ in range(2):
+        response = client.post('/api/v1/agent/events/batch', headers=auth_headers(), json={'events': [event]})
+        assert response.status_code == 200
+    with sessions() as db:
+        catalog = db.query(AppCatalog).one()
+        assert catalog.owner_id == PARENT_ID
+        assert catalog.display_name == 'notepad.exe'
+        assert catalog.normalized_path is None
+        assert catalog.category == 'other'  # Agent cannot assign trusted policy categories.
+        assert db.query(UsageInterval).count() == 1
+        report = _build_report(db, db.get(Device, DEVICE_ID), db.get(Child, CHILD_ID), datetime(2026, 11, 27), datetime(2026, 11, 28))
+        assert report['top_10_apps'] == [{'app': 'notepad.exe', 'category': 'other', 'seconds': 60}]
+
+
+@pytest.mark.parametrize('name', [r'C:\Users\Child\secret.exe', '../secret.exe', 'Document title', 'a\n.exe', '', None])
+def test_usage_rejects_private_paths_and_invalid_executable_names(sync_api, name):
+    client, sessions = sync_api
+    event = usage_event(str(uuid4()))
+    event['payload']['executable_name'] = name
+    response = client.post('/api/v1/agent/events/batch', headers=auth_headers(), json={'events': [event]})
+    assert response.status_code == 422
+    with sessions() as db:
+        assert db.query(UsageInterval).count() == 0
+
+
+def test_usage_cannot_reference_other_family_app(sync_api):
+    from server.app.models.entities import AppCatalog
+    client, sessions = sync_api
+    app_id, owner_id = str(uuid4()), str(uuid4())
+    with sessions() as db:
+        db.add(User(id=owner_id, email='other@example.test', password_hash='hash', role='parent', created_at=utc_now()))
+        db.flush()
+        db.add(AppCatalog(id=app_id, owner_id=owner_id, display_name='Secret app', normalized_exe_name='secret.exe', category='other'))
+        db.commit()
+    event = usage_event(str(uuid4()))
+    event['payload']['app_id'] = app_id
+    assert client.post('/api/v1/agent/events/batch', headers=auth_headers(), json={'events': [event]}).status_code == 422
+
+
 def usage_event(event_id: str) -> dict[str, object]:
     return {
         "schema_version": 1,

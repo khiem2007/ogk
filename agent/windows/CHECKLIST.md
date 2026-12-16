@@ -1,4 +1,6 @@
-# Checklist Windows — nghiệm thu toàn hệ thống
+# Checklist tích hợp trên Windows
+
+Checklist tập trung vào tác động thật trên máy trẻ. TV2 chủ trì môi trường Windows; TV1 đối chiếu API, ACK và DNS resolver; TV3 đối chiếu Tray, Dashboard và thông báo cho người dùng. Các ca Backend/giao diện đầy đủ nằm trong [hướng dẫn triển khai toàn hệ thống](DEPLOYMENT.md).
 
 Ghi mỗi ca: commit, Windows build, account/SID, adapter, steps, expected, actual,
 pass/fail/blocked, link evidence. Chỉ dùng VM lab và app thử nghiệm không chứa dữ liệu cần lưu.
@@ -29,7 +31,7 @@ B05 service/helper/IPC/app enforcement đã chạy riêng trên VM; xem [bằng 
 - [ ] [M5] Hai outage 10 phút và đối chiếu backlog sau reconnect; chiến dịch đã thất bại, cần chạy lại sau stability probe. Service kill/recovery riêng đã quan sát 52,363s trên bản cũ.
 - [x] [M6] Thật sự lùi UTC 3h, không cộng usage khi suspect, có CLOCK_SUSPECT event; khôi phục/đối chiếu server.
 
-Kết quả hiện tại và hash binary: [bàn giao TV2](../../docs/evidence/TV2-handoff-2026-12-07.md).
+Kết quả và hash binary đã thử: [bàn giao Windows Agent](../../docs/evidence/TV2-handoff-2026-12-07.md). Các lỗi còn mở sau đó xem ở [tiến độ chung](../../docs/PROGRESS.md).
 Các ô có nhãn test chỉ chứng minh phạm vi unit/integration tương ứng; không thay bằng chứng hardware/network.
 
 Các ca T01–T23 đầy đủ xem PROJECT_BRIEF mục 10. Mock không thay bằng chứng Windows/network.

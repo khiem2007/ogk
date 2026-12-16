@@ -6,6 +6,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
+from contracts.telemetry import executable_basename
 
 from server.app.auth.agent import get_current_device
 from server.app.auth.security import utc_now
@@ -70,7 +71,7 @@ def _validate_payload(event: EventEnvelope) -> dict[str, Any]:
     try:
         if event.event_type == "usage.interval":
             required = {"started_at", "ended_at", "active_seconds", "telemetry_quality"}
-            if set(payload) - {"started_at", "ended_at", "active_seconds", "app_id", "category", "telemetry_quality"}:
+            if set(payload) - {"started_at", "ended_at", "active_seconds", "app_id", "executable_name", "category", "telemetry_quality"}:
                 raise ValueError
             if not required.issubset(payload):
                 raise ValueError
@@ -87,6 +88,8 @@ def _validate_payload(event: EventEnvelope) -> dict[str, Any]:
                 raise ValueError
             if payload.get("app_id") is not None:
                 payload["app_id"] = _parse_uuid(str(payload["app_id"]), "app_id")
+            if "executable_name" in payload:
+                payload["executable_name"] = executable_basename(payload["executable_name"])
             return payload
 
         if event.event_type in {"app.blocked", "domain.blocked"}:
@@ -133,6 +136,39 @@ def _db_datetime(value: datetime) -> datetime:
     if value.tzinfo is not None:
         return value.astimezone(timezone.utc).replace(tzinfo=None)
     return value
+
+
+def _resolve_usage_app(db: Session, device: Device, payload: dict) -> str | None:
+    child = db.get(Child, device.child_id)
+    name = payload.get("executable_name")
+    app_id = payload.get("app_id")
+    if app_id:
+        app = db.get(AppCatalog, app_id)
+        if app is not None:
+            if app.owner_id != child.owner_id:
+                raise HTTPException(status_code=422, detail="APP_ID_INVALID")
+            return app.id
+        current = get_current_policy(db, device_id=device.id)
+        rules = json.loads(current.document_json)["policy"].get("apps", []) if current else []
+        rule = next((item for item in rules if item["app_id"] == app_id), None)
+        if rule is None:
+            raise HTTPException(status_code=422, detail="APP_ID_INVALID")
+        name = executable_basename(rule["executable_name"])
+        category = rule.get("category", "other")
+    elif name:
+        # The server assigns identity within the family, never from a supplied
+        # owner ID. Observing an app does not authorize it in any policy.
+        app_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"ogk-observed-app:{child.owner_id}:{name}"))
+        app = db.get(AppCatalog, app_id)
+        if app is not None:
+            return app.id
+        category = "other"
+    else:
+        return None
+    db.add(AppCatalog(id=app_id, owner_id=child.owner_id, display_name=name,
+                      normalized_exe_name=name, category=category))
+    db.flush()
+    return app_id
 
 
 @router.post("/agent/heartbeat", response_model=HeartbeatResponse)
@@ -188,16 +224,7 @@ def ingest_event_batch(
             continue
 
         if event.event_type == "usage.interval":
-            app_id = normalized.get("app_id")
-            if app_id is not None:
-                app = (
-                    db.query(AppCatalog)
-                    .join(Child, Child.owner_id == AppCatalog.owner_id)
-                    .filter(AppCatalog.id == app_id, Child.id == device.child_id)
-                    .first()
-                )
-                if app is None:
-                    raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="APP_ID_INVALID")
+            app_id = _resolve_usage_app(db, device, normalized)
             started = datetime.fromisoformat(str(normalized["started_at"]).replace("Z", "+00:00"))
             ended = datetime.fromisoformat(str(normalized["ended_at"]).replace("Z", "+00:00"))
             db.add(UsageInterval(
@@ -207,7 +234,7 @@ def ingest_event_batch(
                 start_utc=_db_datetime(started),
                 end_utc=_db_datetime(ended),
                 active_seconds=int(normalized["active_seconds"]),
-                app_id=normalized.get("app_id"),
+                app_id=app_id,
                 sequence=event.sequence,
                 boot_id=event.boot_id,
             ))

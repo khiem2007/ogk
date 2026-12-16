@@ -1,4 +1,6 @@
-# Nội dung cốt lõi tuần 1 — Thành viên 2
+# Ghi chú tuần 1 — Core và tích hợp Windows
+
+Đây là tài liệu chuyên sâu B01–B02, giữ lại từ đợt chuẩn bị của Thành viên 2. Phần chuẩn bị Backend/contracts và Dashboard/UX của hai thành viên còn lại được tổng hợp tại [khởi động nhóm](KHOI_DONG_NHOM.md). Các checklist bên dưới phản ánh kế hoạch tuần đầu; trạng thái hiện tại xem ở [tiến độ](PROGRESS.md).
 
 OpenGuard Kids (OGK) · Tuần 1: **26/10–01/11/2026** · Soạn ngày 31/10/2026.
 
@@ -6,9 +8,9 @@ OpenGuard Kids (OGK) · Tuần 1: **26/10–01/11/2026** · Soạn ngày 31/10/2
 
 Tài liệu học và chuẩn bị cho **B01–B02**, dựa trên [phân công](PHAN_CONG.md), [kiến trúc](ARCHITECTURE.md), [brief](PROJECT_BRIEF.md) và [các quyết định cần chốt](DECISIONS.md). Checklist bên dưới là việc cần chuẩn bị, không xác nhận đã triển khai hoặc kiểm thử.
 
-## 1. Mục tiêu và phạm vi của bạn
+## 1. Mục tiêu phần core và Windows
 
-Bạn phụ trách phần logic và tích hợp Windows của agent: đánh giá chính sách, tính thời gian, service/helper, đồng bộ và cấu hình DNS. Tuần 1 tập trung chứng minh các cơ chế Windows và thiết kế nền tảng core.
+Phần core và Windows gồm đánh giá chính sách, tính thời gian, Service/helper, đồng bộ và cấu hình DNS. Tuần 1 tập trung kiểm chứng cơ chế Windows và thiết kế nền tảng core; Backend cung cấp contract/fixture, còn Dashboard/Tray cùng thống nhất các trạng thái cần hiển thị.
 
 | Mã | Lịch theo kế hoạch | Đầu ra cần chuẩn bị |
 |---|---|---|

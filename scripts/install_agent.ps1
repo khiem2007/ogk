@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)] [string]$AgentDirectory,
     [Parameter(Mandatory)] [string]$ChildAccount,
-    [Parameter(Mandatory)] [string]$NetworkConfig
+    [Parameter(Mandatory)] [string]$NetworkConfig,
+    [switch]$AutoDetectDns
 )
 $ErrorActionPreference='Stop'
 $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
@@ -16,6 +17,11 @@ if (-not $sid.StartsWith('S-1-5-21-')) { throw 'A standard Child user is require
 if (@(Get-LocalGroupMember -SID 'S-1-5-32-544' | Where-Object { $_.SID.Value -eq $sid }).Count) { throw 'Child cannot be an administrator.' }
 $network=Get-Content -LiteralPath $NetworkConfig -Raw | ConvertFrom-Json
 if (-not $network.server.url -or -not $network.server.pins -or -not $network.server.policy_keys) { throw 'HTTPS origin, pins and policy verification keys are required.' }
+if ($AutoDetectDns) {
+    $detectedDns = & (Join-Path $PSScriptRoot 'detect_dns.ps1')
+    $network | Add-Member -NotePropertyName dns -NotePropertyValue $detectedDns -Force
+    Write-Output ('DNS adapter: '+$detectedDns.adapter_guids[0]+'; upstream: '+$detectedDns.upstream)
+}
 New-Item -ItemType Directory -Path $install,$state -Force | Out-Null
 & icacls.exe $state /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
 if ($LASTEXITCODE) { throw 'State ACL failed' }
@@ -27,7 +33,7 @@ if ($network.server.ca_bundle) {
     Copy-Item -LiteralPath $network.server.ca_bundle -Destination $ca
     $network.server.ca_bundle=$ca
 }
-$config=@{ child_sid=$sid; timezone='Asia/Bangkok'; app_rules=@(); server=$network.server; dns=$network.dns }
+$config=@{ child_sid=$sid; timezone='Asia/Ho_Chi_Minh'; app_rules=@(); server=$network.server; dns=$network.dns }
 $config | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath (Join-Path $state 'config.json') -Encoding UTF8
 $executable=Join-Path $install 'bin\OpenGuardKids.exe'
 New-Service -Name OpenGuardKidsB05 -DisplayName 'OpenGuard Kids Windows Agent' -BinaryPathName ('"'+$executable+'" service') -StartupType Automatic | Out-Null

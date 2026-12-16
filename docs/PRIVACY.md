@@ -1,6 +1,8 @@
 # Quyền riêng tư và tối thiểu dữ liệu
 
-Trạng thái: **đã đồng bộ với schema thực tế A01–A12 & C01–C10 ngày 03/12/2026** (retention 90 ngày, redaction audit, NT2 Tray IPC guard và nút xóa dữ liệu 2 bước đã được kiểm thử tự động trên server + Live API E2E; phần xóa cache cục bộ trên Windows Service thật còn chờ nghiệm thu VM B05–B10).
+Tài liệu áp dụng cho cả Backend, Agent và Dashboard/Tray. Backend kiểm soát quyền truy cập, retention và audit; Agent giới hạn dữ liệu thu thập và bảo vệ cache/token; giao diện giải thích cho phụ huynh và trẻ biết dữ liệu được sử dụng thế nào.
+
+Kiểm thử server và E2E ngày 03/12 đã bao phủ retention, audit redaction và luồng xóa dữ liệu. [Bản ghi Windows 07/12](evidence/TV2-handoff-2026-12-07.md) bổ sung quan sát xóa bảng local và credential trong lượt thử lifecycle. Mỗi kết quả gắn với bản đã thử; các lỗi ổn định và ca cần chạy lại được ghi tại [PROGRESS.md](PROGRESS.md).
 
 OpenGuard Kids là công cụ đồng hành minh bạch, không phải phần mềm theo dõi lén. Không thu thập URL đầy đủ, tiêu đề cửa sổ, nội dung gõ phím, tin nhắn/email/tài liệu, ảnh chụp màn hình, webcam hoặc nội dung trang.
 
@@ -9,7 +11,7 @@ OpenGuard Kids là công cụ đồng hành minh bạch, không phải phần m�
 | Dữ liệu | Mục đích | Nơi lưu | Thời hạn | Người được xem |
 |---|---|---|---|---|
 | `device_id`, `child_id` | Gắn sự kiện/chính sách đúng thiết bị và hồ sơ | Server; cache agent | Khi thiết bị còn ghép; xóa khi phụ huynh xóa | Parent sở hữu, child-view của chính hồ sơ, admin có audit hợp pháp |
-| Tên ứng dụng + SHA-256 executable | Nhận diện app, áp rule và tổng hợp thời lượng | Server + agent policy/cache | 90 ngày cho dữ liệu sử dụng; rule đến khi bị xóa | Parent, child-view cùng hồ sơ; agent đúng thiết bị |
+| Tên file ứng dụng (basename, không đường dẫn) + SHA-256 khi có rule | Nhận diện app, áp rule và tổng hợp thời lượng | Server + agent policy/cache | Usage 90 ngày; tên app quan sát được xóa khi không còn usage hoặc rule hiện hành tham chiếu; rule đến khi được xóa | Parent, child-view cùng hồ sơ; agent đúng thiết bị |
 | Tên miền cấp hai/category | Áp rule DNS và báo cáo tối thiểu | Server + agent | 90 ngày; không lưu URL/path/query history | Parent và child-view cùng hồ sơ |
 | Thời lượng + timestamp UTC | Quota, báo cáo ngày/tuần, audit sai lệch | Server + checkpoint agent | 90 ngày; auto-delete | Parent và child-view cùng hồ sơ |
 | Event type + `policy_id`/reason | Giải thích block, dedup và audit | Server + outbox agent | 90 ngày | Parent, child-view; admin theo quyền |

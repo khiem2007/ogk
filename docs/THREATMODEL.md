@@ -1,6 +1,8 @@
 # Threat model OpenGuard Kids
 
-Trạng thái: **đã cập nhật theo kiểm chứng tự động A01–A12, B02–B09 core và C01–C10 ngày 03/12/2026** (các mục Windows VM ACL/DPAPI và Docker/Nginx live giữ nguyên trạng thái chưa đánh dấu cho tới khi nghiệm thu lab).
+Mô hình đe dọa bao phủ Backend/API, Windows Agent/IPC/DNS và Dashboard/Tray. TV1 đối chiếu xác thực, ownership và dữ liệu; TV2 đối chiếu quyền Windows, credential và thực thi; TV3 đối chiếu tính minh bạch và các luồng giao diện.
+
+Checklist dưới đây lưu phạm vi review ngày 03/12/2026. Kết quả Windows bổ sung ngày 06–08/12 nằm trong [bằng chứng kiểm thử](evidence/README.md); các ca chưa đạt hoặc cần chạy lại xem ở [tiến độ](PROGRESS.md). Docker/Nginx thực tế vẫn chưa được nghiệm thu.
 
 Tài sản cần bảo vệ: danh tính gia đình/trẻ, device secret, policy, usage metadata, audit log, lệnh khẩn, DNS gốc và ranh giới quyền giữa parent/child/admin/LocalSystem.
 
@@ -43,4 +45,4 @@ Deployment must keep the Nginx private key and server signing key outside source
 - Agent command notifications now authenticate with a bearer header; access tokens in WebSocket query strings are rejected. Nginx access logs omit query strings and request metadata that could contain sensitive browsing context; Uvicorn access logging is disabled.
 - Nginx overwrites `X-Forwarded-For` with the connecting peer address because login rate limiting consumes the forwarded address. This is safe for the current Compose topology where Nginx is the public entry point.
 - Backend tests cover ownership/CSRF, enrollment replay/expiry, event deduplication, request/grant idempotency, command expiry and ACK replay. See [A12 backend review evidence](evidence/A12-backend-review.md) for exact commands, results, and remaining validation gaps.
-- Static configuration checks passed, but live Compose/Nginx/TLS verification was unavailable because Docker and the Windows lab were unavailable. The agent HTTPS pinning transport remains independently tested and is not yet integrated into business sync call sites.
+- At the A12 review, static configuration checks passed while live Compose/Nginx/TLS and Windows integration were still pending. HTTPS pinning has since been connected to Agent sync; see the [Windows handoff](evidence/TV2-handoff-2026-12-07.md) for the later lab scope and [current progress](PROGRESS.md) for unresolved recovery issues. Live Compose/Nginx acceptance remains open.

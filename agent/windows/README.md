@@ -1,8 +1,6 @@
 # agent/windows
 
-Phụ trách: **TV2**.
-
-LocalSystem service, helper đúng SID/session, named pipe ACL, process enforcement, phục hồi helper và adapter DNS.
+Phần tích hợp Windows do TV2 phụ trách, nối core và đồng bộ với Backend của TV1, Tray của TV3 và DNS resolver dùng chung. Service chạy bằng LocalSystem; helper chạy trong đúng phiên trẻ và trao đổi qua Named Pipe có kiểm soát quyền.
 
 `dns_adapter.py` cung cấp biên giao dịch DNS: preflight, backup, apply, xác minh, rollback và restore theo adapter GUID. `dns_driver.py` bổ sung driver PowerShell thật, kiểm tra proxy UDP/TCP qua IPv4/IPv6 và nguồn DHCP/static. Apply/restore DHCP và static đã chạy trong VM; `dns_lifecycle.py` nối giao dịch này vào service, phục hồi backup sau crash và chỉ xác nhận policy sau khi DNS/cache sẵn sàng. `scripts/windows_dns_lab.py` giữ file phục hồi khi có lỗi.
 

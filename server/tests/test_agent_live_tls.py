@@ -61,7 +61,7 @@ def live_agent(enrolled_api,local_tls_server,tmp_path,monkeypatch):
         identity=DeviceIdentity(transport,vault)
         device=identity.enroll(create_code(parent,child),'TLS agent lab',None)
         policy=json.loads(Path('contracts/fixtures/policy.valid.json').read_text())['policy']
-        response=parent.put(f'/api/v1/devices/{device}/policy',json={'expected_version':0,'policy':policy})
+        response=parent.put(f'/api/v1/devices/{device}/policy',json={'expected_version':1,'policy':policy})
         assert response.status_code==200,response.text
         yield network,state,transport,identity,device,public,parent,sessions,server
     finally:
@@ -145,7 +145,7 @@ def test_background_scheduler_applies_verified_cache_without_blocking_caller(liv
         while bridge.network!='offline' and time.monotonic()<deadline:
             time.sleep(.1)
         assert bridge.network=='offline'
-        assert bridge.policy['policy_version']==1
+        assert bridge.policy['policy_version']==2
         cache_path=state/'policy.sqlite'
         assert cache_path.exists()
     finally:

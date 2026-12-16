@@ -1,6 +1,6 @@
 # agent/core
 
-Phụ trách: **TV2**.
+Core đánh giá chính sách và tính thời gian từ dữ liệu đã được kiểm tra. Module do TV2 phụ trách, dùng policy contract chung với Backend và trả trạng thái/lý do để Tray hiển thị.
 
 Thư mục này chứa logic Python thuần, không import Windows API:
 

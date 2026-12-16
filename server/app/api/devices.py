@@ -17,9 +17,12 @@ from server.app.auth.security import (
     utc_now,
 )
 from server.app.db.session import get_db_session
+from server.app.services.policy import (get_current_policy, parse_policy_document,
+    create_policy_snapshot, initial_policy, load_signing_material)
 from server.app.models.entities import (
     AuditLog,
     Child,
+    Command,
     Device,
     DeviceAuthCredential,
     DeviceRefreshToken,
@@ -74,6 +77,10 @@ class DeviceSummary(BaseModel):
     name: str
     last_seen_at: str | None
     revoked: bool
+    windows_sid: str | None
+    server_policy_version: int
+    applied_policy_version: int | None
+    manual_lock: bool
 
 
 def _client_ip(request: Request) -> str:
@@ -313,6 +320,15 @@ def enroll_device(
         ),
     ])
     db.flush()
+    if get_current_policy(db, device_id=device.id) is None:
+        try:
+            key_id, private_key = load_signing_material()
+        except ValueError as exc:
+            # The enrollment code and credentials roll back with this request.
+            raise HTTPException(status_code=503, detail="POLICY_SIGNING_UNAVAILABLE") from exc
+        create_policy_snapshot(db, device=device, created_by=child.owner_id,
+            expected_version=0, policy=initial_policy(child.timezone),
+            key_id=key_id, private_key=private_key, acquire_write_lock=False)
     _audit(
         db,
         actor_user_id=code_record.owner_id,
@@ -409,16 +425,32 @@ def list_devices(
         rows = db.query(Device).all()
     else:
         rows = db.query(Device).join(Child, Child.id == Device.child_id).filter(Child.owner_id == user.id).all()
-    return [
-        DeviceSummary(
+    summaries = []
+    for device in rows:
+        current = get_current_policy(db, device_id=device.id)
+        policy = parse_policy_document(current.document_json)["policy"] if current else {}
+        manual_lock = bool(policy.get("manual_lock", False))
+        latest_command = db.query(Command).filter(
+            Command.device_id == device.id,
+            Command.type.in_(["LOCK_SESSION", "CLEAR_MANUAL_LOCK"]),
+            Command.status == "executed",
+            Command.resolved_at.is_not(None),
+            *([Command.resolved_at >= current.created_at] if current else []),
+        ).order_by(Command.resolved_at.desc(), Command.issued_at.desc()).first()
+        if latest_command:
+            manual_lock = latest_command.type == "LOCK_SESSION"
+        summaries.append(DeviceSummary(
             id=device.id,
             child_id=device.child_id,
             name=device.name,
             last_seen_at=device.last_seen_at.isoformat() + "Z" if device.last_seen_at else None,
             revoked=device.revoked_at is not None,
-        )
-        for device in rows
-    ]
+            windows_sid=device.windows_sid,
+            server_policy_version=current.version if current else 0,
+            applied_policy_version=device.applied_policy_version,
+            manual_lock=manual_lock,
+        ))
+    return summaries
 
 
 @router.post("/devices/{device_id}/revoke", status_code=status.HTTP_204_NO_CONTENT)

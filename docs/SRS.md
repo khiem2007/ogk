@@ -1,7 +1,7 @@
 # SRS — OpenGuard Kids (OGK)
 
-**Mã công việc:** TV1-A01
-**Trạng thái:** đề xuất để TV2/TV3 review; chưa phải mô tả implementation.
+**Phạm vi:** yêu cầu chung cho Backend, Windows Agent, Dashboard và Tray; khởi tạo từ công việc A01.
+**Review:** TV1 phụ trách đặc tả/API, TV2 đối chiếu khả năng thực thi trên Windows, TV3 đối chiếu luồng sử dụng. Xác nhận review contract còn mở; kết quả triển khai xem trong [PROGRESS.md](PROGRESS.md).
 **Nguồn:** [PROJECT_BRIEF.md](PROJECT_BRIEF.md), 9 prototype được liệt kê tại [reference/README.md](reference/README.md).
 
 ## 1. Mục đích và phạm vi
@@ -118,4 +118,4 @@ sequenceDiagram
 - **TV3 review:** parent/device auth states, request/grant UI, server/applied version, queued/delivered/executed labels, error envelope và fixture flow.
 - **TV1:** giữ API/ownership/transaction/dedup consistency, tổng hợp feedback vào contract v1 trước khi server implementation.
 
-Đầu việc A01 dừng ở đặc tả/schema/fixture; chưa triển khai auth, migration, API runtime, core, agent, dashboard hay Windows behavior. Trạng thái test/evidence được ghi trong [PROGRESS.md](PROGRESS.md).
+Đầu ra của A01 là đặc tả/schema/fixture dùng chung. Backend, Agent và Dashboard/Tray đã được triển khai qua các đầu việc tiếp theo; trạng thái từng phần và bằng chứng nghiệm thu được ghi trong [PROGRESS.md](PROGRESS.md).

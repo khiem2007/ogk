@@ -1,7 +1,7 @@
 # dashboard/src/components
 
-Phụ trách: **TV3**.
+Các thành phần giao diện dùng lại, do TV3 phụ trách. `StatusBadges.tsx` hiển thị trạng thái kết nối, yêu cầu và lệnh từ dữ liệu Backend/Agent.
 
-Sidebar, selector trẻ/thiết bị, card, trạng thái loading/empty/error/offline/degraded.
+Nhãn cần thể hiện đúng ý nghĩa: `offline` là mất liên lạc, `degraded` là thiếu tín hiệu; `delivered` chưa có nghĩa lệnh đã thực thi. Layout và bộ chọn trẻ/thiết bị hiện nằm trong `App.tsx`.
 
-Trạng thái: đã tạo cấu trúc; chưa triển khai chức năng. Xem [bảng phân công](../../../docs/PHAN_CONG.md).
+Xem [kế hoạch UI/UX](../../../docs/UI_UX_TEST_PLAN.md) và [API](../../../docs/API.md).

@@ -140,6 +140,17 @@ class Runtime:
         except queue.Full:
             pass  # Notification pressure must never delay a DNS block reply.
 
+    def dns_filtering_active(self):
+        with self.broker.lock:
+            return bool(
+                self.session is not None and self.session == self.broker.session_id
+                and self.broker.fresh() and self.broker.sample['session_active']
+                and not self.broker.sample['sleeping']
+                # DNS listeners call this on their own threads. The bridge's
+                # in-memory flag avoids accessing the service-owned SQLite connection.
+                and not (self.coordinator and self.coordinator.bridge.deleted)
+            )
+
     def publish_domain_notices(self):
         for _ in range(16):
             try:
@@ -250,7 +261,8 @@ class Runtime:
         if self.config.get('dns',{}).get('enabled'):
             from agent.windows.dns_lifecycle import DNSLifecycle
             self.dns=DNSLifecycle(self.config['dns'],self.state/'dns-backups',
-                lambda:self.coordinator.policy if self.coordinator else None,self.domain_blocked)
+                lambda:self.coordinator.policy if self.coordinator else None,self.domain_blocked,
+                filtering_source=self.dns_filtering_active)
             if any((self.state/'dns-backups').glob('*.json')):
                 self.dns.recover()
         if self.coordinator:

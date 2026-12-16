@@ -1,10 +1,10 @@
 # OpenGuard Kids — triển khai và kiểm thử toàn hệ thống
 
-**Cập nhật 11/12/2026.** Tài liệu này bao phủ Backend/SQLite/API/DNS resolver (TV1), Windows Agent/sync/DNS adapter (TV2), Dashboard/Tray (TV3). Giữ đường dẫn cũ để các liên kết hiện có tiếp tục hoạt động. Dùng PowerShell; các lệnh bắt đầu ở thư mục gốc repository, trừ khi ghi khác.
+**Cập nhật 15/12/2026.** Tài liệu này bao phủ Backend/SQLite/API/DNS resolver (TV1), Windows Agent/sync/DNS adapter (TV2), Dashboard/Tray (TV3). Giữ đường dẫn cũ để các liên kết hiện có tiếp tục hoạt động. Dùng PowerShell; các lệnh bắt đầu ở thư mục gốc repository, trừ khi ghi khác.
 
 Đây là **hướng dẫn chạy và tiêu chí kiểm tra**, không phải xác nhận hệ thống đã ổn định. Evidence gần nhất 08/12 ghi 278 regression tests đạt nhưng campaign dài thất bại khi mất NIC (`Missing service telemetry`), helper thay PID và VM có UTC/QPC lệch đáng kể. Usage một giờ/M5, native grace/fallback, S3 và reboot không giám sát chưa chốt. Xem [checklist Windows](CHECKLIST.md), [tiến độ](../../docs/PROGRESS.md), [chẩn đoán clock/profile](../../docs/evidence/TV2-clock-and-profile-findings-2026-12-08.md).
 
-Đọc theo thứ tự: phần mềm (2) → Demo (3) → backend/tài khoản/HTTPS (4) → Agent/policy/DNS (5) → vận hành/khôi phục (6) → test tự động (7) → 32 ca nghiệm thu (8) → ổn định (9). Mục 10 phân biệt Docker server; phần cuối giữ chi tiết Agent/harness TV2 cũ.
+Đọc theo thứ tự: phần mềm (2) → Demo (3) → backend/tài khoản/HTTPS (4) → Agent/policy/DNS (5) → vận hành/khôi phục (6) → test tự động (7) → 32 ca nghiệm thu (8) → ổn định (9). Mục 10 trình bày triển khai server bằng Docker; phần cuối giữ hướng dẫn chi tiết cho Agent và bộ script kiểm thử Windows.
 
 ## 1. Chọn cách chạy và mô hình máy
 
@@ -12,11 +12,11 @@
 |---|---|---|---|
 | A — Demo | Dashboard + fixture trong trình duyệt | Không cần | UI và thao tác mô phỏng; không khóa máy/chặn web thật |
 | B — Toàn hệ thống lab | Dashboard API thật → Backend HTTPS/SQLite → service/helper/Tray; DNS bật riêng | Không bắt buộc cho chạy thủ công; nên dùng máy Windows lab/VM riêng | Enrollment, policy, usage, request/command và DNS thật |
-| C — Docker/Nginx | Backend/SQLite/HTTPS proxy | Cần Docker, không bắt buộc VM Windows | Hạ tầng server; Compose hiện chưa phục vụ Dashboard |
+| C — Docker/Nginx | Backend/SQLite/HTTPS proxy | Cần Docker, không bắt buộc VM Windows | Backend và Dashboard cùng origin; Windows Agent cài riêng |
 
 Quy trình B dưới đây chạy **trên một máy Windows lab**, với Parent quản trị và Child Standard. Backend/Vite chạy trong phiên Parent, vẫn mở khi **Switch user** sang Child; không Sign out Parent. Đây là mô hình test tích hợp một máy, không phải cấu hình LAN có sẵn. `localhost`/`127.0.0.1` luôn chỉ máy hiện tại; nếu server khác máy, cần đổi bind/origin, hostname/SAN, CA/pin, firewall và proxy theo server thật.
 
-Harness tự động TV2 yêu cầu **VM VirtualBox chuyên dụng đã cấu hình**. Không chạy harness đó như một lệnh mở app trên máy cá nhân hoặc lab vừa tạo ở mục 4.
+Bộ script kiểm thử Windows tự động yêu cầu **VM VirtualBox chuyên dụng đã cấu hình**. Không chạy các script đó như một lệnh mở app trên máy cá nhân hoặc lab vừa tạo ở mục 4.
 
 ## 2. Phần mềm cần cài thêm
 
@@ -27,7 +27,7 @@ Harness tự động TV2 yêu cầu **VM VirtualBox chuyên dụng đã cấu h�
 | [Node.js LTS và npm](https://nodejs.org/en/download/) | Chạy/build Dashboard | Dự án yêu cầu Node ≥20; chọn LTS còn hỗ trợ; kiểm tra `node --version`, `npm.cmd --version` |
 | PowerShell và Edge/Chrome/Firefox | Chạy lệnh và truy cập UI | Dùng `npm.cmd`/`npx.cmd` để tránh lỗi chặn npm.ps1 |
 | Git | Chỉ cần nếu clone source | Có repository/ZIP source rồi thì không bắt buộc để mở app |
-| [VirtualBox](https://www.oracle.com/virtualization/technologies/vm/downloads/virtualbox-downloads.html) + Windows guest | Tùy chọn cho B thủ công; bắt buộc với harness TV2 | Guest phải đủ cấu hình Windows, snapshot trước test; Guest Additions nếu dùng shared folder |
+| [VirtualBox](https://www.oracle.com/virtualization/technologies/vm/downloads/virtualbox-downloads.html) + Windows guest | Tùy chọn cho B thủ công; bắt buộc với bộ script kiểm thử Windows tự động | Guest phải đủ cấu hình Windows, snapshot trước test; Guest Additions nếu dùng shared folder |
 | Firefox của Playwright | Chỉ cho E2E tự động | `npx.cmd playwright install firefox` |
 | Docker Engine/Desktop có Compose | Chỉ cho C | Không cần cho A/B |
 | Wireshark | Tùy chọn để thu evidence M1 | Không phải dependency chạy ứng dụng |
@@ -60,6 +60,17 @@ npm.cmd run dev
 
 Giữ terminal mở. Truy cập `http://127.0.0.1:5173` (hoặc cổng Vite in ra), bấm **Vào vai trò Phụ huynh (Demo)**. Chọn Bé An/PC-Phòng-học; thử lịch, quota, yêu cầu, lệnh qua nút mô phỏng vòng đời, báo cáo. Đăng xuất, vào **Trẻ xem** để thử quyền đọc. Dữ liệu fixture không phải usage máy hiện tại; không tính Demo là nghiệm thu Agent. Dừng bằng Ctrl+C.
 
+### 3.3. Các lệnh chạy gọn
+
+- **Demo:** mở [run_demo.bat](../../run_demo.bat), rồi truy cập địa chỉ localhost được in ra. Không cài Agent hoặc thay DNS.
+- **Lab:** Parent Admin chạy `.\scripts\quick_start_lab.ps1`. Script tạo venv riêng trong `runtime/lab-venv`, cài dependency backend, build Dashboard chế độ API, tạo lab mới nếu chưa có và chạy HTTPS tại `https://127.0.0.1:8443`. Lab cũ giữ nguyên DB/key/tài khoản. Dừng server bằng Ctrl+C.
+- **Agent đã build:** `.\scripts\quick_install_agent.ps1 -ChildAccount Child`. Thêm `-EnableDns` khi muốn tự nhận diện adapter vật lý và upstream DNS; nếu nhiều adapter cùng hoạt động, dùng cấu hình thủ công ở mục 5.6. Script hỏi mã enrollment rồi khởi động service.
+- **Gỡ Agent:** `.\scripts\quick_cleanup.ps1` khôi phục DNS rồi gọi uninstaller. Thêm `-PurgeAgentData` để xóa state Agent. DB/key/tài khoản lab vẫn được giữ; dừng terminal server/Demo riêng bằng Ctrl+C.
+
+Với giao diện HTTPS phục vụ trực tiếp, chỉ mở sau khi trình duyệt lab tin cậy `ca.pem`. Có thể import CA vào **Current User → Trusted Root Certification Authorities** của tài khoản lab, ghi lại thumbprint để gỡ đúng CA khi kết thúc. Không bỏ qua cảnh báo chứng chỉ. Nếu không muốn thêm CA vào kho trình duyệt, dùng Vite proxy ở mục 4.5.
+
+Nếu tạo môi trường bằng uv, dùng `uv venv --seed --python 3.13 .venv-lab`; build Agent cần pip. Với PowerShell chặn script đã kiểm tra, dùng `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` trong terminal lab hiện tại.
+
 ## 4. Tạo backend, tài khoản và HTTPS lab (B)
 
 ### 4.1. Chuẩn bị tài khoản Windows
@@ -83,96 +94,18 @@ Nếu `.venv` cũ là PyPy, không ghi đè nó: dừng chương trình đang d�
 
 ### 4.3. Khởi tạo lab mới — Parent Admin, chỉ một lần
 
-Tạo lab tách source, ACL chỉ SYSTEM/Administrators. Đoạn dưới tạo CA/cert riêng 30 ngày cho localhost/loopback, key Ed25519, pepper, migration SQLite, một Parent, một child-view và hồ sơ Child Lab. Không cài service, không cấp device, không thay DNS. Chỉ chạy trên thư mục lab mới; không xóa lab cũ để ép chạy lại.
+[init_project_lab.py](../../scripts/init_project_lab.py) tạo CA/cert riêng 30 ngày cho localhost/loopback, khóa Ed25519, pepper, SQLite, tài khoản Parent/child-view và hồ sơ Child Lab. Script không cài service hay thay DNS, và từ chối ghi đè thư mục đã có dữ liệu.
 
 ```powershell
 Set-Location -LiteralPath $repo
 $lab = Join-Path $env:ProgramData 'OpenGuardKidsProjectLab'
-if (Test-Path -LiteralPath $lab) { throw 'Lab da ton tai: dung muc 6 de chay lai, khong tao lai key/DB.' }
+if (Test-Path -LiteralPath $lab) { throw 'Lab da ton tai: dung muc 6 de chay lai.' }
 New-Item -ItemType Directory -Path $lab | Out-Null
 icacls.exe $lab /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F'
 if ($LASTEXITCODE) { throw 'Khong thiet lap duoc ACL lab' }
 $env:OGK_LAB_DIR = $lab
-@'
-import base64, ipaddress, json, os, secrets
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
-from uuid import uuid4
-from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ed25519, rsa
-from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
-
-lab = Path(os.environ['OGK_LAB_DIR']).resolve()
-if any(lab.iterdir()):
-    raise SystemExit('Lab must be empty; existing material was not changed.')
-now = datetime.now(timezone.utc)
-ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-leaf_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'OGK Project Lab CA')])
-ca = (x509.CertificateBuilder().subject_name(ca_name).issuer_name(ca_name)
-      .public_key(ca_key.public_key()).serial_number(x509.random_serial_number())
-      .not_valid_before(now-timedelta(minutes=5)).not_valid_after(now+timedelta(days=30))
-      .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
-      .add_extension(x509.KeyUsage(False,False,False,False,False,True,True,None,None), critical=True)
-      .add_extension(x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key()), critical=False)
-      .sign(ca_key, hashes.SHA256()))
-leaf = (x509.CertificateBuilder()
-        .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'localhost')]))
-        .issuer_name(ca_name).public_key(leaf_key.public_key())
-        .serial_number(x509.random_serial_number())
-        .not_valid_before(now-timedelta(minutes=5)).not_valid_after(now+timedelta(days=30))
-        .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
-        .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), critical=False)
-        .add_extension(x509.SubjectAlternativeName([
-            x509.DNSName('localhost'), x509.IPAddress(ipaddress.ip_address('127.0.0.1')),
-            x509.IPAddress(ipaddress.ip_address('::1'))]), critical=False)
-        .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
-        .sign(ca_key, hashes.SHA256()))
-(lab/'ca.pem').write_bytes(ca.public_bytes(serialization.Encoding.PEM))
-(lab/'server.pem').write_bytes(leaf.public_bytes(serialization.Encoding.PEM))
-(lab/'server-key.pem').write_bytes(leaf_key.private_bytes(serialization.Encoding.PEM,
-    serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
-signer = ed25519.Ed25519PrivateKey.generate()
-public = base64.b64encode(signer.public_key().public_bytes_raw()).decode()
-settings = {
-    'OGK_ENV': 'development',
-    'OGK_DATABASE_URL': 'sqlite:///'+(lab/'server.db').as_posix(),
-    'OGK_ENROLLMENT_PEPPER': secrets.token_urlsafe(48),
-    'OGK_POLICY_SIGNING_KEY_ID': 'project-lab',
-    'OGK_POLICY_SIGNING_PRIVATE_KEY': base64.b64encode(signer.private_bytes_raw()).decode(),
-}
-(lab/'server.env.json').write_text(json.dumps(settings, indent=2), encoding='utf-8')
-os.environ.update(settings)
-from alembic import command
-from alembic.config import Config
-command.upgrade(Config('server/alembic.ini'), 'head')
-from server.app.auth.security import hash_password, utc_now
-from server.app.db.session import SessionLocal
-from server.app.models.entities import User, Child
-accounts = {'parent_email': 'lab-parent@ogk.local', 'parent_password': secrets.token_urlsafe(18),
-            'child_email': 'lab-child@ogk.local', 'child_password': secrets.token_urlsafe(18)}
-parent_id, child_id = str(uuid4()), str(uuid4())
-with SessionLocal() as db:
-    db.add(User(id=parent_id, email=accounts['parent_email'],
-                password_hash=hash_password(accounts['parent_password']), role='parent', created_at=utc_now()))
-    db.flush()
-    db.add(Child(id=child_id, owner_id=parent_id, display_name='Child Lab',
-                 age_band='9-11', timezone='Asia/Ho_Chi_Minh'))
-    db.flush()
-    db.add(User(id=str(uuid4()), email=accounts['child_email'], child_id=child_id,
-                password_hash=hash_password(accounts['child_password']), role='child-view', created_at=utc_now()))
-    db.commit()
-(lab/'accounts.json').write_text(json.dumps(accounts, indent=2), encoding='utf-8')
-from agent.net.https import spki_sha256_pin
-network = {'server': {'url': 'https://127.0.0.1:8443',
-           'pins': [spki_sha256_pin(leaf.public_bytes(serialization.Encoding.DER))],
-           'ca_bundle': str(lab/'ca.pem'), 'policy_keys': {'project-lab': public}},
-           'dns': {'enabled': False}}
-(lab/'network.json').write_text(json.dumps(network, indent=2), encoding='utf-8')
-print('Lab initialized. Read accounts.json locally; do not share secrets.')
-'@ | .\.venv\Scripts\python.exe -
-if ($LASTEXITCODE) { throw 'Khoi tao that bai: kiem tra loi, khong xoa DB/key cu.' }
+.\.venv\Scripts\python.exe scripts/init_project_lab.py
+if ($LASTEXITCODE) { throw 'Khoi tao that bai; giu lai file de kiem tra.' }
 ```
 
 Lấy mật khẩu ngẫu nhiên trong Parent Admin:
@@ -245,49 +178,13 @@ Get-Service OpenGuardKidsB05
 
 Nhập mã ở protected prompt, không đặt code/token vào argv. Service cần Running. Reload UI thấy device; online cập nhật theo heartbeat (thường 60s). Chưa có Child active/policy thì chưa coi measurement sẵn sàng.
 
-### 5.3. Tạo policy đầu tiên — Parent Admin
+### 5.3. Kiểm tra policy ban đầu
 
-Device mới chưa có policy sẽ trả 404 POLICY_NOT_FOUND; UI hiện chưa tự tạo snapshot đầu tiên. Chạy API sau trước khi chuyển Child, chỉ khi đúng một device lab. Policy khởi đầu: 7 ngày `00:00–23:59`, quota 8 giờ, không chặn app, rule miền thử vô hại. Interval nửa mở, tránh thử quanh phút 23:59. Không dùng fixture ID/signature cũ.
+Enrollment mới tự tạo và ký **policy v1** trong cùng transaction với device. Nếu server chưa có khóa ký hợp lệ, enrollment trả 503 và không tiêu thụ mã. Device đã có policy khi ghép lại vẫn giữ policy đó.
 
-```powershell
-Set-Location -LiteralPath $repo
-$env:OGK_LAB_DIR = Join-Path $env:ProgramData 'OpenGuardKidsProjectLab'
-@'
-import json, os, ssl
-from pathlib import Path
-import httpx
-lab = Path(os.environ['OGK_LAB_DIR'])
-accounts = json.loads((lab/'accounts.json').read_text(encoding='utf-8'))
-context = ssl.create_default_context(cafile=str(lab/'ca.pem'))
-with httpx.Client(base_url='https://127.0.0.1:8443', verify=context, trust_env=False, timeout=15) as client:
-    login = client.post('/api/v1/auth/login', json={
-        'email': accounts['parent_email'], 'password': accounts['parent_password']})
-    login.raise_for_status()
-    client.headers['X-CSRF-Token'] = login.headers['X-CSRF-Token']
-    devices = client.get('/api/v1/devices')
-    devices.raise_for_status()
-    rows = devices.json()
-    if len(rows) != 1:
-        raise SystemExit('Expected exactly one lab device; select the intended device manually.')
-    device_id = rows[0]['id']
-    existing = client.get(f'/api/v1/devices/{device_id}/policy')
-    if existing.status_code != 404:
-        existing.raise_for_status()
-        raise SystemExit('Policy already exists; it was not overwritten.')
-    policy = {'timezone': 'Asia/Ho_Chi_Minh', 'idle_threshold_seconds': 300, 'manual_lock': False,
-              'schedule': [{'day_of_week': day, 'start': '00:00', 'end': '23:59'} for day in range(7)],
-              'quotas': {'total_daily_seconds': 28800, 'category_daily_seconds': {}}, 'apps': [],
-              'domains': {'mode': 'blocklist', 'hard_block': ['blocked.example.test'],
-                          'explicit_allow': [], 'category_rules': [], 'safesearch_enabled': True}}
-    result = client.put(f'/api/v1/devices/{device_id}/policy',
-                        json={'expected_version': 0, 'policy': policy}, headers={'If-Match': '"0"'})
-    result.raise_for_status()
-    print('Initial signed policy version:', result.json()['policy_version'])
-'@ | .\.venv\Scripts\python.exe -
-if ($LASTEXITCODE) { throw 'Policy that bai: kiem tra API truoc khi chuyen Child' }
-```
+Policy ban đầu dùng múi giờ của hồ sơ trẻ, chưa giới hạn khung giờ, quota tổng 24 giờ/ngày, chưa đặt quota nhóm, chưa chặn ứng dụng/nhóm miền và chưa bật SafeSearch. Đây là cấu hình để bắt đầu ghép máy; phụ huynh cần đặt lịch, hạn mức và luật lọc phù hợp trong Dashboard.
 
-Reload UI, chọn device → **Ứng dụng & Khung giờ**: cần policy v1 có Ed25519; từ đây sửa bằng UI. Server version là đã lưu, applied version là Agent báo đã áp; không đánh đồng hai trạng thái.
+Reload UI, chọn device → **Ứng dụng & Khung giờ** hoặc **Lọc web**, sửa và lưu. Server version là phiên bản đã lưu; applied version là Agent báo đã áp. Chỉ bắt đầu ca kiểm thử luật mới khi hai phiên bản khớp nhau. Device cũ chưa từng có policy vẫn cần tạo một snapshot qua API với `expected_version: 0`; không chạy lại enrollment chỉ để thay luật.
 
 ### 5.4. Thử toàn luồng trong Child
 
@@ -312,7 +209,9 @@ Get-FileHash -LiteralPath '.\runtime\lab-dist\OGKDemo\OGKDemo.exe' -Algorithm SH
 
 ### 5.6. Bật và thử DNS sau khi luồng cơ bản đạt — Parent Admin
 
-Baseline để DNS disabled. DNS adapter áp toàn máy, không riêng Child. Ghi cấu hình trước và kiểm tra cổng:
+Khi kiểm thử DNS trên máy lab, tạm tắt WARP/VPN và Secure DNS (DoH) trong Edge/Chrome, ghi lại cấu hình để bật lại sau. Proxy DNS cục bộ không chặn được đường đi qua VPN/DoH. Có thể xóa host cache ở `edge://net-internals/#dns` hoặc `chrome://net-internals/#dns`; làm lại khi kiểm tra Child → Parent → Child, SafeSearch và allowlist.
+
+Baseline để DNS disabled. Địa chỉ DNS của adapter vẫn áp toàn máy, nhưng proxy chỉ bật luật lọc khi có telemetry còn mới từ phiên Child đang active. Khi Parent dùng máy hoặc thiếu telemetry đáng tin cậy, proxy chuyển tiếp bình thường; chuyển trạng thái sẽ xóa cache DNS của Windows. Cache riêng của trình duyệt có thể cần xóa thêm. Ghi cấu hình trước và kiểm tra cổng:
 
 ```powershell
 $lab = Join-Path $env:ProgramData 'OpenGuardKidsProjectLab'
@@ -476,7 +375,7 @@ Thứ tự chạy: **smoke 4–5 → regression 7 → clock/stability ngắn →
 
 ## 10. Docker/Nginx và triển khai ngoài lab
 
-[deploy/README.md](../../deploy/README.md) mô tả `.env`, cert hostname, Compose, SQLite volume, backup/restore và pin/key rotation. Stack hiện chỉ copy/build server + contracts; Nginx chuyển toàn bộ request tới FastAPI, **chưa host Dashboard static**. `npm run build` chỉ sinh dashboard/dist, chưa publish nó vào Compose. Muốn public toàn hệ thống cần cấu hình host frontend và route API/WebSocket cùng origin, không coi backend healthy là hoàn tất web app.
+[deploy/README.md](../../deploy/README.md) mô tả `.env`, cert hostname, Compose, SQLite volume, backup/restore và pin/key rotation. Dockerfile build Dashboard ở chế độ API rồi đưa `dist` vào image server. FastAPI phục vụ giao diện ở `/`; Nginx chuyển cả giao diện, API và WebSocket đến cùng backend. Cần build lại image sau khi sửa frontend. Việc mount static đã có kiểm thử HTTP; lượt sửa này chưa chạy Docker Compose thực tế.
 
 Không dùng CA/key/account lab cho production. Cần Parent/child-view riêng (hiện chưa có CLI bootstrap production), HTTPS/SAN/firewall đúng, secure cookies, key/pin/CA hợp lệ, retention/backup. Không phân phối server private key, DB/password/pepper sang máy Child; network.json chỉ mang CA/public policy key/pin cần thiết. Hướng dẫn localhost không tự dùng cho server LAN.
 

@@ -2,8 +2,9 @@
 
 ## Mô tả
 
-`agent/tray/` là ứng dụng PySide6 chạy trong session của trẻ, hiển thị icon trên system tray bar.
-Đây là giao diện duy nhất trẻ nhìn thấy và tương tác trực tiếp.
+`agent/tray/` là ứng dụng PySide6 chạy trong phiên Windows của trẻ, hiển thị biểu tượng ở khay hệ thống. Trẻ xem thời gian còn lại, nhận cảnh báo và gửi yêu cầu qua giao diện này; báo cáo và nhật ký còn có thể xem trên Dashboard bằng vai trò `child-view`.
+
+TV3 phụ trách Tray, phối hợp với TV2 về IPC/trạng thái Service và TV1 về luồng yêu cầu, ngoại lệ và báo cáo. Tray chuyển yêu cầu qua Service; token thiết bị và việc thực thi chính sách nằm phía Agent.
 
 ## Kiến trúc
 

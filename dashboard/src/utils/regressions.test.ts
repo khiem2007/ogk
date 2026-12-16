@@ -1,0 +1,71 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, expect, it, vi } from 'vitest';
+import { DemoOgkClient, HttpOgkClient, getLocalDateIso, getLocalMondayIso, serializePolicyForContract } from '../api/client';
+import { DOMAIN_CATALOG } from '../data/domainCatalog';
+import { OverviewPage } from '../pages/OverviewPage';
+import { formatDuration } from './validation';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+it('uses the child calendar at the UTC Sunday / local Monday boundary', async () => {
+  const now = new Date('2026-12-13T18:17:00Z');
+  expect(getLocalDateIso('Asia/Ho_Chi_Minh', now)).toBe('2026-12-14');
+  expect(getLocalMondayIso('Asia/Ho_Chi_Minh', now)).toBe('2026-12-14');
+  expect(getLocalMondayIso('America/New_York', now)).toBe('2026-12-07');
+  vi.useFakeTimers();
+  vi.setSystemTime(now);
+  const urls: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    urls.push(url);
+    return new Response(JSON.stringify({ device_id: 'd1', machine_total_seconds: 526 }));
+  }));
+  const client = new HttpOgkClient();
+  await client.getReport('d1', 'daily', 'Asia/Ho_Chi_Minh');
+  await client.getReport('d1', 'weekly', 'Asia/Ho_Chi_Minh');
+  expect(urls[0]).toContain('date=2026-12-14');
+  expect(urls[1]).toContain('week_start=2026-12-14');
+});
+
+it('fills selected category domains from the shared catalog before saving', async () => {
+  const demo = new DemoOgkClient({ startAuthenticated: true });
+  const [device] = await demo.listDevices();
+  const snapshot = await demo.getPolicy(device.id);
+  snapshot.policy.domains.category_rules = [{ category: 'social', decision: 'block', domains: [] }];
+  const serialized = serializePolicyForContract(snapshot.policy) as { domains: { category_rules: Array<{ domains: string[] }> } };
+  expect(serialized.domains.category_rules[0].domains).toEqual(DOMAIN_CATALOG.filter((entry) => entry.category === 'social').map((entry) => entry.domain));
+  expect(serialized.domains.category_rules[0].domains.length).toBeGreaterThan(0);
+  expect(DOMAIN_CATALOG.every((entry) => !entry.sourceNote.includes('?'))).toBe(true);
+});
+
+it('does not turn absent server rules into saved defaults or zero remaining time', async () => {
+  const demo = new DemoOgkClient({ startAuthenticated: true });
+  const [device] = await demo.listDevices();
+  const snapshot = await demo.getPolicy(device.id);
+  snapshot.policy.domains.category_rules = [];
+  snapshot.policy.quotas.category_daily_seconds = {};
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(url.endsWith('/policy') ? snapshot : [device]))));
+  const client = new HttpOgkClient();
+  const actual = await client.getPolicy(device.id);
+  expect(actual.policy.domains.category_rules).toEqual([]);
+  expect(actual.policy.quotas.category_daily_seconds).toEqual({});
+  expect((await client.listDevices())[0].remaining_seconds_today).toBeNull();
+});
+
+it('uses daily category usage for entertainment remaining even while viewing a weekly report', async () => {
+  const demo = new DemoOgkClient({ startAuthenticated: true });
+  const [device] = await demo.listDevices();
+  const [child] = await demo.listChildren();
+  const snapshot = await demo.getPolicy(device.id);
+  snapshot.policy.quotas.category_daily_seconds.entertainment = 3600;
+  const report = await demo.getReport(device.id, 'weekly');
+  const daily = { ...report, period: 'daily' as const, measured_total_seconds: 526, category_breakdown: [{ category: 'entertainment', seconds: 600 }] };
+  const html = renderToStaticMarkup(createElement(OverviewPage, {
+    child, device, policySnapshot: snapshot, report, dailyReport: daily, requests: [], onGoToRequests: () => {},
+  }));
+  expect(html).toContain(formatDuration(3000));
+  expect(html).toContain(formatDuration(526));
+});

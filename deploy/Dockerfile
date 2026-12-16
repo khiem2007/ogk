@@ -1,3 +1,12 @@
+FROM node:22-alpine AS dashboard
+WORKDIR /build/dashboard
+COPY dashboard/package.json dashboard/package-lock.json ./
+RUN npm ci
+COPY dashboard/ ./
+COPY contracts/data/ /build/contracts/data/
+ENV VITE_API_MODE=api
+RUN npm run build
+
 FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -14,6 +23,7 @@ RUN python -m pip install --no-cache-dir -r /app/server/requirements.txt \
 
 COPY contracts /app/contracts
 COPY server /app/server
+COPY --from=dashboard /build/dashboard/dist /app/dashboard/dist
 
 USER ogk
 EXPOSE 8000

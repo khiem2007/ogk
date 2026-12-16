@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 
 from server.app.auth.security import utc_now
+from server.app.services.app_catalog import prune_unused_apps
 from server.app.models.entities import AuditLog, Command, DeviceEvent, Grant, Request, UsageInterval
 
 RETENTION_DAYS = 90
@@ -41,6 +42,7 @@ def run_retention(db: Session, cutoff: datetime | None = None, batch_size: int =
     delete_many(Grant, Grant.valid_until, "grants")
     delete_many(Request, Request.created_at, "requests")
     delete_many(Command, Command.issued_at, "commands")
+    counts["app_catalog"] = prune_unused_apps(db)
 
     db.commit()
     return counts

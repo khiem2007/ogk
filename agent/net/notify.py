@@ -16,7 +16,9 @@ class CommandNotifications:
             raise ValueError('Invalid bearer credential')
         self.connection=transport.verified_connection()
         self.socket=self.connection.sock
-        self.socket.settimeout(15)
+        # Uvicorn sends a ping every 20s by default. Leave room for both the
+        # interval and scheduling jitter; a real stalled peer still reconnects.
+        self.socket.settimeout(60)
         self.stream=self.socket.makefile('rb')
         key=base64.b64encode(os.urandom(16)).decode()
         host=transport._host

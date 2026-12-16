@@ -1,4 +1,5 @@
 import { ConnectivityBadge } from '../components/StatusBadges';
+import { getLocalDateIso } from '../api/client';
 import type {
   ChildProfile,
   ChildRequestItem,
@@ -13,6 +14,7 @@ interface OverviewPageProps {
   device: DeviceInfo | null;
   policySnapshot: PolicySnapshotResponse | null;
   report: ReportSummary | null;
+  dailyReport: ReportSummary | null;
   requests: ChildRequestItem[];
   onGoToRequests: () => void;
 }
@@ -22,16 +24,18 @@ export function OverviewPage({
   device,
   policySnapshot,
   report,
+  dailyReport,
   requests,
   onGoToRequests,
 }: OverviewPageProps) {
   const pendingCount = requests.filter((r) => r.status === 'pending').length;
-  const totalQuota = policySnapshot?.policy.quotas.total_daily_seconds ?? 7200;
-  const entQuota = policySnapshot?.policy.quotas.category_daily_seconds.entertainment ?? 3600;
-  const todayMeasured = report?.weekly_bars[3]?.measured_seconds ?? report?.measured_total_seconds ?? 0;
-  const entRemaining = Math.max(0, Math.min(entQuota, device?.remaining_seconds_today ?? 0));
-  const usedPercent = totalQuota > 0 ? Math.min(100, Math.round((todayMeasured / totalQuota) * 100)) : 0;
-  const entPercent = entQuota > 0 ? Math.min(100, Math.round((entRemaining / entQuota) * 100)) : 0;
+  const totalQuota = policySnapshot?.policy.quotas.total_daily_seconds;
+  const entQuota = policySnapshot?.policy.quotas.category_daily_seconds.entertainment;
+  const todayMeasured = dailyReport?.measured_total_seconds ?? 0;
+  const entUsed = dailyReport?.category_breakdown?.find((item) => item.category === 'entertainment')?.seconds ?? 0;
+  const entRemaining = entQuota === undefined || !dailyReport ? null : Math.max(0, entQuota - entUsed);
+  const usedPercent = totalQuota ? Math.min(100, Math.round((todayMeasured / totalQuota) * 100)) : 0;
+  const entPercent = entQuota && entRemaining !== null ? Math.min(100, Math.round((entRemaining / entQuota) * 100)) : 0;
 
   const maxWeekly = Math.max(
     3600,
@@ -39,7 +43,7 @@ export function OverviewPage({
   );
 
   // JS getDay(): 0=Sun..6=Sat -> convert to Python weekday 0=Mon..6=Sun
-  const jsDay = new Date().getDay();
+  const jsDay = new Date(`${getLocalDateIso(child.timezone)}T00:00:00Z`).getUTCDay();
   const todayWeekday = jsDay === 0 ? 6 : jsDay - 1;
   const todaySlots =
     policySnapshot?.policy.schedule.filter((s) => s.day_of_week === todayWeekday) ?? [];
@@ -98,7 +102,7 @@ export function OverviewPage({
           <div className="metric-value">
             {formatDuration(todayMeasured)}{' '}
             <span style={{ fontSize: '0.95rem', fontWeight: 500, color: 'var(--text-muted)' }}>
-              / {formatDuration(totalQuota)}
+              / {totalQuota === undefined ? 'Chưa có chính sách' : formatDuration(totalQuota)}
             </span>
           </div>
           <div className="progress-track">
@@ -109,9 +113,9 @@ export function OverviewPage({
         <article className="card">
           <div className="metric-sub">Ngân sách giải trí còn lại hôm nay</div>
           <div className="metric-value" style={{ color: '#b45309' }}>
-            {formatDuration(entRemaining)}{' '}
+            {entRemaining === null ? 'Chưa có dữ liệu hạn mức' : formatDuration(entRemaining)}{' '}
             <span style={{ fontSize: '0.95rem', fontWeight: 500, color: 'var(--text-muted)' }}>
-              / {formatDuration(entQuota)}
+              {entQuota !== undefined && `/ ${formatDuration(entQuota)}`}
             </span>
           </div>
           <div className="progress-track">
@@ -181,7 +185,7 @@ export function OverviewPage({
             KHUNG GIỜ ĐƯỢC PHÉP HÔM NAY ({DAY_LABELS[todayWeekday]})
           </h3>
           {todaySlots.length === 0 ? (
-            <p className="metric-sub">Hôm nay chưa cấu hình khung giờ cho phép nào.</p>
+            <p className="metric-sub">{policySnapshot ? (policySnapshot.policy.schedule.length ? 'Hôm nay không có khung giờ được phép.' : 'Chưa đặt giới hạn khung giờ; hạn mức ngày vẫn áp dụng.') : 'Chưa tải được chính sách của thiết bị.'}</p>
           ) : (
             <ul style={{ margin: '8px 0', paddingLeft: 18 }}>
               {todaySlots.map((slot, idx) => (

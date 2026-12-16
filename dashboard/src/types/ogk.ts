@@ -60,7 +60,7 @@ export interface DeviceInfo {
   applied_policy_version: number | null;
   policy_integrity_status: 'verified' | 'mismatch' | 'pending';
   revoked_at: string | null;
-  remaining_seconds_today: number;
+  remaining_seconds_today: number | null;
   manual_lock: boolean;
   clock_suspect: boolean;
 }
@@ -101,7 +101,7 @@ export interface PolicyDocument {
   quotas: {
     total_daily_seconds: number;
     weekend_daily_seconds: number;
-    category_daily_seconds: Record<AppCategory, number>;
+    category_daily_seconds: Partial<Record<AppCategory, number>>;
   };
   apps: AppRuleItem[];
   domains: {
@@ -194,6 +194,7 @@ export interface ReportSummary {
   weekly_bars: DailyBarPoint[];
   top_apps: TopUsageItem[];
   top_domains: TopUsageItem[];
+  category_breakdown?: Array<{ category: string; seconds: number }>;
 }
 
 export interface AuditLogItem {

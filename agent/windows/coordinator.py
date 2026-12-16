@@ -8,6 +8,7 @@ import sqlite3
 import time
 from uuid import uuid4,uuid5,NAMESPACE_DNS
 from zoneinfo import ZoneInfo
+from contracts.telemetry import executable_basename
 
 from agent.core.clock import SystemClock
 from agent.core.engine import evaluate
@@ -298,6 +299,14 @@ class Coordinator:
                 payload={'started_at':start.isoformat(),'ended_at':end.isoformat(),'active_seconds':amount,'telemetry_quality':'measured'}
                 if app:
                     payload.update(app_id=app['app_id'],category=app.get('category','other'))
+                    payload['executable_name']=executable_basename(app['executable_name'])
+                elif app_id:
+                    # Counter attribution belongs to the credited interval,
+                    # not to the foreground app from the following sample.
+                    try:
+                        payload['executable_name']=executable_basename(app_id)
+                    except ValueError:
+                        pass
                 self.event('usage.interval',payload)
 
     def close(self):

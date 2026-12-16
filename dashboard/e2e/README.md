@@ -14,7 +14,7 @@ cd dashboard
 # 1. Chạy toàn bộ 22 test cases chế độ Demo (Vite tự khởi động trên 127.0.0.1:5173)
 npx playwright test --reporter=list
 
-# 2. Chạy E2E tích hợp trực tiếp với FastAPI backend thật của TV1 (cần FastAPI ở 127.0.0.1:8000)
+# 2. Chạy E2E tích hợp với Backend FastAPI thật (cần FastAPI ở 127.0.0.1:8000)
 $env:VITE_API_MODE='api'
 npx playwright test --reporter=list
 
@@ -41,4 +41,4 @@ Xem [`dashboard/playwright.config.ts`](../playwright.config.ts):
 | `05-commands.spec.ts` | T10a–T10c | `LOCK_SESSION` vào `queued` (không toast thành công sớm); `delivered ≠ executed` → `SESSION_STATE_CONFIRMED`; `expired` & `failed` |
 | `06-webfilter.spec.ts` | T11a–T11c | Bảng 215 miền / 6 nhóm + tìm kiếm & lọc; NT6 khóa cứng `tongdai111.vn`; cảnh báo SafeSearch chưa xác minh lab |
 | `07-reports-childview.spec.ts` | T12–T16 | `child-view` NT5 ẩn toàn bộ thao tác sửa; Delete-all 2 bước + purge; mô phỏng lỗi mạng & khôi phục; mobile `390×844` không tràn ngang; điều hướng phím `Tab` |
-| `08-live-api.spec.ts` | Live API | 8 chặng liên hoàn trực tiếp với FastAPI thật của TV1 (Login/CSRF, Enrollment, Policy Ed25519 v1→v2, Request Approve, Command `LOCK_SESSION`, Reports/Audit, `child-view`, Delete-all) |
+| `08-live-api.spec.ts` | Live API | 8 chặng liên hoàn với Backend FastAPI thật (Login/CSRF, Enrollment, Policy Ed25519 v1→v2, Request Approve, Command `LOCK_SESSION`, Reports/Audit, `child-view`, Delete-all) |

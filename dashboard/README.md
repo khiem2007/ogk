@@ -2,7 +2,9 @@
 
 ## Giới thiệu
 
-Dashboard React (TypeScript + Vite) dành cho phụ huynh quản lý thời gian sử dụng máy tính của trẻ.
+Dashboard React (TypeScript + Vite) giúp phụ huynh đặt lịch, quản lý thiết bị, duyệt yêu cầu và xem báo cáo. Trẻ có chế độ `child-view` để xem dữ liệu và nhật ký của mình.
+
+TV3 phụ trách giao diện, phối hợp với TV1 về API/xác thực/dữ liệu và TV2 về trạng thái Agent, chính sách đã áp dụng và kết quả lệnh. Dashboard có chế độ Demo dùng dữ liệu mẫu và chế độ API nối Backend thật; xem [tiến độ chung](../docs/PROGRESS.md) để biết phạm vi đã kiểm thử.
 
 ## Cài đặt
 
@@ -33,11 +35,13 @@ Quy trình chạy thật đầy đủ, gồm tài khoản/CA/policy đầu tiên
 
 ```bash
 npm test
-# Kết quả thực tế: 14 passed (validation 7×48, catalog 215 domains, DemoOgkClient & HttpOgkClient)
+# 18 passed ngày 15/12/2026, gồm hồi quy múi giờ, quota và category rules
 npm run typecheck
 ```
 
 ## Build Production
+
+Để nối API thật, đặt `VITE_API_MODE=api` trước khi build (PowerShell: `$env:VITE_API_MODE='api'`). FastAPI tự phục vụ `dashboard/dist` khi thư mục này có `index.html`; Dockerfile đã build và copy frontend trong cùng image server. Vite vẫn dành cho development. Không đưa khóa, tài khoản hay dữ liệu lab vào `dist`.
 
 ```bash
 npm run build
@@ -50,7 +54,7 @@ npm run build
 # 22 ca E2E chế độ Demo (Vite tự khởi động trên 127.0.0.1:5173)
 cd dashboard && npx playwright test --reporter=list
 
-# E2E tích hợp trực tiếp với FastAPI thật của TV1 (cần server chạy ở 127.0.0.1:8000)
+# E2E tích hợp với Backend FastAPI thật (cần server chạy ở 127.0.0.1:8000)
 VITE_API_MODE=api npx playwright test --reporter=list
 
 # Hoặc xem HTML report:
