@@ -80,6 +80,7 @@ def test_create_poll_ack_replay(command_api: tuple[TestClient, sessionmaker[Sess
     polled = client.get("/api/v1/agent/commands", headers=agent_headers())
     assert polled.status_code == 200
     assert [item["command_id"] for item in polled.json()["commands"]] == [command_id]
+    assert client.get("/api/v1/devices").json()[0]["manual_lock"] is False
 
     ack = client.post(
         f"/api/v1/agent/commands/{command_id}/ack",
@@ -88,6 +89,7 @@ def test_create_poll_ack_replay(command_api: tuple[TestClient, sessionmaker[Sess
     )
     assert ack.status_code == 200
     assert ack.json()["status"] == "executed"
+    assert client.get("/api/v1/devices").json()[0]["manual_lock"] is True
 
     replay_ack = client.post(
         f"/api/v1/agent/commands/{command_id}/ack",

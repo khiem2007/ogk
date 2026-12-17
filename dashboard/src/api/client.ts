@@ -118,6 +118,18 @@ const SHA256_REGEX = /^[a-fA-F0-9]{64}$/;
 const ZERO_SHA256 = '0'.repeat(64);
 const PROTECTED_DOMAINS = PROTECTED_ALLOWLIST_ENTRIES.map((e) => e.domain);
 
+// Match the server's neutral enrollment policy for devices enrolled before v1.
+export function initialDevicePolicy(timezone: string): PolicyDocument {
+  return {
+    timezone, idle_threshold_seconds: 300, manual_lock: false, schedule: [], apps: [],
+    quotas: { total_daily_seconds: 86400, weekend_daily_seconds: 86400, category_daily_seconds: {} },
+    domains: {
+      mode: 'blocklist', hard_block: [], explicit_allow: [], protected_allowlist: [...PROTECTED_DOMAINS],
+      restricted_schedule: [], category_rules: [], safesearch_enabled: false, safesearch_verified_by_dns: false,
+    },
+  };
+}
+
 const ERROR_MESSAGES_VI: Record<string, string> = {
   PASSWORD_TOO_SHORT: 'Mật khẩu phải có ít nhất 10 ký tự theo tiêu chuẩn bảo mật F5.1.',
   LOGIN_LOCKED: 'Tài khoản tạm khóa 15 phút do nhập sai mật khẩu quá 5 lần (F5.1).',

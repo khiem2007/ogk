@@ -196,6 +196,7 @@ export function WebFilterPage({
                 {(Object.keys(WEB_CATEGORY_META) as WebCategory[]).map((cat) => {
                   const rule = draft.domains.category_rules.find((r) => r.category === cat);
                   const decision = rule?.decision;
+                  const saved = snapshot.policy.domains.category_rules.find((r) => r.category === cat);
                   return (
                     <tr key={cat}>
                       <td>
@@ -204,6 +205,7 @@ export function WebFilterPage({
                       </td>
                       <td>
                         {!rule && <div className="metric-sub">Chưa lưu quy tắc nhóm; đang theo chế độ {draft.domains.mode}.</div>}
+                        {rule && saved?.decision !== decision && <div className="metric-sub">Thay đổi chưa lưu</div>}
                         <div style={{ display: 'flex', gap: 4 }}>
                           {(['block', 'restrict', 'allow'] as RuleDecision[]).map((choice) => (
                             <button

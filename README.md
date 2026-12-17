@@ -4,6 +4,12 @@ OpenGuard Kids là ứng dụng giúp phụ huynh cùng trẻ quản lý thời 
 
 Hệ thống gồm Backend, Dashboard, Windows Agent, Tray và bộ lọc DNS. Agent lưu chính sách cục bộ để tiếp tục áp dụng khi mất kết nối; dữ liệu và yêu cầu được đồng bộ lại khi có mạng. OGK chỉ ghi nhận dữ liệu cần cho việc tính thời gian và báo cáo, không thu nội dung riêng tư hay chạy ở chế độ ẩn.
 
+## Chọn cách chạy
+
+1. **Xem giao diện** trên Windows có Node.js và npm bằng [run_demo.bat](run_demo.bat). Dữ liệu Demo chỉ dùng thử, không cài dịch vụ hay thay đổi DNS.
+2. **Thử hệ thống thật** trên máy Windows lab theo [hướng dẫn cài đặt](agent/windows/DEPLOYMENT.md). Chạy `scripts/quick_start_lab.ps1` để phục vụ cả Dashboard và API qua HTTPS. Sau khi build Agent, dùng `scripts/quick_install_agent.ps1 -ChildAccount Child` với đúng tên tài khoản thử. Chỉ thêm `-EnableDns` khi muốn đổi DNS trong lab. Dùng `scripts/quick_cleanup.ps1` để gỡ Agent và khôi phục DNS. Dữ liệu máy chủ lab vẫn được giữ.
+3. **Trình diễn khi bảo vệ** theo [kịch bản demo](demo/README.md). Khi thử lọc web, kiểm tra WARP/VPN, Secure DNS và bộ nhớ đệm trình duyệt theo hướng dẫn lab. Khôi phục thiết lập sau khi thử.
+
 ## Chức năng chính
 
 - Đăng nhập, quản lý hồ sơ trẻ và ghép thiết bị bằng mã dùng một lần.

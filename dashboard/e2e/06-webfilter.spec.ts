@@ -6,6 +6,14 @@
 import { test, expect } from './fixtures';
 
 test.describe('T11 — Web Filter, Protected Allowlist & SafeSearch', () => {
+  test('distinguishes a pending change from the saved category rule', async ({ authedPage: page }) => {
+    await page.getByRole('button', { name: 'Lọc web' }).click();
+    const row = page.getByRole('row').filter({ hasText: 'Mạng xã hội' }).filter({ has: page.getByRole('button', { name: 'Cho phép' }) });
+    await row.getByRole('button', { name: 'Cho phép' }).click();
+    await expect(row).toContainText('Thay đổi chưa lưu');
+    await page.getByRole('button', { name: /Lưu cấu hình lọc web/ }).click();
+    await expect(row).not.toContainText('Thay đổi chưa lưu');
+  });
   test('T11a: loads >= 200 catalog domains across 6 categories with search & filter', async ({
     authedPage: page,
   }) => {

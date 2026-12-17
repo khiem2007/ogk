@@ -184,7 +184,9 @@ Enrollment mới tự tạo và ký **policy v1** trong cùng transaction với 
 
 Policy ban đầu dùng múi giờ của hồ sơ trẻ, chưa giới hạn khung giờ, quota tổng 24 giờ/ngày, chưa đặt quota nhóm, chưa chặn ứng dụng/nhóm miền và chưa bật SafeSearch. Đây là cấu hình để bắt đầu ghép máy; phụ huynh cần đặt lịch, hạn mức và luật lọc phù hợp trong Dashboard.
 
-Reload UI, chọn device → **Ứng dụng & Khung giờ** hoặc **Lọc web**, sửa và lưu. Server version là phiên bản đã lưu; applied version là Agent báo đã áp. Chỉ bắt đầu ca kiểm thử luật mới khi hai phiên bản khớp nhau. Device cũ chưa từng có policy vẫn cần tạo một snapshot qua API với `expected_version: 0`; không chạy lại enrollment chỉ để thay luật.
+Tải lại giao diện, chọn thiết bị rồi mở **Ứng dụng & Khung giờ** hoặc **Lọc web**. Với thiết bị cũ chưa có chính sách, phụ huynh chọn **Tạo chính sách đầu tiên**. Dashboard gửi `expected_version: 0` để tránh ghi đè nếu có người vừa tạo chính sách. Nếu gặp xung đột, tải lại để xem bản đã lưu.
+
+Sửa và lưu luật cần thử. Server version là phiên bản đã lưu, applied version là phiên bản Agent báo đã áp dụng. Chỉ bắt đầu ca kiểm thử luật mới khi hai phiên bản khớp nhau.
 
 ### 5.4. Thử toàn luồng trong Child
 

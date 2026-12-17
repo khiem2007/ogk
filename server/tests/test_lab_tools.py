@@ -33,6 +33,7 @@ def test_dns_discovery_is_read_only_and_rejects_ambiguous_adapters(multiple, exp
     # Stub all network reads; never inspect/change the test host's adapter DNS.
     script = r'''
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 function Get-NetIPConfiguration {
   $row = [pscustomobject]@{ NetAdapter = [pscustomobject]@{Status='Up'; HardwareInterface=$true; InterfaceIndex=7; InterfaceGuid='11111111-1111-1111-1111-111111111111'}; IPv4DefaultGateway='192.0.2.1'; IPv6DefaultGateway=$null }
   $row
@@ -43,7 +44,9 @@ function Get-DnsClientServerAddress { param($InterfaceIndex)
 }
 & ./scripts/detect_dns.ps1 | ConvertTo-Json -Depth 5
 '''.replace('REPEAT', '$row' if multiple else '')
-    result = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], capture_output=True, text=True, timeout=15)
+    result = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], capture_output=True, encoding='utf-8', timeout=15)
     assert result.returncode == expected_code, result.stderr
+    if multiple:
+        assert 'DNS auto-detection requires one active physical adapter' in ' '.join(result.stderr.split())
     if not multiple:
         assert json.loads(result.stdout)['upstream'] == '192.0.2.53'

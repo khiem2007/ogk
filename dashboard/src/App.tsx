@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { createOgkClient, type ApiMode, type OgkClient } from './api/client';
+import { createOgkClient, initialDevicePolicy, OgkApiError, type ApiMode, type OgkClient } from './api/client';
 import { AppsSchedulePage } from './pages/AppsSchedulePage';
 import { ChildrenDevicesPage } from './pages/ChildrenDevicesPage';
 import { CommandsPage } from './pages/CommandsPage';
@@ -75,6 +75,7 @@ export function App() {
     message: 'Chưa có yêu cầu xóa dữ liệu.',
   });
   const [demoNetworkError, setDemoNetworkError] = useState(false);
+  const [creatingPolicy, setCreatingPolicy] = useState(false);
 
   const handleModeChange = (nextMode: ApiMode) => {
     setApiMode(nextMode);
@@ -114,16 +115,11 @@ export function App() {
       if (deviceId) {
         const readOnlyChild = role === 'child-view';
         const policyPromise = activeClient.getPolicy(deviceId).catch((err: unknown) => {
-              if (
-                typeof err === 'object' &&
-                err !== null &&
-                'status' in err &&
-                (err as { status: number }).status === 404
-              ) {
-                return null;
-              }
-              throw err;
-            });
+          if (err instanceof OgkApiError && err.status === 404 && err.code === 'POLICY_NOT_FOUND') {
+            return null;
+          }
+          throw err;
+        });
         const commandsPromise = readOnlyChild
           ? Promise.resolve<CommandItem[]>([])
           : activeClient.listCommands(deviceId);
@@ -141,20 +137,8 @@ export function App() {
         setReport(rep);
         setDailyReport(daily);
 
-        if (pol && activeClient.mode === 'api') {
-          setDevices((prev) =>
-            prev.map((d) =>
-              d.id === deviceId
-                ? {
-                    ...d,
-                    server_policy_version: pol.policy_version,
-                    manual_lock: pol.policy.manual_lock,
-                    policy_integrity_status: pol.signature ? 'verified' : d.policy_integrity_status,
-                  }
-                : d,
-            ),
-          );
-        }
+        // /devices includes executed commands and the version actually applied.
+        // A signed policy alone confirms neither the lock state nor application.
       } else {
         setPolicySnapshot(null);
         setCommands([]);
@@ -527,6 +511,10 @@ export function App() {
                   const created = await client.createChild(input);
                   await refreshAll(client, created.id, '');
                 }}
+                onUpdateChild={async (id, input) => {
+                  await client.updateChild(id, input);
+                  await refreshAll(client, id, selectedDevice?.id);
+                }}
                 onCreateEnrollmentCode={(childId, devName) =>
                   client.createEnrollmentCode(childId, devName)
                 }
@@ -546,7 +534,29 @@ export function App() {
               />
             )}
 
-            {activeTab === 'apps' && (
+            {apiMode === 'api' && user.role === 'parent' && selectedChild && selectedDevice &&
+              !selectedDevice.revoked_at && selectedDevice.server_policy_version === 0 && !policySnapshot &&
+              ['overview', 'apps', 'web'].includes(activeTab) && (
+              <section className="card">
+                <p>{selectedDevice.name} chưa có chính sách. Bản đầu tiên cho phép dùng cả ngày và chưa đặt luật chặn.</p>
+                <button type="button" className="btn btn-primary" disabled={creatingPolicy}
+                  onClick={async () => {
+                    setCreatingPolicy(true);
+                    try {
+                      await client.updatePolicy(selectedDevice.id, 0, initialDevicePolicy(selectedChild.timezone));
+                      await refreshAll(client, selectedChild.id, selectedDevice.id);
+                    } catch (err) {
+                      setGlobalError(err instanceof Error ? err.message : 'Không thể tạo chính sách.');
+                    } finally {
+                      setCreatingPolicy(false);
+                    }
+                  }}>
+                  Tạo chính sách đầu tiên
+                </button>
+              </section>
+            )}
+
+            {activeTab === 'apps' && selectedDevice?.server_policy_version !== 0 && (
               <AppsSchedulePage
                 device={selectedDevice}
                 snapshot={policySnapshot}
@@ -574,7 +584,7 @@ export function App() {
               />
             )}
 
-            {activeTab === 'web' && (
+            {activeTab === 'web' && selectedDevice?.server_policy_version !== 0 && (
               <WebFilterPage
                 device={selectedDevice}
                 snapshot={policySnapshot}

@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
-import { DemoOgkClient, HttpOgkClient, getLocalDateIso, getLocalMondayIso, serializePolicyForContract } from '../api/client';
+import { DemoOgkClient, HttpOgkClient, getLocalDateIso, getLocalMondayIso, initialDevicePolicy, serializePolicyForContract } from '../api/client';
 import { DOMAIN_CATALOG } from '../data/domainCatalog';
 import { OverviewPage } from '../pages/OverviewPage';
 import { formatDuration } from './validation';
@@ -9,6 +9,22 @@ import { formatDuration } from './validation';
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+it('creates a neutral first policy only when the device still has version zero', async () => {
+  const policy = initialDevicePolicy('Asia/Bangkok');
+  vi.stubGlobal('fetch', vi.fn(async (url: string, options: RequestInit) => {
+    expect(url).toContain('/devices/old/policy');
+    expect(options.method).toBe('PUT');
+    expect(new Headers(options.headers).get('If-Match')).toBe('"0"');
+    expect(JSON.parse(String(options.body))).toMatchObject({
+      expected_version: 0,
+      policy: { timezone: 'Asia/Bangkok', manual_lock: false, schedule: [], apps: [],
+        domains: { category_rules: [], hard_block: [], safesearch_enabled: false } },
+    });
+    return new Response(JSON.stringify({ device_id: 'old', policy_version: 1, policy }));
+  }));
+  expect((await new HttpOgkClient().updatePolicy('old', 0, policy)).policy_version).toBe(1);
 });
 
 it('uses the child calendar at the UTC Sunday / local Monday boundary', async () => {

@@ -30,12 +30,12 @@ Xem [`dashboard/playwright.config.ts`](../playwright.config.ts):
 - Chế độ mặc định (`VITE_API_MODE=demo`): chạy 7 file (`01` → `07`, tổng 22 ca, **0 skipped**, không bỏ qua assertion)
 - Chế độ tích hợp (`VITE_API_MODE=api`): chạy `08-live-api.spec.ts` kiểm chứng toàn luồng thật với FastAPI + SQLite + Ed25519 + CSRF
 
-## Danh sách Test Cases (22 Demo + 1 Live API)
+## Danh sách Test Cases (24 Demo + 1 Live API)
 
 | File | Test IDs | Mô tả |
 |------|----------|-------|
 | `01-login.spec.ts` | T01a–T01d | Mật khẩu < 10 ký tự bị chặn; chuyển Demo/API; đăng nhập → Overview → đăng xuất; vào nhanh `child-view` |
-| `02-children-pairing.spec.ts` | T02a–T02c | Tạo hồ sơ trẻ & mã ghép 8 ký tự; mã hết hạn bị từ chối; ghép 1 lần thành công & từ chối dùng lại |
+| `02-children-pairing.spec.ts` | T02a–T02c và sửa hồ sơ | Tạo và sửa hồ sơ, kiểm tra múi giờ, mã ghép 8 ký tự, từ chối mã hết hạn hoặc dùng lại |
 | `03-schedule-policy.spec.ts` | T03a–T03b | Ma trận 7×48 (đủ 336 ô), chặn qua nửa đêm & trùng giờ, lưu tăng phiên bản; xử lý xung đột `409 VERSION_CONFLICT` |
 | `04-requests.spec.ts` | T09a–T09b | Duyệt yêu cầu atomic (`pending → approved`, xóa nút duyệt tránh duyệt trùng); từ chối báo chặn nhầm |
 | `05-commands.spec.ts` | T10a–T10c | `LOCK_SESSION` vào `queued` (không toast thành công sớm); `delivered ≠ executed` → `SESSION_STATE_CONFIRMED`; `expired` & `failed` |

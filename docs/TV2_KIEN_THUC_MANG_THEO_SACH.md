@@ -407,7 +407,7 @@ PROJECT_BRIEF còn đoạn đề xuất cộng usage trong degraded và fallback
 
 Nguồn chính và vai trò:
 
-- **[Computer Networking: A Top-Down Approach, 6th Edition](<D:/ĐẠI HỌC/Mạng Máy Tính/Sách/Computer.Networking.A.TopDown.Approach.6th.Edition.pdf>):** nền tảng lý thuyết; mục/trang ghi ngay tại từng chủ đề và bảng đọc.
+- **Computer Networking: A Top-Down Approach, 6th Edition** là tài liệu nền tảng. Mục và trang được ghi tại từng chủ đề và bảng đọc.
 - **[Đề bài OGK](DoAn_UD_QL_SD_PC_TreEm.pdf):** tr. 3–5 kiến trúc/giao thức/offline; tr. 6–9 chức năng, độ trễ, integrity, bảo mật; tr. 10 M1–M6.
 - **[README dự án](../README.md), [PROJECT_BRIEF.md](PROJECT_BRIEF.md):** bối cảnh chung Backend/DNS, Windows Agent, Dashboard/Tray và thiết kế dự kiến.
 - **[PHAN_CONG.md](PHAN_CONG.md):** phạm vi B01–B10, ranh giới TV1/TV2/TV3, đầu ra M3–M6 của TV2.

@@ -6,6 +6,17 @@
 import { test, expect } from './fixtures';
 
 test.describe('T02 — Children & Device Pairing', () => {
+  test('edit a child profile without creating a duplicate', async ({ authedPage: page }) => {
+    await page.getByRole('button', { name: 'Trẻ & Thiết bị' }).click();
+    await page.getByRole('button', { name: 'Sửa hồ sơ' }).click();
+    await page.getByLabel('Tên hồ sơ trẻ', { exact: true }).fill('Bé Lan sửa');
+    await page.getByLabel('Múi giờ IANA').fill('Invalid/Zone');
+    await page.getByRole('button', { name: 'Lưu hồ sơ' }).click();
+    await expect(page.getByRole('alert')).toContainText('Múi giờ không hợp lệ');
+    await page.getByLabel('Múi giờ IANA').fill('Asia/Bangkok');
+    await page.getByRole('button', { name: 'Lưu hồ sơ' }).click();
+    await expect(page.getByRole('listitem').filter({ hasText: 'Bé Lan sửa' })).toContainText('Asia/Bangkok');
+  });
   test('T02a: create child profile and generate 8-char enrollment code', async ({ authedPage: page }) => {
     await page.getByRole('button', { name: 'Trẻ & Thiết bị' }).click();
     await expect(page.getByRole('heading', { name: 'Hồ sơ trẻ trong gia đình' })).toBeVisible();
