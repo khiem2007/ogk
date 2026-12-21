@@ -38,6 +38,7 @@ class DNSResponseCache:
         max_ttl: int = 300,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        """Tạo cache giới hạn số mục và TTL, đồng thời tách riêng truy vấn UDP với TCP."""
         if max_entries < 1:
             raise ValueError("max_entries must be positive")
         if max_ttl < 1:
@@ -50,11 +51,13 @@ class DNSResponseCache:
 
     @staticmethod
     def _key(query: bytes, protocol: str) -> tuple[str, bytes]:
+        """Tạo khóa cache bỏ qua mã truy vấn DNS nhưng vẫn phân biệt giao thức truyền."""
         if len(query) < 2:
             raise ValueError("DNS query is too short to contain an ID")
         return protocol, b"\x00\x00" + query[2:]
 
     def get(self, query: bytes, protocol: str) -> bytes | None:
+        """Lấy câu trả lời còn hạn, thay lại mã truy vấn và giảm TTL theo thời gian đã trôi qua."""
         key = self._key(query, protocol)
         now = self._clock()
         with self._lock:
@@ -73,6 +76,7 @@ class DNSResponseCache:
             return response.pack()
 
     def put(self, query: bytes, protocol: str, response_data: bytes) -> None:
+        """Chỉ lưu câu trả lời thành công và giới hạn thời gian lưu theo TTL của bản ghi."""
         response = DNSRecord.parse(response_data)
         if response.header.rcode != RCODE.NOERROR or not response.rr:
             return
@@ -100,6 +104,7 @@ class DNSResponseCache:
 def _send_upstream(
     upstream_host: str, upstream_port: int, query: bytes, tcp: bool, timeout: float
 ) -> bytes:
+    """Gửi gói DNS đến upstream có địa chỉ IP dạng số đã được kiểm tra."""
     request = DNSRecord.parse(query)
     upstream_ip = ipaddress.ip_address(upstream_host)
     return request.send(
@@ -124,6 +129,7 @@ class DNSProxy:
         upstream_resolver: UpstreamResolver | None = None,
         on_block: Callable[[str], None] | None = None,
     ) -> None:
+        """Khởi tạo resolver với policy, cache và upstream; từ chối upstream không an toàn."""
         try:
             upstream_ip = ipaddress.ip_address(upstream_host)
         except ValueError as error:
@@ -156,18 +162,21 @@ class DNSProxy:
         )
 
     def _current_policy(self) -> DomainPolicy | None:
+        """Lấy policy cố định hoặc đọc policy mới nhất từ hàm cung cấp policy."""
         if isinstance(self.policy, DomainPolicy) or self.policy is None:
             return self.policy
         return self.policy()
 
     @staticmethod
     def _error_reply(request: DNSRecord, rcode: int) -> bytes:
+        """Tạo phản hồi lỗi DNS và giữ lại câu hỏi ban đầu trong gói tin."""
         response = request.reply(ra=1)
         response.header.rcode = rcode
         return response.pack()
 
     @staticmethod
     def _malformed_reply(query: bytes) -> bytes:
+        """Trả mã FORMERR cho gói lỗi định dạng nếu gói còn đủ dữ liệu để đọc request ID."""
         if len(query) < 2:
             return b""
         request_id = int.from_bytes(query[:2], "big")
@@ -179,11 +188,13 @@ class DNSProxy:
 
     @staticmethod
     def _blocked_reply(request: DNSRecord) -> bytes:
+        """Tạo phản hồi NXDOMAIN để báo rằng tên miền bị chặn không tồn tại."""
         response = request.reply(ra=1)
         response.header.rcode = RCODE.NXDOMAIN
         return response.pack()
 
     def _safesearch_reply(self, request: DNSRecord, protocol: str) -> bytes:
+        """Đổi Google Search sang đích SafeSearch và bổ sung địa chỉ cuối để stub resolver phân giải được."""
         response = request.reply(ra=1)
         response.add_answer(
             RR(
@@ -214,6 +225,7 @@ class DNSProxy:
         return response.pack()
 
     def handle_wire(self, query_data: bytes, protocol: str) -> bytes:
+        """Kiểm tra gói truy vấn, áp policy rồi chặn, viết lại SafeSearch hoặc chuyển tiếp lên upstream."""
         if protocol not in {"udp", "tcp"}:
             raise ValueError("protocol must be udp or tcp")
         try:
@@ -250,6 +262,7 @@ class DNSProxy:
         return self._forward(query_data,protocol)
 
     def _forward(self,query_data: bytes,protocol: str) -> bytes:
+        """Dùng cache hoặc gọi upstream; nếu phản hồi UDP bị cắt cụt thì thử lại bằng TCP."""
         request=DNSRecord.parse(query_data)
         cached = self.cache.get(query_data, protocol)
         if cached is not None:
@@ -280,6 +293,7 @@ class _ExclusiveWindowsBind:
     allow_reuse_address = not hasattr(socket, 'SO_EXCLUSIVEADDRUSE')
 
     def server_bind(self):
+        """Trên Windows, khóa độc quyền địa chỉ/cổng để tiến trình khác không chiếm socket DNS."""
         if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         super().server_bind()
@@ -303,6 +317,7 @@ class _TCPServer6(_TCPServer):
 
 class _UDPHandler(socketserver.BaseRequestHandler):
     def handle(self) -> None:
+        """Xử lý một truy vấn UDP và gửi phản hồi của proxy về đúng địa chỉ gửi."""
         query_data, client_socket = self.request
         response = self.server.proxy.handle_wire(query_data, "udp")
         if response:
@@ -311,6 +326,7 @@ class _UDPHandler(socketserver.BaseRequestHandler):
 
 class _TCPHandler(socketserver.StreamRequestHandler):
     def _read_exact(self, size: int) -> bytes | None:
+        """Đọc đủ số byte của một frame DNS có tiền tố độ dài, hoặc báo khi luồng đã đóng."""
         chunks = bytearray()
         while len(chunks) < size:
             part = self.rfile.read(size - len(chunks))
@@ -320,6 +336,7 @@ class _TCPHandler(socketserver.StreamRequestHandler):
         return bytes(chunks)
 
     def handle(self) -> None:
+        """Phục vụ các frame DNS-over-TCP liên tiếp cho đến khi client đóng hoặc hết thời gian."""
         self.request.settimeout(5.0)
         while True:
             length_data = self._read_exact(2)
@@ -339,6 +356,7 @@ class _TCPHandler(socketserver.StreamRequestHandler):
 
 class DNSProxyServer:
     def __init__(self, proxy: DNSProxy, host: str = "127.0.0.1", port: int = 53) -> None:
+        """Chuẩn bị listener UDP/TCP và chỉ cho phép bind vào địa chỉ loopback."""
         try:
             address = ipaddress.ip_address(host)
         except ValueError as error:
@@ -356,11 +374,13 @@ class DNSProxyServer:
 
     @property
     def address(self) -> tuple[str, int]:
+        """Trả địa chỉ và cổng thực tế của listener sau khi server đã khởi động."""
         if self._udp_server is None:
             raise RuntimeError("DNS proxy server has not been started")
         return self.host, self._udp_server.server_address[1]
 
     def start(self) -> tuple[str, int]:
+        """Khởi động listener UDP và TCP trên cùng cổng loopback, dừng UDP nếu TCP không bind được."""
         if self._udp_server is not None:
             raise RuntimeError("DNS proxy server is already running")
         ipv6 = ipaddress.ip_address(self.host).version == 6
@@ -385,6 +405,7 @@ class DNSProxyServer:
         return self.address
 
     def close(self) -> None:
+        """Dừng cả hai listener, đóng socket và chờ các luồng phục vụ kết thúc."""
         servers = [
             server for server in (self._udp_server, self._tcp_server) if server is not None
         ]
@@ -399,8 +420,10 @@ class DNSProxyServer:
         self._threads = []
 
     def __enter__(self) -> DNSProxyServer:
+        """Khởi động DNS proxy khi đối tượng được dùng trong khối with."""
         self.start()
         return self
 
     def __exit__(self, exception_type: object, exception: object, traceback: object) -> None:
+        """Đóng DNS proxy khi thoát khỏi khối with."""
         self.close()

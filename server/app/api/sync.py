@@ -59,6 +59,7 @@ class EventBatchResponse(BaseModel):
 
 
 def _parse_uuid(value: str, field: str) -> str:
+    """Chuẩn hóa trường UUID thành dạng chuẩn hoặc trả lỗi 422 nêu tên trường bị sai."""
     try:
         parsed = str(uuid.UUID(value))
     except (ValueError, AttributeError) as exc:
@@ -67,6 +68,7 @@ def _parse_uuid(value: str, field: str) -> str:
 
 
 def _validate_payload(event: EventEnvelope) -> dict[str, Any]:
+    """Kiểm tra loại event, tập khóa cho phép, kiểu dữ liệu, mốc thời gian và giới hạn nghiệp vụ của payload."""
     payload = event.payload
     try:
         if event.event_type == "usage.interval":
@@ -127,18 +129,21 @@ def _validate_payload(event: EventEnvelope) -> dict[str, Any]:
 
 
 def _utc_iso(value: datetime) -> str:
+    """Chuyển timestamp event có timezone về chuỗi UTC kết thúc bằng Z."""
     if value.tzinfo is not None:
         return value.isoformat().replace("+00:00", "Z")
     return value.isoformat() + "Z"
 
 
 def _db_datetime(value: datetime) -> datetime:
+    """Đổi timestamp có timezone sang naive UTC trước khi ghi vào cột SQLite."""
     if value.tzinfo is not None:
         return value.astimezone(timezone.utc).replace(tzinfo=None)
     return value
 
 
 def _resolve_usage_app(db: Session, device: Device, payload: dict) -> str | None:
+    """Xác minh app thuộc catalog gia đình hoặc policy device, không tin owner ID do agent gửi."""
     child = db.get(Child, device.child_id)
     name = payload.get("executable_name")
     app_id = payload.get("app_id")
@@ -177,6 +182,7 @@ def heartbeat(
     device: Device = Depends(get_current_device),
     db: Session = Depends(get_db_session),
 ) -> dict[str, object]:
+    """Cập nhật heartbeat/version đã áp dụng rồi trả giờ server và version policy mong muốn."""
     begin_write_transaction(db)
     now = utc_now()
     device.last_seen_at = now
@@ -198,6 +204,7 @@ def ingest_event_batch(
     device: Device = Depends(get_current_device),
     db: Session = Depends(get_db_session),
 ) -> dict[str, object]:
+    """Kiểm tra tối đa 100 event, khử trùng theo device/event ID, commit rồi mới trả danh sách ACK."""
     begin_write_transaction(db)
     now = utc_now()
     acknowledged: list[str] = []

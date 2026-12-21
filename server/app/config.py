@@ -7,10 +7,12 @@ DEFAULT_DATABASE_URL = "sqlite:///./runtime/ogk.db"
 
 
 def get_database_url() -> str:
+    """Đọc OGK_DATABASE_URL; nếu chưa đặt thì dùng SQLite runtime/ogk.db cho môi trường phát triển."""
     return os.getenv("OGK_DATABASE_URL", DEFAULT_DATABASE_URL)
 
 
 def validate_runtime_config(environ: Mapping[str, str] | None = None) -> None:
+    """Kiểm tra tên môi trường và bắt buộc URL DB cùng pepper/khóa ký hợp lệ trước khi chạy production."""
     config = os.environ if environ is None else environ
     environment = config.get("OGK_ENV", "development").strip().lower()
     if environment not in {"development", "test", "production", "prod"}:
@@ -41,6 +43,7 @@ def validate_runtime_config(environ: Mapping[str, str] | None = None) -> None:
 
 
 def ensure_sqlite_parent(database_url: str) -> None:
+    """Tạo thư mục cha của file SQLite nếu chưa tồn tại; bỏ qua memory DB và loại database khác."""
     if not database_url.startswith("sqlite:"):
         return
 

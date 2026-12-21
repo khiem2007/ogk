@@ -19,6 +19,7 @@ target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
+    """Cấu hình Alembic ở chế độ offline để sinh SQL từ URL và metadata mà không kết nối database."""
     context.configure(
         url=config.get_main_option("sqlalchemy.url"),
         target_metadata=target_metadata,
@@ -30,6 +31,7 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
+    """Mở kết nối migration, bật pragma SQLite rồi áp dụng các revision lên schema hiện tại."""
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",

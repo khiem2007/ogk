@@ -47,6 +47,7 @@ class ChildResponse(BaseModel):
 
 
 def _client_ip(request: Request) -> str:
+    """Lấy IP client từ proxy đã tin cậy hoặc kết nối trực tiếp để áp dụng giới hạn đăng nhập."""
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
         return forwarded.split(",", 1)[0].strip()[:45]
@@ -55,6 +56,7 @@ def _client_ip(request: Request) -> str:
 
 @router.post("/login", status_code=status.HTTP_200_OK)
 def login(payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db_session)) -> MeResponse:
+    """Xác thực email/mật khẩu, ghi session vào DB rồi mới phát cookie phiên và CSRF cho trình duyệt."""
     email = payload.email.strip().lower()
     ip_address = _client_ip(request)
 
@@ -138,6 +140,7 @@ def logout(
     db: Session = Depends(get_db_session),
     _: None = Depends(require_csrf),
 ) -> Response:
+    """Thu hồi session hiện tại phía server và xóa cả cookie phiên lẫn cookie CSRF trên trình duyệt."""
     session_id = request.cookies.get("ogk_session")
     auth_session = db.query(AuthSession).filter(AuthSession.id == session_id).first()
     if auth_session:
@@ -149,6 +152,7 @@ def logout(
 
 @router.get("/me", response_model=MeResponse)
 def me(user: User = Depends(get_current_user)) -> MeResponse:
+    """Trả ID, email, role và child gắn với tài khoản hiện đăng nhập, không trả thông tin bí mật."""
     return MeResponse(id=user.id, email=user.email, role=user.role, child_id=user.child_id)
 
 
@@ -157,6 +161,7 @@ def list_children(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db_session),
 ) -> list[ChildResponse]:
+    """Liệt kê hồ sơ trẻ theo quyền: parent trong gia đình mình, child-view của chính trẻ, admin theo phạm vi quản trị."""
     if user.role == "child-view":
         if user.child_id is None:
             return []

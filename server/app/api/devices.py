@@ -84,15 +84,18 @@ class DeviceSummary(BaseModel):
 
 
 def _client_ip(request: Request) -> str:
+    """Lấy địa chỉ peer của yêu cầu để đếm và giới hạn các lần thử enrollment."""
     return (request.client.host if request.client else "unknown")[:45]
 
 
 def _begin_write_transaction(db: Session) -> None:
+    """Giữ quyền ghi SQLite trước khi consume mã và thay đổi nhiều bản ghi credential liên quan."""
     if db.get_bind().dialect.name == "sqlite":
         db.connection().exec_driver_sql("BEGIN IMMEDIATE")
 
 
 def _peppered_code_hash(code: str) -> str:
+    """Tạo verifier HMAC cho mã enrollment; trả 503 rõ ràng nếu pepper chưa được cấu hình."""
     try:
         return enrollment_code_hash(code)
     except ValueError as exc:
@@ -112,6 +115,7 @@ def _audit(
     resource_id: str,
     now,
 ) -> None:
+    """Thêm audit row không chứa secret để lưu lại hành động enrollment hoặc thay đổi device."""
     db.add(AuditLog(
         id=str(uuid.uuid4()),
         actor_user_id=actor_user_id,
@@ -130,6 +134,7 @@ def _check_enrollment_throttle(
     ip_address: str,
     now,
 ) -> EnrollmentAttempt | None:
+    """Từ chối IP còn trong thời gian khóa hoặc đặt lại bộ đếm khi cửa sổ thử sai đã hết."""
     attempt = db.get(EnrollmentAttempt, ip_address)
     if attempt and attempt.locked_until and attempt.locked_until > now:
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="ENROLLMENT_RATE_LIMITED")
@@ -148,6 +153,7 @@ def _record_enrollment_failure(
     candidates: list[EnrollmentCode],
     now,
 ) -> None:
+    """Tăng số lần nhập sai, khóa IP khi đủ ngưỡng, commit bộ đếm rồi trả lỗi xác thực tương ứng."""
     if attempt is None:
         attempt = EnrollmentAttempt(
             ip_address=ip_address,
@@ -175,6 +181,7 @@ def create_enrollment_code(
     _: None = Depends(require_csrf),
     db: Session = Depends(get_db_session),
 ) -> EnrollmentCodeResponse:
+    """Tạo mã 8 ký tự, hạn 10 phút, dùng một lần và chỉ gắn với hồ sơ trẻ thuộc parent hiện tại."""
     if user.role != "parent":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="ROLE_FORBIDDEN")
     child = db.query(Child).filter(Child.id == payload.child_id, Child.owner_id == user.id).first()
@@ -213,6 +220,7 @@ def enroll_device(
     request: Request,
     db: Session = Depends(get_db_session),
 ) -> DeviceTokenResponse:
+    """Xác thực rồi consume mã trong cùng giao dịch tạo device/credential và policy ban đầu nếu cần."""
     _begin_write_transaction(db)
     now = utc_now()
     ip_address = _client_ip(request)
@@ -353,6 +361,7 @@ def refresh_device_token(
     payload: DeviceRefreshRequest,
     db: Session = Depends(get_db_session),
 ) -> DeviceTokenResponse:
+    """Đổi access/refresh token; nếu refresh token cũ bị dùng lại thì thu hồi credential liên quan."""
     _begin_write_transaction(db)
     now = utc_now()
     refresh_token = db.query(DeviceRefreshToken).filter(
@@ -417,6 +426,7 @@ def list_devices(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db_session),
 ) -> list[DeviceSummary]:
+    """Liệt kê device người dùng được xem cùng version policy và trạng thái khóa hiện hành."""
     if user.role == "child-view":
         if user.child_id is None:
             return []
@@ -460,6 +470,7 @@ def revoke_device(
     _: None = Depends(require_csrf),
     db: Session = Depends(get_db_session),
 ) -> Response:
+    """Thu hồi device thuộc parent và credential để các bearer/refresh token của nó mất hiệu lực."""
     if user.role != "parent":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="ROLE_FORBIDDEN")
     device = (
@@ -490,4 +501,5 @@ def revoke_device(
 
 @router.get("/agent/me")
 def agent_me(device: Device = Depends(get_current_device)) -> dict[str, str]:
+    """Trả device ID được suy ra từ bearer token đã xác thực, không lấy ID từ request body."""
     return {"device_id": device.id}

@@ -14,6 +14,7 @@ from contracts.policy_signing import (
 
 
 def load_trusted_policy_keys() -> dict[str, bytes]:
+    """Đọc và giải mã danh sách khóa công khai mà Agent tin cậy để xác minh policy."""
     encoded_keys = os.getenv("OGK_POLICY_VERIFY_PUBLIC_KEYS", "")
     if not encoded_keys:
         raise ValueError("OGK_POLICY_VERIFY_PUBLIC_KEYS must be configured")

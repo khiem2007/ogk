@@ -16,6 +16,7 @@ class DatabaseVerificationError(RuntimeError):
 
 
 def verify_database(database_path: str | Path) -> str:
+    """Chạy integrity_check/foreign_key_check và yêu cầu database có đúng một revision Alembic hợp lệ."""
     path = Path(database_path)
     if not path.is_file():
         raise FileNotFoundError(f"SQLite database does not exist: {path}")
@@ -43,6 +44,7 @@ def verify_database(database_path: str | Path) -> str:
 
 
 def _copy_database(source: Path, destination: Path) -> None:
+    """Sao chép database bằng SQLite online backup API để bao gồm dữ liệu đã commit trong WAL."""
     if not source.is_file():
         raise FileNotFoundError(f"SQLite database does not exist: {source}")
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -53,6 +55,7 @@ def _copy_database(source: Path, destination: Path) -> None:
 
 
 def create_backup(source: str | Path, destination: str | Path) -> str:
+    """Tạo file backup tạm, xác minh nội dung, đặt quyền hạn chế rồi đổi tên nguyên tử sang đích mới."""
     source_path = Path(source).resolve()
     destination_path = Path(destination).resolve()
     if source_path == destination_path:
@@ -84,6 +87,7 @@ def restore_database(
     source: str | Path,
     destination: str | Path,
 ) -> tuple[str, Path | None]:
+    """Kiểm tra nguồn, restore vào file staging, giữ bản rollback và chỉ thay DB đích sau khi xác minh."""
     source_path = Path(source).resolve()
     destination_path = Path(destination).resolve()
     if source_path == destination_path:
@@ -132,6 +136,7 @@ def restore_database(
 
 
 def _parser() -> argparse.ArgumentParser:
+    """Khai báo các lệnh backup/restore cùng đường dẫn database, nguồn và đích bắt buộc."""
     parser = argparse.ArgumentParser(description="Safely back up or restore an OGK SQLite database")
     subparsers = parser.add_subparsers(dest="action", required=True)
 
@@ -146,6 +151,7 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
+    """Thực thi thao tác CLI đã chọn và in revision Alembic cùng vị trí file kết quả."""
     args = _parser().parse_args()
     if args.action == "backup":
         revision = create_backup(args.database, args.destination)

@@ -18,6 +18,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Bật pragma SQLite cần thiết rồi tạo các bảng ban đầu từ metadata ORM."""
     bind = op.get_bind()
     bind.exec_driver_sql("PRAGMA foreign_keys=ON")
     bind.exec_driver_sql("PRAGMA busy_timeout=5000")
@@ -26,6 +27,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Tắt FK enforcement và xóa từng bảng theo thứ tự ngược để tránh vướng quan hệ phụ thuộc."""
     bind = op.get_bind()
     bind.exec_driver_sql("PRAGMA foreign_keys=OFF")
     for table_name in (

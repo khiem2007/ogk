@@ -39,6 +39,7 @@ def _route_label(path):
 
 
 def spki_sha256_pin(certificate_der: bytes) -> str:
+    """Lấy khóa công khai SPKI trong chứng chỉ, băm SHA-256 rồi mã hóa theo dạng pin chuẩn."""
     certificate = x509.load_der_x509_certificate(certificate_der)
     public_key = certificate.public_key().public_bytes(
         serialization.Encoding.DER,
@@ -49,6 +50,7 @@ def spki_sha256_pin(certificate_der: bytes) -> str:
 
 
 def _validate_pins(pins: Sequence[str]) -> frozenset[str]:
+    """Kiểm tra định dạng Base64 và độ dài SHA-256 của tập pin, đồng thời yêu cầu ít nhất một pin."""
     validated: set[str] = set()
     for pin in pins:
         if not isinstance(pin, str) or not pin.startswith("sha256/"):
@@ -77,6 +79,7 @@ class PinnedHTTPSClient:
         timeout: float = 10.0,
         ca_bundle: str | Path | None = None,
     ) -> None:
+        """Cấu hình HTTPS bắt buộc xác minh CA/tên máy chủ, TLS 1.2+ và pin SPKI đã khai báo."""
         parsed = urlsplit(base_url)
         if (
             parsed.scheme.lower() != "https"
@@ -111,6 +114,7 @@ class PinnedHTTPSClient:
         body: bytes | None = None,
         headers: Mapping[str, str] | None = None,
     ) -> tuple[int, dict[str, str], bytes]:
+        """Gửi yêu cầu tới đường dẫn tương đối của origin qua kết nối HTTPS có pin."""
         return self.request_with_intent(method,path,body=body,headers=headers)
 
     def request_with_intent(self,method,path,*,body=None,headers=None,before_send=None):
@@ -120,6 +124,7 @@ class PinnedHTTPSClient:
             return self._request_with_intent(method,path,body=body,headers=headers,before_send=before_send)
 
     def _request_with_intent(self,method,path,*,body=None,headers=None,before_send=None):
+        """Kiểm tra đường dẫn/phương thức, dùng socket đã xác minh và giới hạn response tối đa 2 MiB."""
         from agent.windows.diagnostics import timed
         route=_route_label(path)
         parsed_path = urlsplit(path)
@@ -206,6 +211,7 @@ class PinnedHTTPSClient:
 def load_pinned_client_from_env(
     environ: Mapping[str, str] | None = None,
 ) -> PinnedHTTPSClient:
+    """Đọc URL, pin SPKI và CA bundle từ cấu hình để tạo HTTPS client fail-closed."""
     config: Mapping[str, str] = os.environ if environ is None else environ
     server_url = config.get("OGK_AGENT_SERVER_URL", "").strip()
     encoded_pins = config.get("OGK_AGENT_SPKI_PINS", "")

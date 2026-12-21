@@ -14,6 +14,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Bổ sung issued/delivered/resolved timestamp và gán issued_at từ expires_at cho command cũ."""
     bind = op.get_bind()
     columns = {row[1] for row in bind.exec_driver_sql("PRAGMA table_info(commands)").fetchall()}
     if "issued_at" not in columns:
@@ -26,4 +27,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Không hoàn tác revision này vì việc xóa cột SQLite không được triển khai ở đây."""
     pass

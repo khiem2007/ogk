@@ -27,6 +27,7 @@ app.include_router(reports_router, prefix="/api/v1")
 
 @app.get("/api/v1/health")
 def health() -> dict[str, object]:
+    """Cung cấp endpoint health cùng các pragma DB đang bật để kiểm tra ứng dụng và SQLite."""
     return {"status": "ok", "database": verify_database_pragmas()}
 
 

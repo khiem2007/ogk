@@ -16,14 +16,17 @@ depends_on = None
 
 
 def _tables() -> set[str]:
+    """Đọc tên các bảng hiện tại để các bước tạo bảng có thể chạy an toàn khi đã tồn tại."""
     return set(sa.inspect(op.get_bind()).get_table_names())
 
 
 def _columns(table_name: str) -> set[str]:
+    """Đọc tên các cột của bảng được chỉ định từ schema đang kết nối."""
     return {column["name"] for column in sa.inspect(op.get_bind()).get_columns(table_name)}
 
 
 def upgrade() -> None:
+    """Thêm child/prefix cho enrollment code, bảng credential/refresh token và bộ đếm thử sai."""
     if "code_prefix" not in _columns("enrollment_codes"):
         with op.batch_alter_table("enrollment_codes") as batch:
             batch.add_column(sa.Column("code_prefix", sa.String(4), nullable=True))
@@ -112,6 +115,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Xóa các bảng credential và index liên quan trước khi bỏ cột enrollment đã thêm."""
     tables = _tables()
     if "enrollment_attempts" in tables:
         op.drop_table("enrollment_attempts")

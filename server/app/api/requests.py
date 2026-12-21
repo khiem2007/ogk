@@ -36,6 +36,7 @@ class DecisionRequest(BaseModel):
 
 
 def _uuid(value: str, field: str) -> str:
+    """Chuẩn hóa UUID request hoặc trả lỗi 422 có tên trường để client xác định dữ liệu sai."""
     try:
         return str(uuid.UUID(value))
     except (ValueError, AttributeError) as exc:
@@ -43,21 +44,25 @@ def _uuid(value: str, field: str) -> str:
 
 
 def _utc_iso(value: datetime) -> str:
+    """Đưa timestamp request về UTC và biểu diễn theo định dạng API có hậu tố Z."""
     if value.tzinfo is not None:
         value = value.astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
     return value.isoformat(timespec="seconds") + "Z"
 
 
 def _db_now(value: datetime) -> datetime:
+    """Bỏ thông tin timezone nhưng giữ nguyên các trường giờ/phút hiện tại theo cách route đang lưu DB."""
     return value.replace(tzinfo=None)
 
 
 def _begin_write(db: Session) -> None:
+    """Bắt đầu giao dịch ghi SQLite để xử lý quyết định request và grant không bị cập nhật đua."""
     if db.get_bind().dialect.name == "sqlite":
         db.connection().exec_driver_sql("BEGIN IMMEDIATE")
 
 
 def _audit(db: Session, *, actor: str | None, device_id: str, action: str, request_id: str, before: dict | None, after: dict | None, now: datetime) -> None:
+    """Ghi actor, request và trạng thái trước/sau vào audit, không đưa dữ liệu nhạy cảm vào bản ghi."""
     db.add(AuditLog(
         id=str(uuid.uuid4()), actor_user_id=actor, device_id=device_id,
         action=action, resource_type="request", resource_id=request_id,
@@ -68,6 +73,7 @@ def _audit(db: Session, *, actor: str | None, device_id: str, action: str, reque
 
 
 def _device_owner(db: Session, device_id: str, user: User) -> Device:
+    """Trả device khi thuộc parent đang đăng nhập; nếu không thì dùng 404 để không tiết lộ sự tồn tại."""
     device = get_owned_device(db, device_id=device_id, owner_id=user.id)
     if device is None:
         raise HTTPException(status_code=404, detail="DEVICE_NOT_FOUND")
@@ -75,6 +81,7 @@ def _device_owner(db: Session, device_id: str, user: User) -> Device:
 
 
 def _validate_request_payload(payload: AgentRequestCreate, child: Child) -> dict:
+    """Kiểm tra đúng tập trường, giới hạn thời lượng/ngày hoặc app ID theo loại request rồi chuẩn hóa payload."""
     data = payload.payload
     if not isinstance(data, dict):
         raise HTTPException(status_code=422, detail="REQUEST_PAYLOAD_INVALID")
@@ -109,6 +116,7 @@ def _validate_request_payload(payload: AgentRequestCreate, child: Child) -> dict
 
 
 def _policy_for_device(db: Session, device_id: str) -> dict | None:
+    """Đọc policy mới nhất của device và báo lỗi server nếu JSON đã lưu không thể phân tích."""
     policy = get_current_policy(db, device_id=device_id)
     if policy is None:
         return None
@@ -119,6 +127,7 @@ def _policy_for_device(db: Session, device_id: str) -> dict | None:
 
 
 def _quota_remaining(db: Session, device: Device, child: Child, duration_seconds: int, local_date: str) -> int:
+    """Tính quota còn lại trong ngày local sau khi trừ usage interval và các grant hiện có."""
     policy = _policy_for_device(db, device.id)
     if policy is None:
         return duration_seconds
@@ -143,6 +152,7 @@ def _quota_remaining(db: Session, device: Device, child: Child, duration_seconds
 
 @router.post("/agent/requests", status_code=status.HTTP_200_OK)
 def create_agent_request(payload: AgentRequestCreate, device: Device = Depends(get_current_device), db: Session = Depends(get_db_session)) -> dict:
+    """Gắn request với device từ bearer token; cùng request ID sẽ trả lại bản ghi cũ thay vì tạo trùng."""
     request_id = _uuid(payload.request_id, "request_id")
     child = db.get(Child, device.child_id)
     if child is None:
@@ -179,6 +189,7 @@ def create_agent_request(payload: AgentRequestCreate, device: Device = Depends(g
 
 @router.get("/requests")
 def list_requests(status_filter: str | None = Query(default=None, alias="status"), user: User = Depends(get_current_user), db: Session = Depends(get_db_session)) -> list[dict]:
+    """Liệt kê request theo trạng thái trong phạm vi parent, child-view hoặc admin được phép xem."""
     if user.role not in {"parent", "admin", "child-view"}:
         raise HTTPException(status_code=403, detail="ROLE_FORBIDDEN")
     if status_filter not in {None, "pending", "approved", "rejected", "expired"}:
@@ -205,6 +216,7 @@ def list_requests(status_filter: str | None = Query(default=None, alias="status"
 
 @router.post("/requests/{request_id}/decision")
 def decide_request(request_id: str, payload: DecisionRequest, user: User = Depends(get_current_user), _: None = Depends(require_csrf), db: Session = Depends(get_db_session)) -> dict:
+    """Chỉ quyết định request pending một lần; nếu approve đủ điều kiện thì tạo grant và audit cùng giao dịch."""
     if user.role not in {"parent", "admin"}:
         raise HTTPException(status_code=403, detail="ROLE_FORBIDDEN")
     request_id = _uuid(request_id, "request_id")
@@ -281,6 +293,7 @@ def decide_request(request_id: str, payload: DecisionRequest, user: User = Depen
 
 @router.get("/agent/grants")
 def list_agent_grants(device: Device = Depends(get_current_device), db: Session = Depends(get_db_session)) -> list[dict]:
+    """Trả các grant chưa hết hạn, chỉ giới hạn vào device được xác thực bằng bearer token."""
     now = utc_now().replace(tzinfo=None)
     grants = db.query(Grant).filter(Grant.device_id == device.id, Grant.valid_until > now).order_by(Grant.valid_from.desc()).all()
     return [{

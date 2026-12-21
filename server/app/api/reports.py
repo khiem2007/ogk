@@ -30,6 +30,7 @@ router = APIRouter()
 
 
 def _uuid(value: str, field: str) -> str:
+    """Chuẩn hóa UUID bộ lọc báo cáo hoặc trả 422 nếu giá trị không phải UUID hợp lệ."""
     try:
         return str(uuid.UUID(value))
     except (ValueError, AttributeError) as exc:
@@ -37,16 +38,19 @@ def _uuid(value: str, field: str) -> str:
 
 
 def _db_now(value: datetime) -> datetime:
+    """Đổi thời gian có timezone sang UTC không tzinfo theo quy ước datetime của database."""
     return value.replace(tzinfo=None) if value.tzinfo is not None else value
 
 
 def _utc_iso(value: datetime) -> str:
+    """Chuyển timestamp lưu trong database thành chuỗi UTC có hậu tố Z cho API."""
     if value.tzinfo is not None:
         value = value.replace(tzinfo=None)
     return value.isoformat(timespec="seconds") + "Z"
 
 
 def _parse_local_date(value: str) -> datetime:
+    """Phân tích ngày theo định dạng YYYY-MM-DD và từ chối giá trị lịch không hợp lệ."""
     try:
         return datetime.strptime(value, "%Y-%m-%d")
     except ValueError as exc:
@@ -54,6 +58,7 @@ def _parse_local_date(value: str) -> datetime:
 
 
 def _timezone(child: Child) -> ZoneInfo:
+    """Tạo ZoneInfo từ múi giờ IANA của child; trả lỗi nếu cấu hình múi giờ không hợp lệ."""
     try:
         return ZoneInfo(child.timezone)
     except ZoneInfoNotFoundError as exc:
@@ -61,15 +66,18 @@ def _timezone(child: Child) -> ZoneInfo:
 
 
 def _utc_boundary(local: datetime, tz: ZoneInfo) -> datetime:
+    """Đổi mốc nửa đêm theo giờ địa phương thành UTC để lọc interval đúng ngày báo cáo."""
     return datetime(local.year, local.month, local.day, tzinfo=tz).astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
 
 
 def _local_today(child: Child):
+    """Tính ngày hiện tại theo múi giờ của child, tránh phụ thuộc múi giờ máy chủ."""
     # security.utc_now stores naive UTC; never interpret it in the host timezone.
     return utc_now().replace(tzinfo=timezone.utc).astimezone(_timezone(child)).date()
 
 
 def _authorized_child(db: Session, user: User, child_id: str) -> Child:
+    """Tìm hồ sơ trẻ trong phạm vi quyền của parent/child-view/admin, dùng 404 để không lộ hồ sơ ngoài quyền."""
     child_id = _uuid(child_id, "child_id")
     child = db.get(Child, child_id)
     if child is None:
@@ -84,6 +92,7 @@ def _authorized_child(db: Session, user: User, child_id: str) -> Child:
 
 
 def _authorized_device(db: Session, user: User, child: Child, device_id: str) -> Device:
+    """Xác nhận device thuộc hồ sơ trẻ đã được quyền truy cập trước đó."""
     device_id = _uuid(device_id, "device_id")
     device = db.query(Device).filter(Device.id == device_id, Device.child_id == child.id).first()
     if device is None:
@@ -107,6 +116,7 @@ def _merge_seconds(intervals: list[tuple[datetime, datetime]]) -> int:
 
 
 def _usage_rows(db: Session, device_id: str, start_utc: datetime, end_utc: datetime) -> list[UsageInterval]:
+    """Lấy các khoảng usage của device có giao với khoảng thời gian UTC đang lập báo cáo."""
     return db.query(UsageInterval).filter(
         UsageInterval.device_id == device_id,
         UsageInterval.start_utc < end_utc,
@@ -115,6 +125,7 @@ def _usage_rows(db: Session, device_id: str, start_utc: datetime, end_utc: datet
 
 
 def _build_report(db: Session, device: Device, child: Child, start_date: datetime, end_date: datetime) -> dict:
+    """Cắt interval theo kỳ báo cáo, khử trùng event, hợp nhất thời gian và tổng hợp usage/block/gap/request."""
     tz = _timezone(child)
     start_utc = _utc_boundary(start_date, tz)
     end_utc = _utc_boundary(end_date, tz)
@@ -238,6 +249,7 @@ def daily_report(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db_session),
 ) -> dict:
+    """Kiểm tra quyền device rồi tổng hợp báo cáo một ngày theo lịch địa phương của child."""
     if user.role not in {"parent", "admin", "child-view"}:
         raise HTTPException(status_code=403, detail="ROLE_FORBIDDEN")
     device_id = _uuid(device_id, "device_id")
@@ -267,6 +279,7 @@ def weekly_report(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db_session),
 ) -> dict:
+    """Tạo báo cáo tuần bắt đầu thứ Hai theo timezone child, kèm số đo riêng cho từng ngày."""
     if user.role not in {"parent", "admin", "child-view"}:
         raise HTTPException(status_code=403, detail="ROLE_FORBIDDEN")
     device_id = _uuid(device_id, "device_id")
@@ -303,10 +316,12 @@ def weekly_report(
 
 
 def _audit_cursor(row: AuditLog) -> str:
+    """Mã hóa timestamp và ID của audit row để tiếp tục phân trang ổn định khi trùng thời điểm."""
     return f"{row.created_at.isoformat(timespec='microseconds')}:{row.id}"
 
 
 def _parse_cursor(cursor: str | None) -> tuple[datetime, str] | None:
+    """Tách timestamp/UUID khỏi cursor và từ chối cursor sai định dạng."""
     if cursor is None:
         return None
     try:
@@ -325,6 +340,7 @@ def audit_report(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db_session),
 ) -> dict:
+    """Lọc audit theo role/ownership và bộ lọc, che dữ liệu nhạy cảm, rồi trả trang tiếp theo."""
     if user.role not in {"parent", "admin", "child-view"}:
         raise HTTPException(status_code=403, detail="ROLE_FORBIDDEN")
 
@@ -368,6 +384,7 @@ def audit_report(
     sensitive_keys = {"password", "token", "access_token", "refresh_token", "csrf", "windows_sid", "url", "title", "window_title"}
 
     def redact(value):
+        """Duyệt đệ quy object/list để thay giá trị các trường token, mật khẩu, URL và định danh nhạy cảm."""
         if isinstance(value, dict):
             return {key: ("[REDACTED]" if key.lower() in sensitive_keys else redact(item)) for key, item in value.items()}
         if isinstance(value, list):
@@ -403,6 +420,7 @@ def delete_all_child_data(
     _: None = Depends(require_csrf),
     db: Session = Depends(get_db_session),
 ) -> dict:
+    """Xóa dữ liệu nghiệp vụ của child trong transaction và xếp lệnh xóa cache cho từng device để retry an toàn."""
     if user.role != "parent":
         raise HTTPException(status_code=403, detail="ROLE_FORBIDDEN")
     child = _authorized_child(db, user, child_id)

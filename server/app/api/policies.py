@@ -49,6 +49,7 @@ class PolicySnapshotResponse(BaseModel):
 
 
 def _read_snapshot(policy: Policy) -> dict[str, Any]:
+    """Đọc snapshot policy đã lưu; nếu JSON/schema lưu trữ hỏng thì trả lỗi server thay vì fallback."""
     try:
         return parse_policy_document(policy.document_json)
     except (json.JSONDecodeError, ValueError) as exc:
@@ -59,6 +60,7 @@ def _read_snapshot(policy: Policy) -> dict[str, Any]:
 
 
 def _parse_expected_version(if_match: str | None, body_version: int | None) -> int:
+    """Đọc version kỳ vọng từ If-Match hoặc body, kiểm tra chúng không mâu thuẫn và báo nếu thiếu."""
     header_version: int | None = None
     if if_match is not None:
         match = _ETAG_PATTERN.fullmatch(if_match.strip())
@@ -87,6 +89,7 @@ def get_parent_policy(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db_session),
 ) -> dict[str, Any]:
+    """Trả policy khi device thuộc parent hoặc đúng child-view; đặt ETag theo version hiện hành."""
     if user.role == "child-view":
         device = db.query(Device).filter(Device.id == device_id, Device.child_id == user.child_id).first() if user.child_id else None
     elif user.role == "parent":
@@ -117,6 +120,7 @@ def update_parent_policy(
     _: None = Depends(require_csrf),
     db: Session = Depends(get_db_session),
 ) -> dict[str, Any]:
+    """Chỉ cho parent sở hữu device cập nhật policy; validate, ký và từ chối version cũ bằng conflict."""
     if user.role != "parent":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="ROLE_FORBIDDEN")
     device = get_owned_device(db, device_id=device_id, owner_id=user.id)
@@ -168,6 +172,7 @@ def get_agent_policy(
     device: Device = Depends(get_current_device),
     db: Session = Depends(get_db_session),
 ) -> dict[str, Any] | Response:
+    """Trả policy của device trong bearer token, hoặc 304 nếu version client đã trùng hiện hành."""
     current = get_current_policy(db, device_id=device.id)
     if current is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="POLICY_NOT_FOUND")

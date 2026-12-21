@@ -8,6 +8,7 @@ from agent.net.https import spki_sha256_pin
 
 
 def main() -> None:
+    """Đọc chứng chỉ PEM hoặc DER, trích SPKI và in pin SHA-256 để cấu hình Agent."""
     parser = argparse.ArgumentParser(description="Print a leaf certificate's SHA-256 SPKI pin")
     parser.add_argument("certificate", type=Path, help="PEM or DER certificate file")
     args = parser.parse_args()

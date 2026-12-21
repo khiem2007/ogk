@@ -34,6 +34,7 @@ class PolicyIntegrityError(ValueError):
 
 @lru_cache(maxsize=1)
 def _policy_validator() -> Draft202012Validator:
+    """Tạo validator JSON Schema Draft 2020-12 đã cache và đăng ký schema common dùng chung."""
     policy_schema = json.loads((_SCHEMA_DIRECTORY / "policy.schema.json").read_text(encoding="utf-8"))
     common_schema = json.loads((_SCHEMA_DIRECTORY / "common.schema.json").read_text(encoding="utf-8"))
     registry = Registry().with_resource(
@@ -48,6 +49,7 @@ def _policy_validator() -> Draft202012Validator:
 
 
 def validate_policy_snapshot(snapshot: Mapping[str, Any]) -> None:
+    """Kiểm tra snapshot theo schema policy và ném PolicyContractError nếu sai cấu trúc."""
     errors = sorted(
         _policy_validator().iter_errors(snapshot),
         key=lambda error: (list(error.absolute_path), error.message),
@@ -57,15 +59,18 @@ def validate_policy_snapshot(snapshot: Mapping[str, Any]) -> None:
 
 
 def _validate_key_id(key_id: str) -> None:
+    """Từ chối key ID rỗng hoặc chứa ký tự ngoài chữ, số, dấu chấm, gạch dưới và gạch nối."""
     if not _KEY_ID_PATTERN.fullmatch(key_id):
         raise ValueError("policy signing key ID must use 1-64 letters, digits, '.', '_' or '-'")
 
 
 def validate_policy_key_id(key_id: str) -> None:
+    """Cung cấp hàm kiểm tra key ID cho các module cần xác thực cấu hình khóa."""
     _validate_key_id(key_id)
 
 
 def canonical_policy_message(snapshot: Mapping[str, Any], key_id: str) -> bytes:
+    """Tạo byte canonical UTF-8 đã sắp xếp key; loại chữ ký để server và Agent ký/xác minh cùng dữ liệu."""
     _validate_key_id(key_id)
     if "signature" in snapshot:
         raise ValueError("canonical snapshot must not include a signature")
@@ -89,6 +94,7 @@ def sign_policy_snapshot(
     key_id: str,
     private_key: bytes,
 ) -> dict[str, Any]:
+    """Ký snapshot bằng khóa Ed25519 32 byte, gắn metadata chữ ký rồi kiểm tra lại schema."""
     try:
         signer = Ed25519PrivateKey.from_private_bytes(private_key)
     except ValueError as exc:
@@ -106,6 +112,7 @@ def sign_policy_snapshot(
 
 
 def decode_private_key(encoded_key: str) -> bytes:
+    """Giải mã private seed Base64 và từ chối nếu khóa Ed25519 không đủ đúng 32 byte."""
     try:
         private_key = base64.b64decode(encoded_key, validate=True)
     except (binascii.Error, ValueError) as exc:
@@ -116,6 +123,7 @@ def decode_private_key(encoded_key: str) -> bytes:
 
 
 def decode_public_keys(encoded_keys: str) -> dict[str, bytes]:
+    """Đọc map JSON key ID → public key Base64, kiểm tra ID và yêu cầu mỗi khóa dài 32 byte."""
     try:
         values = json.loads(encoded_keys)
     except json.JSONDecodeError as exc:
@@ -147,6 +155,7 @@ def verify_policy_snapshot(
     expected_device_id: str,
     minimum_policy_version: int,
 ) -> dict[str, Any]:
+    """Xác thực schema, device đích, phiên bản tối thiểu, key được tin cậy và chữ ký Ed25519."""
     try:
         validate_policy_snapshot(snapshot)
     except PolicyContractError as exc:

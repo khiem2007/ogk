@@ -28,6 +28,7 @@ def run_retention(db: Session, cutoff: datetime | None = None, batch_size: int =
         db.connection().exec_driver_sql("BEGIN IMMEDIATE")
 
     def delete_many(model, timestamp_column, key: str) -> None:
+        """Xóa lần lượt từng lô không vượt batch_size, đồng thời cộng số dòng đã xóa theo bảng."""
         while True:
             ids = [row.id for row in db.query(model.id).filter(timestamp_column < cutoff).limit(batch_size).all()]
             if not ids:
