@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import queue
 import sqlite3
+import threading
 import time
 from uuid import uuid4,uuid5,NAMESPACE_DNS
 from zoneinfo import ZoneInfo
@@ -45,6 +46,7 @@ class Coordinator:
         self.policy_disconnect_requested=False
         self.boot=str(uuid4())
         self.sequence=0
+        self._event_lock=threading.Lock()
         self.events=EventOutbox(state/'events.sqlite')
         self.last_gap=None
         self.last_clock_event=0
@@ -91,9 +93,11 @@ class Coordinator:
         self.bridge.wake.set()
 
     def event(self,kind,payload):
-        self.sequence+=1
+        with self._event_lock:
+            self.sequence+=1
+            seq=self.sequence
         observed=self.bridge.time_guard.estimated_server_time if self.bridge.time_guard.suspect else None
-        self.events.enqueue({'schema_version':1,'event_id':str(uuid4()),'boot_id':self.boot,'sequence':self.sequence,
+        self.events.enqueue({'schema_version':1,'event_id':str(uuid4()),'boot_id':self.boot,'sequence':seq,
             'observed_at':(observed or self.clock.now_utc()).isoformat(),'event_type':kind,'payload':payload})
 
     def record_app_block(self,rule_id,category=None):
@@ -111,13 +115,25 @@ class Coordinator:
         self.event('app.blocked',payload)
 
     def record_domain_block(self,domain,category=None):
-        if self.effects.deleted:
-            return
+        with self.bridge.lock:
+            if self.bridge.deleted:
+                return
         payload={'rule_id':str(uuid5(NAMESPACE_DNS,f'ogk-domain-block:{domain}')),
                  'reason_code':'DOMAIN_BLOCKED','subject_type':'domain'}
         if category in {'education','entertainment','games','other'}:
             payload['category']=category
-        self.event('domain.blocked',payload)
+        # DNSProxy calls on_block from UDP/TCP worker threads: use a thread-local SQLite connection.
+        with self._event_lock:
+            self.sequence+=1
+            seq=self.sequence
+            observed=self.bridge.time_guard.estimated_server_time if self.bridge.time_guard.suspect else None
+            ev={'schema_version':1,'event_id':str(uuid4()),'boot_id':self.boot,'sequence':seq,
+                'observed_at':(observed or self.clock.now_utc()).isoformat(),'event_type':'domain.blocked','payload':payload}
+            store=EventOutbox(self.state/'events.sqlite')
+            try:
+                store.enqueue(ev)
+            finally:
+                store.close()
 
     def observe_health(self,fresh):
         now=self.bridge.time_guard.estimated_server_time or self.clock.now_utc()

@@ -269,3 +269,23 @@ def test_record_block_events_and_extra_time_remaining_fallback(coordinator):
     )
     coordinator.decision({'locked': False}, session=2)
     assert coordinator.broker.status['remaining_seconds'] == 4500
+
+
+def test_record_domain_block_is_thread_safe_from_dns_worker_thread(coordinator):
+    import threading
+    errors = []
+
+    def worker():
+        try:
+            coordinator.record_domain_block('tiktok.com')
+        except Exception as exc:
+            errors.append(exc)
+
+    thread = threading.Thread(target=worker)
+    thread.start()
+    thread.join(timeout=5)
+    assert not errors, f'Cross-thread record_domain_block raised: {errors}'
+    queued = coordinator.events.pending()
+    assert len(queued) == 1
+    assert queued[0]['event_type'] == 'domain.blocked'
+    assert queued[0]['payload']['reason_code'] == 'DOMAIN_BLOCKED'

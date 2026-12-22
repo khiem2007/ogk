@@ -41,16 +41,19 @@
 | **BUG-10** | Trung bình | [KHOI_DONG_NHOM.md](../KHOI_DONG_NHOM.md) | Link chết tới `TV2_TUAN_1_COT_LOI.md` làm `scripts/check_structure.py` thất bại. | Gỡ liên kết chết. |
 | **BUG-11** | Trung bình | `dashboard/src/` (`App.tsx`, `api/client.ts`, `WebFilterPage.tsx`, `AppsSchedulePage.tsx`, `ProfilesTransparencyPage.tsx`, `ChildrenDevicesPage.tsx`) + `agent/tray/app.py` | Thiếu nút xóa domain/app rule; thiếu kiểm tra subdomain NT6; "Hạn chế" không có UI khung giờ; xóa trống hạn mức danh mục lưu `0s`; biểu đồ 7 ngày Tổng quan co về 1 cột khi lọc ngày ở Báo cáo; `getDeleteAllStatus` kẹt ở `pending`; thiếu xử lý lỗi/xác nhận 2 bước khi thu hồi thiết bị; ghi chú mặc định catalog DNS & hộp thoại thoát Tray B05 chưa rõ. | Sửa toàn bộ luồng UI/UX, cập nhật thông báo rõ ràng trên `WebFilterPage` & Tray, thêm bộ test hồi quy `dashboard/src/utils/regressions.test.ts`. |
 | **BUG-12** | Thấp–TB | `server/app/api/children.py`, `server/app/services/policy.py` | Audit log ghi `before_json=None` khi cập nhật trẻ và policy v2+. | Ghi đầy đủ snapshot `before_json` trước khi cập nhật (đảm bảo F4.3). |
+| **BUG-14** | Cao (phát hiện khi chạy live) | `agent/windows/coordinator.py` | `DNSProxy` gọi `on_block=coordinator.record_domain_block` từ luồng UDP/TCP worker, chạm vào kết nối SQLite luồng chính gây `sqlite3.ProgrammingError` và rơi mọi sự kiện `domain.blocked` thực tế. | Kiểm tra `self.bridge.deleted` dưới lock và dùng kết nối `EventOutbox` cục bộ theo luồng kèm `self._event_lock` (giống `submit_request`). |
 
 ---
 
-## 4. Kết quả kiểm thử tự động sau khi sửa
+## 4. Kết quả kiểm thử tự động & chạy thử live sau khi sửa
 
 * `python scripts/check_structure.py`: **PASS** (đủ 15 thư mục, 6 tài liệu bắt buộc, 9 ảnh tham chiếu và toàn bộ liên kết Markdown nội bộ).
-* `pytest server/tests agent/tests`: **316 passed, 0 failed** (gồm 5 test hồi quy mới).
+* `pytest server/tests agent/tests`: **317 passed, 0 failed** (gồm 6 test hồi quy mới, có test đa luồng DNS worker).
 * `dashboard` `npm test` (`vitest`): **22 passed, 0 failed** (gồm 3 test hồi quy mới).
 * `dashboard` `npm run typecheck` (`tsc --noEmit`) & `npm run build`: **0 lỗi, build thành công**.
-* `dashboard` Playwright Firefox E2E (`npx playwright test`): **24 passed, 0 failed**.
+* `dashboard` Playwright Firefox E2E Demo (`npx playwright test`): **24 passed, 0 failed**.
+* `dashboard` Playwright Firefox E2E **Live API thật** (`VITE_API_MODE=api`, `08-live-api.spec.ts` kết nối trực tiếp FastAPI + SQLite + Ed25519 + CSRF): **1/1 PASS (4.4s)**.
+* Chạy thử live toàn bộ 10 nhóm tính năng (FastAPI thật + Agent Sync/Policy/Enforcement + Local UDP DNS Proxy + SafeSearch/NT6 + Child Request khi hết giờ + Remote Lock/Unlock lệch giờ + Delete-all lặp lại + PySide6 Tray UI): **10/10 PASS**.
 
 ---
 
