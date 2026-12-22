@@ -18,6 +18,26 @@ if (Test-Path -LiteralPath $executable) {
     if ($process.ExitCode) { throw 'DNS recovery failed; installation and backups retained.' }
 }
 if (@(Get-ChildItem -LiteralPath (Join-Path $state 'dns-backups') -Filter '*.json' -ErrorAction SilentlyContinue).Count) { throw 'DNS backups remain; restore them before removing the agent.' }
+$dohBackupPath = Join-Path $state 'doh-policy-backup.json'
+if (Test-Path -LiteralPath $dohBackupPath) {
+    $dohEntries = @(Get-Content -LiteralPath $dohBackupPath -Raw | ConvertFrom-Json)
+    foreach ($entry in $dohEntries) {
+        if (-not $entry.path -or -not (Test-Path -LiteralPath $entry.path)) { continue }
+        if ($entry.value_existed) {
+            New-ItemProperty -LiteralPath $entry.path -Name 'DnsOverHttpsMode' -Value ([string]$entry.previous_value) -PropertyType String -Force | Out-Null
+        } else {
+            Remove-ItemProperty -LiteralPath $entry.path -Name 'DnsOverHttpsMode' -ErrorAction SilentlyContinue
+            if (-not $entry.key_existed) {
+                $item = Get-Item -LiteralPath $entry.path -ErrorAction SilentlyContinue
+                if ($null -ne $item -and $item.ValueCount -eq 0 -and $item.SubKeyCount -eq 0) {
+                    Remove-Item -LiteralPath $entry.path -ErrorAction SilentlyContinue
+                }
+            }
+        }
+    }
+    Remove-Item -LiteralPath $dohBackupPath -Force -ErrorAction SilentlyContinue
+    Write-Output 'Chrome/Edge DoH policy restored.'
+}
 if (Get-Service OpenGuardKidsB05 -ErrorAction SilentlyContinue) {
     & sc.exe delete OpenGuardKidsB05 | Out-Null
     if ($LASTEXITCODE) { throw 'Service removal failed' }

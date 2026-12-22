@@ -39,7 +39,7 @@ def main():
         'README.txt':'scripts/README-WINDOWS-RELEASE.txt',
         'DEPLOYMENT.md':'agent/windows/DEPLOYMENT.md',
         'network.example.json':'agent/windows/network.example.json',
-        **{'scripts/'+name:'scripts/'+name for name in ('install_agent.ps1','enroll_agent.ps1','uninstall_agent.ps1')},
+        **{'scripts/'+name:'scripts/'+name for name in ('install_agent.ps1','quick_install_agent.ps1','detect_dns.ps1','enroll_agent.ps1','uninstall_agent.ps1')},
     }
     files.update({name:REPO/source for name,source in public.items()})
     manifest={'created_at':datetime.now(timezone.utc).isoformat(),'platform':'Windows x64',

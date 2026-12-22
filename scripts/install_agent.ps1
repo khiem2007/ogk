@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory)] [string]$AgentDirectory,
     [Parameter(Mandatory)] [string]$ChildAccount,
     [Parameter(Mandatory)] [string]$NetworkConfig,
-    [switch]$AutoDetectDns
+    [switch]$AutoDetectDns,
+    [switch]$DisableBrowserDoh
 )
 $ErrorActionPreference='Stop'
 $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
@@ -18,7 +19,7 @@ if (@(Get-LocalGroupMember -SID 'S-1-5-32-544' | Where-Object { $_.SID.Value -eq
 $network=Get-Content -LiteralPath $NetworkConfig -Raw | ConvertFrom-Json
 if (-not $network.server.url -or -not $network.server.pins -or -not $network.server.policy_keys) { throw 'HTTPS origin, pins and policy verification keys are required.' }
 if ($AutoDetectDns) {
-    $detectedDns = & (Join-Path $PSScriptRoot 'detect_dns.ps1')
+    $detectedDns = & (Join-Path $PSScriptRoot 'detect_dns.ps1') -PreferPrimary
     $network | Add-Member -NotePropertyName dns -NotePropertyValue $detectedDns -Force
     Write-Output ('DNS adapter: '+$detectedDns.adapter_guids[0]+'; upstream: '+$detectedDns.upstream)
 }
@@ -35,6 +36,36 @@ if ($network.server.ca_bundle) {
 }
 $config=@{ child_sid=$sid; timezone='Asia/Ho_Chi_Minh'; app_rules=@(); server=$network.server; dns=$network.dns }
 $config | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath (Join-Path $state 'config.json') -Encoding UTF8
+if ($DisableBrowserDoh) {
+    $dohPolicies = @(
+        'HKLM:\SOFTWARE\Policies\Google\Chrome',
+        'HKLM:\SOFTWARE\Policies\Microsoft\Edge'
+    )
+    $dohBackup = @()
+    foreach ($regPath in $dohPolicies) {
+        $keyExisted = Test-Path -LiteralPath $regPath
+        $valueExisted = $false
+        $previousValue = $null
+        if ($keyExisted) {
+            $props = Get-ItemProperty -LiteralPath $regPath -ErrorAction SilentlyContinue
+            if ($null -ne $props -and $null -ne $props.PSObject.Properties['DnsOverHttpsMode']) {
+                $valueExisted = $true
+                $previousValue = [string]$props.DnsOverHttpsMode
+            }
+        } else {
+            New-Item -Path $regPath -Force | Out-Null
+        }
+        $dohBackup += [pscustomobject]@{
+            path = $regPath
+            key_existed = $keyExisted
+            value_existed = $valueExisted
+            previous_value = $previousValue
+        }
+        New-ItemProperty -LiteralPath $regPath -Name 'DnsOverHttpsMode' -Value 'off' -PropertyType String -Force | Out-Null
+    }
+    $dohBackup | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $state 'doh-policy-backup.json') -Encoding UTF8
+    Write-Output 'Chrome/Edge DoH policy set to off (backup saved; restart open browsers to apply).'
+}
 $executable=Join-Path $install 'bin\OpenGuardKids.exe'
 New-Service -Name OpenGuardKidsB05 -DisplayName 'OpenGuard Kids Windows Agent' -BinaryPathName ('"'+$executable+'" service') -StartupType Automatic | Out-Null
 & sc.exe failure OpenGuardKidsB05 reset= 86400 actions= restart/5000/restart/15000/none/0 | Out-Null
