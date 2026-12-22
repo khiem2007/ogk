@@ -108,7 +108,10 @@ export interface OgkClient {
   issueCommand(deviceId: string, commandType: CommandType): Promise<CommandItem>;
   getReport(deviceId: string, period: 'daily' | 'weekly', timezone?: string): Promise<ReportSummary>;
   listAuditLogs(): Promise<AuditLogItem[]>;
-  getDeleteAllStatus(childId: string): Promise<DeleteAllStatus>;
+  getDeleteAllStatus(
+    childId: string,
+    context?: { commands?: CommandItem[]; hasDevices?: boolean },
+  ): Promise<DeleteAllStatus>;
   requestDeleteAllChildData(childId: string): Promise<DeleteAllStatus>;
   completeDemoAgentPurge?(childId: string): Promise<DeleteAllStatus>;
 }
@@ -201,11 +204,15 @@ export function getUtcMondayIso(now: Date = new Date()): string {
 }
 
 export function getLocalDateIso(timezone = 'Asia/Ho_Chi_Minh', now: Date = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(now);
-  const part = (name: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === name)!.value;
-  return `${part('year')}-${part('month')}-${part('day')}`;
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(now);
+    const part = (name: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === name)!.value;
+    return `${part('year')}-${part('month')}-${part('day')}`;
+  } catch {
+    return getUtcDateIso(now);
+  }
 }
 
 export function getLocalMondayIso(timezone = 'Asia/Ho_Chi_Minh', now: Date = new Date()): string {
@@ -960,20 +967,39 @@ export class HttpOgkClient implements OgkClient {
     });
   }
 
-  async getDeleteAllStatus(childId: string): Promise<DeleteAllStatus> {
+  async getDeleteAllStatus(
+    childId: string,
+    context?: { commands?: CommandItem[]; hasDevices?: boolean },
+  ): Promise<DeleteAllStatus> {
     try {
       const raw = await this.request<{
         items?: Array<{ resource_id?: string; created_at: string; after?: unknown }>;
       }>('/audit?action=child.delete_all&limit=20');
       const match = (raw.items ?? []).find((entry) => entry.resource_id === childId);
       if (match) {
+        const deleteCommands = (context?.commands ?? []).filter(
+          (cmd) => cmd.command_type === 'DELETE_ALL_DATA',
+        );
+        const latestDelete = deleteCommands[0];
+        if (context?.hasDevices === false || latestDelete?.status === 'executed') {
+          return {
+            status: 'completed',
+            requested_at: match.created_at,
+            server_purged: true,
+            agent_cache_purged: true,
+            message:
+              context?.hasDevices === false
+                ? 'Hoàn tất: đã xóa toàn bộ dữ liệu trên Server (trẻ chưa có thiết bị ghép).'
+                : 'Hoàn tất: đã xóa dữ liệu trên Server và Agent đã xác nhận xóa cache cục bộ (DELETE_ALL_DATA executed).',
+          };
+        }
         return {
           status: 'server_deleted_pending_agent',
           requested_at: match.created_at,
           server_purged: true,
           agent_cache_purged: false,
           message:
-            'Đã ghi nhận xóa dữ liệu trên Server; kiểm tra lệnh DELETE_ALL_DATA để xác nhận Agent đã xóa cache cục bộ.',
+            'Đã ghi nhận xóa dữ liệu trên Server; đang chờ Agent xác nhận lệnh DELETE_ALL_DATA.',
         };
       }
     } catch {

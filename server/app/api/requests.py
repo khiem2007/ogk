@@ -1,6 +1,6 @@
 import json
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -51,8 +51,16 @@ def _utc_iso(value: datetime) -> str:
 
 
 def _db_now(value: datetime) -> datetime:
-    """Bỏ thông tin timezone nhưng giữ nguyên các trường giờ/phút hiện tại theo cách route đang lưu DB."""
-    return value.replace(tzinfo=None)
+    """Đổi thời điểm có múi giờ sang UTC rồi bỏ tzinfo theo quy ước lưu datetime của DB."""
+    if value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
+
+
+def _local_date_for_child(now_utc: datetime, tz_name: str) -> str:
+    """Chuyển thời điểm UTC sang ngày địa phương (YYYY-MM-DD) theo múi giờ IANA của child."""
+    aware_utc = now_utc.astimezone(timezone.utc) if now_utc.tzinfo is not None else now_utc.replace(tzinfo=timezone.utc)
+    return aware_utc.astimezone(ZoneInfo(tz_name)).date().isoformat()
 
 
 def _begin_write(db: Session) -> None:
@@ -94,7 +102,7 @@ def _validate_request_payload(payload: AgentRequestCreate, child: Child) -> dict
         if isinstance(amount, bool) or not isinstance(amount, int) or not 60 <= amount <= 14400:
             raise HTTPException(status_code=422, detail="REQUEST_PAYLOAD_INVALID")
         try:
-            now_local = utc_now().astimezone(ZoneInfo(child.timezone)).date().isoformat()
+            now_local = _local_date_for_child(utc_now(), child.timezone)
         except ZoneInfoNotFoundError:
             raise HTTPException(status_code=422, detail="CHILD_TIMEZONE_INVALID")
         if not isinstance(local_date, str) or local_date != now_local:
@@ -126,28 +134,20 @@ def _policy_for_device(db: Session, device_id: str) -> dict | None:
         raise HTTPException(status_code=500, detail="POLICY_STORAGE_INVALID") from exc
 
 
-def _quota_remaining(db: Session, device: Device, child: Child, duration_seconds: int, local_date: str) -> int:
-    """Tính quota còn lại trong ngày local sau khi trừ usage interval và các grant hiện có."""
-    policy = _policy_for_device(db, device.id)
-    if policy is None:
-        return duration_seconds
-    policy_doc = policy["policy"] if "policy" in policy else policy
-    quota = policy_doc.get("quotas", {}).get("total_daily_seconds")
-    if not isinstance(quota, int):
-        return duration_seconds
+MAX_DAILY_EXTENSION_SECONDS = 14400
 
-    tz = ZoneInfo(child.timezone)
-    day = datetime.strptime(local_date, "%Y-%m-%d").date()
-    start = datetime(day.year, day.month, day.day, tzinfo=tz).astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
-    end = (datetime(day.year, day.month, day.day, tzinfo=tz) + timedelta(days=1)).astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
-    used = sum(row.active_seconds for row in db.query(UsageInterval).filter(
-        UsageInterval.device_id == device.id,
-        UsageInterval.start_utc >= start,
-        UsageInterval.end_utc <= end,
-    ).all())
+
+def _extension_allowance_remaining(db: Session, device: Device, local_date: str) -> int:
+    """Tính phần thời lượng gia hạn còn lại trong ngày local (tối đa 4 giờ/ngày theo contract)."""
+    granted_extensions = 0
     for grant in db.query(Grant).filter(Grant.device_id == device.id, Grant.local_date == local_date).all():
-        used += grant.amount_seconds
-    return max(0, quota - used)
+        try:
+            scope = json.loads(grant.scope_json)
+        except json.JSONDecodeError:
+            scope = {}
+        if isinstance(scope, dict) and "amount_seconds" in scope:
+            granted_extensions += grant.amount_seconds
+    return max(0, MAX_DAILY_EXTENSION_SECONDS - granted_extensions)
 
 
 @router.post("/agent/requests", status_code=status.HTTP_200_OK)
@@ -195,7 +195,11 @@ def list_requests(status_filter: str | None = Query(default=None, alias="status"
     if status_filter not in {None, "pending", "approved", "rejected", "expired"}:
         raise HTTPException(status_code=422, detail="REQUEST_STATUS_INVALID")
     query = db.query(Request).join(Device, Device.id == Request.device_id).join(Child, Child.id == Device.child_id)
-    if user.role != "admin":
+    if user.role == "child-view":
+        if user.child_id is None:
+            return []
+        query = query.filter(Child.id == user.child_id)
+    elif user.role != "admin":
         query = query.filter(Child.owner_id == user.id)
     if status_filter:
         query = query.filter(Request.status == status_filter)
@@ -251,16 +255,18 @@ def decide_request(request_id: str, payload: DecisionRequest, user: User = Depen
         if request.request_type == "time_extension":
             duration = data["amount_seconds"]
             local_date = data["local_date"]
+            remaining_allowance = _extension_allowance_remaining(db, device, local_date)
+            if remaining_allowance < duration:
+                raise HTTPException(
+                    status_code=409,
+                    detail={"code": "QUOTA_EXCEEDED", "remaining_seconds": remaining_allowance},
+                )
         else:
             duration = data["duration_seconds"]
             try:
-                local_date = now.astimezone(ZoneInfo(child.timezone)).date().isoformat()
+                local_date = _local_date_for_child(now, child.timezone)
             except ZoneInfoNotFoundError:
                 raise HTTPException(status_code=422, detail="CHILD_TIMEZONE_INVALID")
-
-        remaining = _quota_remaining(db, device, child, duration, local_date)
-        if remaining < duration:
-            raise HTTPException(status_code=409, detail={"code": "QUOTA_EXCEEDED", "remaining_seconds": remaining})
 
         grant_id = str(uuid.uuid4())
         valid_from = _db_now(now)

@@ -67,23 +67,52 @@ export function ProfilesTransparencyPage({
   onAcknowledgeConsent,
 }: ProfilesTransparencyPageProps) {
   const [previewBand, setPreviewBand] = useState<'6-8' | '9-11' | '12-14' | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: 'info' | 'danger'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const selectedTemplate = AGE_TEMPLATES.find((t) => t.band === previewBand) ?? null;
 
   async function handleConfirmTemplate() {
     if (!selectedTemplate || !snapshot || !onApplyTemplate) return;
-    const nextPolicy: PolicyDocument = structuredClone(snapshot.policy);
-    nextPolicy.quotas.total_daily_seconds = selectedTemplate.dailyMinutes * 60;
-    nextPolicy.quotas.weekend_daily_seconds = selectedTemplate.weekendMinutes * 60;
-    if (selectedTemplate.band === '6-8') {
-      nextPolicy.domains.mode = 'allowlist';
-    } else {
-      nextPolicy.domains.mode = 'blocklist';
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const nextPolicy: PolicyDocument = structuredClone(snapshot.policy);
+      nextPolicy.quotas.total_daily_seconds = selectedTemplate.dailyMinutes * 60;
+      nextPolicy.quotas.weekend_daily_seconds = selectedTemplate.weekendMinutes * 60;
+      if (selectedTemplate.band === '6-8') {
+        nextPolicy.domains.mode = 'allowlist';
+      } else {
+        nextPolicy.domains.mode = 'blocklist';
+      }
+      await onApplyTemplate(snapshot.policy_version, nextPolicy);
+      setPreviewBand(null);
+      setFeedback({ kind: 'info', text: `Đã áp dụng mẫu tham khảo "${selectedTemplate.title}" lên Server.` });
+    } catch (err) {
+      setFeedback({
+        kind: 'danger',
+        text: err instanceof Error ? err.message : 'Không thể áp dụng mẫu chính sách.',
+      });
+    } finally {
+      setBusy(false);
     }
-    await onApplyTemplate(snapshot.policy_version, nextPolicy);
-    setPreviewBand(null);
-    setFeedback(`Đã áp dụng mẫu tham khảo "${selectedTemplate.title}" lên Server.`);
+  }
+
+  async function handleAcknowledgeConsent() {
+    if (!onAcknowledgeConsent) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await onAcknowledgeConsent(child.id);
+      setFeedback({ kind: 'info', text: `Đã ghi nhận giải thích minh bạch cho ${child.display_name}.` });
+    } catch (err) {
+      setFeedback({
+        kind: 'danger',
+        text: err instanceof Error ? err.message : 'Không thể ghi nhận đồng thuận minh bạch.',
+      });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -98,8 +127,11 @@ export function ProfilesTransparencyPage({
       </section>
 
       {feedback && (
-        <div className="alert alert-info" role="status">
-          {feedback}
+        <div
+          className={`alert ${feedback.kind === 'danger' ? 'alert-danger' : 'alert-info'}`}
+          role={feedback.kind === 'danger' ? 'alert' : 'status'}
+        >
+          {feedback.text}
         </div>
       )}
 
@@ -150,9 +182,10 @@ export function ProfilesTransparencyPage({
             <button
               type="button"
               className="btn btn-primary"
+              disabled={busy}
               onClick={() => void handleConfirmTemplate()}
             >
-              Xác nhận áp dụng mẫu này
+              {busy ? 'Đang áp dụng...' : 'Xác nhận áp dụng mẫu này'}
             </button>
             <button type="button" className="btn" onClick={() => setPreviewBand(null)}>
               Đóng xem trước
@@ -193,7 +226,8 @@ export function ProfilesTransparencyPage({
               <button
                 type="button"
                 className="btn btn-sm btn-primary"
-                onClick={() => void onAcknowledgeConsent(child.id)}
+                disabled={busy}
+                onClick={() => void handleAcknowledgeConsent()}
               >
                 Ghi nhận đã giải thích cho trẻ
               </button>

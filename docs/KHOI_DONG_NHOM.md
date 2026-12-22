@@ -24,7 +24,7 @@ B01–B02 kiểm chứng Windows Session 0, danh tính tài khoản/phiên và x
 - Thiết kế `Decision`, policy model và fake clock; core phải chạy test mà không import Windows API.
 - Bàn giao script, fixture, kết quả thử và các điểm còn cần thống nhất với Backend/Tray.
 
-Bài thực hành chi tiết ở [ghi chú core và Windows tuần 1](TV2_TUAN_1_COT_LOI.md). Tài liệu này giữ tên file cũ để các liên kết trước đây tiếp tục hoạt động.
+Tài liệu chi tiết ở [Agent Core](../agent/core/README.md) và [Windows Agent](../agent/windows/README.md).
 
 ## Thành viên 3 — Dashboard, trải nghiệm và kiểm thử giao diện
 

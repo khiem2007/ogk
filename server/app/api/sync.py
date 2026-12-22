@@ -148,14 +148,17 @@ def _resolve_usage_app(db: Session, device: Device, payload: dict) -> str | None
     name = payload.get("executable_name")
     app_id = payload.get("app_id")
     if app_id:
+        current = get_current_policy(db, device_id=device.id)
+        rules = json.loads(current.document_json)["policy"].get("apps", []) if current else []
+        rule = next((item for item in rules if item["app_id"] == app_id), None)
         app = db.get(AppCatalog, app_id)
         if app is not None:
             if app.owner_id != child.owner_id:
                 raise HTTPException(status_code=422, detail="APP_ID_INVALID")
+            if rule is not None and rule.get("category") and app.category != rule.get("category"):
+                app.category = rule["category"]
+                db.flush()
             return app.id
-        current = get_current_policy(db, device_id=device.id)
-        rules = json.loads(current.document_json)["policy"].get("apps", []) if current else []
-        rule = next((item for item in rules if item["app_id"] == app_id), None)
         if rule is None:
             raise HTTPException(status_code=422, detail="APP_ID_INVALID")
         name = executable_basename(rule["executable_name"])

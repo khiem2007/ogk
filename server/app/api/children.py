@@ -49,10 +49,11 @@ def child_summary(db: Session, child: Child) -> dict:
                 consent_acknowledged_at=record.acknowledged_at.isoformat() + 'Z' if record else None)
 
 
-def _audit(db, child, user, action):
+def _audit(db, child, user, action, before=None):
     db.add(AuditLog(id=str(uuid.uuid4()), actor_user_id=user.id, device_id=None,
                    action=action, resource_type='child', resource_id=child.id,
-                   before_json=None, after_json=json.dumps({'timezone': child.timezone, 'age_band': child.age_band}),
+                   before_json=json.dumps(before, sort_keys=True, separators=(',', ':')) if before is not None else None,
+                   after_json=json.dumps({'display_name': child.display_name, 'timezone': child.timezone, 'age_band': child.age_band}, sort_keys=True, separators=(',', ':')),
                    created_at=utc_now()))
 
 
@@ -81,6 +82,7 @@ def update_child(child_id: str, payload: ChildPatch, user: User = Depends(get_cu
     changes = payload.model_dump(exclude_unset=True)
     if not changes or any(value is None for value in changes.values()):
         raise HTTPException(status_code=422, detail='CHILD_PATCH_INVALID')
+    before = {'display_name': child.display_name, 'timezone': child.timezone, 'age_band': child.age_band}
     new_zone = changes.get('timezone')
     if new_zone and new_zone != child.timezone:
         devices = db.query(Device).filter_by(child_id=child.id).all()
@@ -101,6 +103,6 @@ def update_child(child_id: str, payload: ChildPatch, user: User = Depends(get_cu
     if 'consent_acknowledged_at' in changes:
         db.add(TransparencyRecord(id=str(uuid.uuid4()), child_id=child.id,
                                   explanation_version='1.0', acknowledged_at=utc_now()))
-    _audit(db, child, user, 'child.updated')
+    _audit(db, child, user, 'child.updated', before=before)
     db.commit()
     return child_summary(db, child)

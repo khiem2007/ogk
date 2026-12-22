@@ -66,6 +66,7 @@ export function App() {
   const [reportPeriod, setReportPeriod] = useState<'daily' | 'weekly'>('weekly');
   const [report, setReport] = useState<ReportSummary | null>(null);
   const [dailyReport, setDailyReport] = useState<ReportSummary | null>(null);
+  const [weeklyReport, setWeeklyReport] = useState<ReportSummary | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [deleteStatus, setDeleteStatus] = useState<DeleteAllStatus>({
     status: 'idle',
@@ -95,23 +96,14 @@ export function App() {
       role?: UserRole,
       timezone = 'Asia/Ho_Chi_Minh',
     ) => {
-      const [reqs, audits, del] = await Promise.all([
+      const [reqs, audits] = await Promise.all([
         activeClient.listRequests(),
         activeClient.listAuditLogs(),
-        childId
-          ? activeClient.getDeleteAllStatus(childId)
-          : Promise.resolve({
-              status: 'idle' as const,
-              requested_at: null,
-              server_purged: false,
-              agent_cache_purged: false,
-              message: 'Chưa chọn hồ sơ trẻ.',
-            }),
       ]);
       setRequests(reqs);
       setAuditLogs(audits);
-      setDeleteStatus(del);
 
+      let loadedCommands: CommandItem[] = [];
       if (deviceId) {
         const readOnlyChild = role === 'child-view';
         const policyPromise = activeClient.getPolicy(deviceId).catch((err: unknown) => {
@@ -123,19 +115,21 @@ export function App() {
         const commandsPromise = readOnlyChild
           ? Promise.resolve<CommandItem[]>([])
           : activeClient.listCommands(deviceId);
-        const reportPromise = activeClient.getReport(deviceId, period, timezone);
-        const dailyPromise = period === 'daily' ? reportPromise : activeClient.getReport(deviceId, 'daily', timezone);
+        const dailyPromise = activeClient.getReport(deviceId, 'daily', timezone);
+        const weeklyPromise = activeClient.getReport(deviceId, 'weekly', timezone);
 
-        const [pol, cmds, rep, daily] = await Promise.all([
+        const [pol, cmds, daily, weekly] = await Promise.all([
           policyPromise,
           commandsPromise,
-          reportPromise,
           dailyPromise,
+          weeklyPromise,
         ]);
+        loadedCommands = cmds;
         setPolicySnapshot(pol);
         setCommands(cmds);
-        setReport(rep);
         setDailyReport(daily);
+        setWeeklyReport(weekly);
+        setReport(period === 'daily' ? daily : weekly);
 
         // /devices includes executed commands and the version actually applied.
         // A signed policy alone confirms neither the lock state nor application.
@@ -144,7 +138,22 @@ export function App() {
         setCommands([]);
         setReport(null);
         setDailyReport(null);
+        setWeeklyReport(null);
       }
+
+      const del = childId
+        ? await activeClient.getDeleteAllStatus(childId, {
+            commands: loadedCommands,
+            hasDevices: Boolean(deviceId),
+          })
+        : {
+            status: 'idle' as const,
+            requested_at: null,
+            server_purged: false,
+            agent_cache_purged: false,
+            message: 'Chưa chọn hồ sơ trẻ.',
+          };
+      setDeleteStatus(del);
     },
     [],
   );
@@ -258,6 +267,11 @@ export function App() {
     try {
       const rep = await client.getReport(selectedDevice.id, nextPeriod, selectedChild?.timezone);
       setReport(rep);
+      if (nextPeriod === 'daily') {
+        setDailyReport(rep);
+      } else {
+        setWeeklyReport(rep);
+      }
     } catch (err) {
       setGlobalError(err instanceof Error ? err.message : 'Lỗi tải báo cáo.');
     }
@@ -491,7 +505,7 @@ export function App() {
                 child={selectedChild}
                 device={selectedDevice}
                 policySnapshot={policySnapshot}
-                report={report}
+                report={weeklyReport ?? report}
                 requests={requests}
                 onGoToRequests={() => setActiveTab('requests')}
               />

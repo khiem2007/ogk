@@ -133,6 +133,9 @@ class DNSLifecycle:
                 failure=exc
         self.changed=[]
         self.active=False
+        self.policy_version=0
+        self.last_filtering=None
+        self.flushed_generation=-1
         if failure is None:
             self.stack.close()
             self.servers=[]

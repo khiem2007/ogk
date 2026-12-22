@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { DemoOgkClient, HttpOgkClient, getLocalDateIso, getLocalMondayIso, initialDevicePolicy, serializePolicyForContract } from '../api/client';
 import { DOMAIN_CATALOG } from '../data/domainCatalog';
 import { OverviewPage } from '../pages/OverviewPage';
-import { formatDuration } from './validation';
+import { formatDuration, validateScheduleSlots } from './validation';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -84,4 +84,38 @@ it('uses daily category usage for entertainment remaining even while viewing a w
   }));
   expect(html).toContain(formatDuration(3000));
   expect(html).toContain(formatDuration(526));
+});
+
+it('accepts the final 23:30-23:59 matrix slot in schedule validation', () => {
+  const res = validateScheduleSlots([{ day_of_week: 0, start: '23:30', end: '23:59' }]);
+  expect(res.valid).toBe(true);
+  expect(res.errors).toHaveLength(0);
+});
+
+it('falls back safely when getLocalDateIso receives an invalid timezone', () => {
+  const now = new Date('2026-12-14T10:00:00Z');
+  expect(getLocalDateIso('Not/A_Timezone', now)).toBe('2026-12-14');
+});
+
+it('marks delete-all status completed once DELETE_ALL_DATA command is executed', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+    items: [{ resource_id: 'c1', created_at: '2026-12-22T08:00:00Z', after: { status: 'server_data_deleted' } }],
+  }))));
+  const client = new HttpOgkClient();
+  const completed = await client.getDeleteAllStatus('c1', {
+    hasDevices: true,
+    commands: [{
+      command_id: 'cmd-1',
+      device_id: 'd1',
+      command_type: 'DELETE_ALL_DATA',
+      issued_at: '2026-12-22T08:00:00Z',
+      expires_at: '2026-12-23T08:00:00Z',
+      observed_at: '2026-12-22T08:00:05Z',
+      status: 'executed',
+      result_code: 'APPLIED',
+      payload: {},
+    }],
+  });
+  expect(completed.status).toBe('completed');
+  expect(completed.agent_cache_purged).toBe(true);
 });

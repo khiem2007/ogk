@@ -64,3 +64,32 @@ def test_invalid_request_and_conflicting_replay_are_rejected(tmp_path):
         outbox.enqueue({**request(), "payload": {"url": "https://example.org/private"}})
     assert outbox.pending() == [item]
     outbox.close()
+
+
+def test_permanent_422_drops_stale_request_without_blocking_subsequent_requests(tmp_path):
+    outbox = RequestOutbox(tmp_path / "requests.db")
+    stale = request("time_extension")
+    valid = request("false_positive")
+    outbox.enqueue(stale)
+    outbox.enqueue(valid)
+
+    class MixedTransport:
+        def __init__(self):
+            self.seen = []
+
+        def request(self, method, path, *, body=None, headers=None):
+            sent = json.loads(body)
+            self.seen.append(sent["request_id"])
+            if sent["request_id"] == stale["request_id"]:
+                return 422, {}, b'{"detail":"LOCAL_DATE_MISMATCH"}'
+            return 200, {}, json.dumps({
+                "request_id": sent["request_id"],
+                "request_type": sent["request_type"],
+                "status": "pending",
+            }).encode()
+
+    transport = MixedTransport()
+    assert outbox.flush(transport, "token") == 1
+    assert transport.seen == [stale["request_id"], valid["request_id"]]
+    assert outbox.pending() == []
+    outbox.close()

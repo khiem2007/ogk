@@ -683,7 +683,8 @@ class OgkTrayApp(QApplication):
         code, ok = QInputDialog.getText(
             None,
             "Xác nhận phụ huynh",
-            "Nhập mã xác nhận phụ huynh để dừng OpenGuard Kids Tray:",
+            "Nhập mã xác nhận phụ huynh để yêu cầu dừng OpenGuard Kids Tray\n"
+            "(lưu ý: theo chế độ bảo vệ B05, dịch vụ nền chỉ dừng khi phụ huynh thao tác bằng quyền Quản trị Windows):",
             QLineEdit.EchoMode.Password,
         )
         if not ok or not code.strip():
@@ -700,8 +701,9 @@ class OgkTrayApp(QApplication):
         if not authorized:
             QMessageBox.warning(
                 None,
-                "Từ chối thoát",
-                "Mã xác nhận phụ huynh không hợp lệ.",
+                "Không thể thoát từ khay hệ thống",
+                "Dịch vụ nền từ chối yêu cầu thoát qua Tray (chính sách bảo vệ B05). "
+                "Phụ huynh vui lòng dùng quyền Quản trị Windows để dừng hoặc gỡ cài đặt OpenGuard Kids.",
             )
             return
         self.shutdown()

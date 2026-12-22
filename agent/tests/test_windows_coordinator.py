@@ -230,3 +230,42 @@ def test_crash_after_disconnect_recovers_result_without_native_replay(coordinato
     coordinator.commands(None,None,0)
     assert result.result().result_code=='SESSION_DISCONNECTED'
     assert coordinator.effects.manual_lock
+
+
+def test_record_block_events_and_extra_time_remaining_fallback(coordinator):
+    from datetime import datetime, timedelta, timezone
+    from agent.core.clock import FakeClock
+    from agent.core.enforcement import GraceController
+
+    app_id = coordinator.policy['policy']['apps'][0]['app_id']
+    coordinator.record_app_block(app_id, category='games')
+    coordinator.record_domain_block('facebook.com')
+    queued = coordinator.events.pending()
+    assert [ev['event_type'] for ev in queued] == ['app.blocked', 'domain.blocked']
+    assert queued[0]['payload'] == {'rule_id': app_id, 'reason_code': 'APP_BLOCKED', 'subject_type': 'app', 'category': 'games'}
+    assert queued[1]['payload']['reason_code'] == 'DOMAIN_BLOCKED'
+    assert queued[1]['payload']['subject_type'] == 'domain'
+
+    # When outside schedule, remaining_seconds fallback must still include EXTRA_TIME grants.
+    clock = FakeClock(datetime(2026, 12, 7, 12, tzinfo=timezone.utc))
+    coordinator.clock = coordinator.effects.clock = clock
+    coordinator.grace = GraceController(clock)
+    policy = coordinator.policy['policy']
+    policy.update(
+        timezone='UTC',
+        manual_lock=False,
+        schedule=[{'day_of_week': 1, 'start': '12:00', 'end': '13:00'}],
+        quotas={'total_daily_seconds': 3600, 'category_daily_seconds': {}},
+    )
+    coordinator.effects.update_server_grants(
+        [{
+            'grant_id': str(uuid4()),
+            'device_id': coordinator.policy['device_id'],
+            'valid_from': (clock.now_utc() - timedelta(minutes=1)).isoformat(),
+            'valid_until': (clock.now_utc() + timedelta(minutes=30)).isoformat(),
+            'scope': {'local_date': '2026-12-07', 'amount_seconds': 900},
+        }],
+        coordinator.policy['device_id'],
+    )
+    coordinator.decision({'locked': False}, session=2)
+    assert coordinator.broker.status['remaining_seconds'] == 4500

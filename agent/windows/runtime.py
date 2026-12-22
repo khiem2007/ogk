@@ -16,7 +16,7 @@ from agent.core.clock import SystemClock
 from agent.core.counter import Sample, UsageCounter
 from agent.windows.broker import Broker
 from agent.windows.pipe import PipeServer, identity
-from agent.windows.process_rules import AppBlockRule, ProcessIdentity, ProcessHashCache
+from agent.windows.process_rules import AppBlockRule, ProcessIdentity, ProcessHashCache, matching_rule
 from agent.windows.process_executor import WindowsProcessExecutor
 from agent.windows.diagnostics import timed
 from agent.windows import wts
@@ -171,6 +171,8 @@ class Runtime:
                     self.recent_domain_notices.popitem(last=False)
                 self.broker.status.update(last_block_reason='DOMAIN_BLOCKED',rule_owner='Phụ huynh',
                     target=domain,block_sequence=self.broker.status.get('block_sequence',0)+1)
+            if self.coordinator is not None:
+                self.coordinator.record_domain_block(domain)
 
     def delete_child_cache(self):
         import winreg,shutil
@@ -238,8 +240,13 @@ class Runtime:
                 observed=ProcessIdentity(process.pid,session,sid,str(path),None,created)
                 if not any(rule.executable_name.casefold()==observed.executable_name for rule in self.rules):
                     observed=replace(observed,executable_sha256=self.process_hash_cache.digest(observed))
-                if executor.terminate(observed,self.rules):
+                matched=matching_rule(observed,self.rules,child_sid=self.config['child_sid'],
+                    child_session_id=session,protected_pids=frozenset({self.helper_pid}))
+                if matched is not None and executor.terminate(observed,self.rules):
                     logging.info('app_blocked pid=%d session=%d owner=parent',process.pid,session)
+                    if self.coordinator is not None:
+                        app_meta=self.coordinator.app(path.name)
+                        self.coordinator.record_app_block(matched.rule_id,category=app_meta.get('category') if app_meta else None)
                     with self.broker.lock:
                         self.broker.status.update(reason_code='APP_BLOCKED',last_block_reason='APP_BLOCKED',rule_owner='Phụ huynh',
                             target=path.name,block_sequence=self.broker.status.get('block_sequence',0)+1)
@@ -335,7 +342,7 @@ class Runtime:
                         if self.dns.active:
                             self.dns.refresh_policy(version)
                         with self.coordinator.bridge.lock:
-                            self.coordinator.bridge.applied_version=version if self.dns.active and self.dns.policy_version==version else 0
+                            self.coordinator.bridge.applied_version=self.dns.policy_version if self.dns.active else 0
                 key=(self.helper_pid,sample['monotonic_ms']) if sample else None
                 measured=sample if key is not None and key!=self.processed_sample else None
                 self.processed_sample=key

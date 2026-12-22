@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 import uuid
 from collections.abc import Mapping
@@ -59,6 +60,13 @@ class RequestOutbox:
                 "POST", "/api/v1/agent/requests", body=body,
                 headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
             )
+            if status in {400, 422}:
+                # Permanent contract/business rejection (e.g. stale local_date after
+                # midnight): drop this entry so later child requests are not blocked forever.
+                logging.warning("request_permanently_rejected status=%d request_id=%s", status, request["request_id"])
+                with self.connection:
+                    self.connection.execute("DELETE FROM requests WHERE request_id=?", (request["request_id"],))
+                continue
             if status != 200:
                 raise ConnectionError(f"request rejected: HTTP {status}")
             response = json.loads(response_body)

@@ -89,3 +89,6 @@ def test_session_change_flushes_dns_even_without_policy_version_change(tmp_path,
     assert len(calls) == 2
     lifecycle.refresh_policy(1)
     assert len(calls) == 2
+    lifecycle.close()
+    assert lifecycle.policy_version == 0
+    assert lifecycle.flushed_generation == -1

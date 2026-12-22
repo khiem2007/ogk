@@ -127,7 +127,11 @@ def create_policy_snapshot(
         action="policy.updated",
         resource_type="policy",
         resource_id=f"{device.id}:{current_version + 1}",
-        before_json=None,
+        before_json=(
+            json.dumps({"policy_version": current_version}, separators=(",", ":"))
+            if current_version > 0
+            else None
+        ),
         after_json=json.dumps(
             {"policy_version": current_version + 1},
             separators=(",", ":"),

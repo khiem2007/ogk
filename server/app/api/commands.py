@@ -22,6 +22,11 @@ ALLOWLIST = {"LOCK_SESSION", "CLEAR_MANUAL_LOCK", "TEMPORARY_TIME_EXEMPTION", "E
 _PENDING_NOTIFICATIONS: dict[str, set[str]] = {}
 
 
+def notify_command_created(device_id: str, command_id: str) -> None:
+    """Đưa command_id vào hàng chờ thông báo WebSocket cho device đang kết nối."""
+    _PENDING_NOTIFICATIONS.setdefault(device_id, set()).add(command_id)
+
+
 class CreateCommandRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     command_id: str | None = Field(default=None, min_length=36, max_length=36)
@@ -180,7 +185,7 @@ def create_command(
            before=None, after={"status": "queued", "type": command.type, "expires_at": _utc_iso(expires_at)}, now=now)
     db.commit()
 
-    _PENDING_NOTIFICATIONS.setdefault(device.id, set()).add(command.id)
+    notify_command_created(device.id, command.id)
     return _command_json(command)
 
 
@@ -323,15 +328,18 @@ async def command_notify(websocket: WebSocket, db: Session = Depends(get_db_sess
         await websocket.close(code=4401)
         return
     await websocket.accept()
-    while True:
-        pending = _PENDING_NOTIFICATIONS.setdefault(device_id, set())
-        if pending:
-            for command_id in sorted(pending):
-                await websocket.send_json({"type": "command.created", "command_id": command_id})
-                pending.remove(command_id)
-        try:
-            await asyncio.wait_for(websocket.receive_text(), timeout=1.0)
-        except asyncio.TimeoutError:
-            continue
-        except WebSocketDisconnect:
-            break
+    try:
+        while True:
+            pending = _PENDING_NOTIFICATIONS.get(device_id)
+            if pending:
+                for command_id in sorted(pending):
+                    await websocket.send_json({"type": "command.created", "command_id": command_id})
+                    pending.discard(command_id)
+                if not pending:
+                    _PENDING_NOTIFICATIONS.pop(device_id, None)
+            try:
+                await asyncio.wait_for(websocket.receive_text(), timeout=1.0)
+            except asyncio.TimeoutError:
+                continue
+    except WebSocketDisconnect:
+        return
