@@ -7,7 +7,7 @@ Hệ thống gồm Backend, Dashboard, Windows Agent, Tray và bộ lọc DNS. A
 ## Chọn cách chạy
 
 1. **Xem giao diện** trên Windows có Node.js và npm bằng [run_demo.bat](run_demo.bat). Dữ liệu Demo chỉ dùng thử, không cài dịch vụ hay thay đổi DNS.
-2. **Thử hệ thống thật** trên máy Windows lab theo [hướng dẫn cài đặt](agent/windows/DEPLOYMENT.md). Chạy `scripts/quick_start_lab.ps1` để phục vụ cả Dashboard và API qua HTTPS. Sau khi build Agent, dùng `scripts/quick_install_agent.ps1 -ChildAccount Child` với đúng tên tài khoản thử. Chỉ thêm `-EnableDns` khi muốn đổi DNS trong lab. Dùng `scripts/quick_cleanup.ps1` để gỡ Agent và khôi phục DNS. Dữ liệu máy chủ lab vẫn được giữ.
+2. **Thử hệ thống thật** trên máy Windows lab theo [hướng dẫn cài đặt](agent/windows/DEPLOYMENT.md). Chạy `scripts/quick_start_lab.ps1` để phục vụ cả Dashboard và API qua HTTPS. Sau khi build Agent, dùng `scripts/quick_install_agent.ps1 -ChildAccount Child` với đúng tên tài khoản thử (mặc định tự nhận diện adapter DNS chính và tắt tạm chính sách DoH của Chrome/Edge có sao lưu; thêm `-SkipDns` hoặc `-SkipBrowserDoh` nếu muốn bỏ qua). Dùng `scripts/quick_cleanup.ps1` để gỡ Agent và khôi phục lại DNS cùng chính sách DoH. Dữ liệu máy chủ lab vẫn được giữ.
 3. **Trình diễn khi bảo vệ** theo [kịch bản demo](demo/README.md). Khi thử lọc web, kiểm tra WARP/VPN, Secure DNS và bộ nhớ đệm trình duyệt theo hướng dẫn lab. Khôi phục thiết lập sau khi thử.
 
 ## Chức năng chính
@@ -31,7 +31,7 @@ Cả nhóm cùng thống nhất API/IPC, kiểm thử tích hợp và hoàn thi�
 
 ## Tiến độ và phần còn mở
 
-Theo các bản ghi đến **15/12/2026**, Backend đã có các luồng nghiệp vụ chính, tự tạo policy khi ghép máy và phục vụ Dashboard đã build; Dashboard có chế độ Demo và kết nối API thật; Agent/Tray/DNS đã tích hợp. Một thành viên đã kiểm thử luồng HTTPS, usage ngắn và DNS thật trên Windows 11 ngày 14/12; các lỗi họ ghi nhận đã được đưa vào source và [kiểm tra hồi quy](docs/evidence/E2E-fixes-2026-12-15.md). Hệ thống còn các ca nghiệm thu dài và triển khai Docker thực tế.
+Theo các bản ghi đến **24/12/2026**, Backend đã có các luồng nghiệp vụ chính, tự tạo policy khi ghép máy và phục vụ Dashboard đã build; Dashboard có chế độ Demo và kết nối API thật; Agent/Tray/DNS và script cài nhanh đã tích hợp. Các đợt rà soát ngày 15–17/12 và 22/12 đã xử lý nhiều lỗi tích hợp, phân quyền `child-view`, múi giờ, telemetry chặn ứng dụng/miền và tự cấu hình DNS/DoH có hoàn tác (xem [kiểm tra hồi quy 15/12](docs/evidence/E2E-fixes-2026-12-15.md) và [báo cáo rà soát 22/12](docs/evidence/TV3-progress-and-bugfix-report-2026-12-22.md)). Hệ thống còn các ca nghiệm thu dài hạn trên Windows, triển khai Docker thực tế, hoàn thiện báo cáo Word/PDF và quay `demo/video.mp4`.
 
 | Hạng mục | Kết quả đã ghi nhận | Cần hoàn thiện |
 |---|---|---|
