@@ -1,0 +1,309 @@
+classDiagram
+%% Scope: production classes and data types in agent/windows, agent/tray, and agent/dns; excludes tests, spikes, and docs.
+direction LR
+
+namespace Windows_Service_Runtime_Process_Control {
+    class ServiceFramework
+    class B05Service {
+        +SvcDoRun()
+        +SvcStop()
+    }
+    class Runtime {
+        +run()
+        +enforce(session)
+    }
+    class RestartBudget {
+        +permit(now)
+    }
+    class Broker {
+        +bind(session_id, helper_pid)
+        +exchange(raw, peer)
+        +fresh()
+    }
+    class PipeServer {
+        +start()
+        +close()
+    }
+    class Coordinator {
+        +submit_request(payload)
+        +ingest_policy()
+        +commands(sample, session, helper_pid)
+    }
+    class WindowsSessionControl {
+        +disconnected(session_id)
+        +request_disconnect(session_id)
+    }
+    class ProcessIdentity {
+        +pid: int
+        +session_id: int
+        +sid: str
+        +executable_path: str
+        +executable_sha256: str
+        +created_at: float
+    }
+    class AppBlockRule {
+        +rule_id: str
+        +executable_name: str
+        +executable_sha256: str
+    }
+    class ProcessHashCache {
+        +digest(process)
+        +clear()
+    }
+    class WindowsProcessExecutor {
+        +terminate(expected, rules): bool
+    }
+    class SessionSignals {
+        +event(message, value, session_id)
+        +apply_snapshot(generation, value)
+        +sleeping: bool
+    }
+    class SessionStateProbe {
+        +start()
+        +close()
+    }
+    class SessionInfo {
+        +session_id
+        +name
+        +state
+    }
+    class HelperIPC {
+        +receive()
+    }
+}
+
+namespace Tray_UI_State_and_IPC {
+    class QObject
+    class QDialog
+    class QApplication
+    class Exception
+    class IPCOfflineError
+    class IPCClient {
+        +build_message(message_type, payload)
+        +send(message_type, payload)
+        +receive()
+    }
+    class OfflineRequestStore {
+        +add(entry)
+        +load_all()
+        +acknowledge(request_id)
+    }
+    class TrayState {
+        +remaining_seconds: int
+        +connectivity: str
+        +offline_requests
+        +check_staleness(now_monotonic): bool
+        +add_offline_request(...)
+    }
+    class _StopSignalEmitter
+    class _IPCPollWorker {
+        +poll_once()
+    }
+    class RequestDialog
+    class BlockingDialog
+    class InfoTabsDialog
+    class OgkTrayApp {
+        +handle_ipc_message(msg)
+        +show_block_notice(reason_code, target, rule_owner)
+        +shutdown()
+    }
+    class B05Tray
+}
+
+namespace DNS_Resolver_and_Rules {
+    class WebCategory
+    class CatalogDecision
+    class RuleMode
+    class RuleDecisionKind
+    class DomainCatalogEntry {
+        +domain: str
+        +category: WebCategory
+        +default_decision_6_to_11: CatalogDecision
+        +protected: bool
+    }
+    class ScheduleSlot {
+        +day_of_week: int
+        +start: time
+        +end: time
+        +includes(local_time): bool
+    }
+    class CategoryRule {
+        +category: str
+        +decision: RuleDecisionKind
+        +domains: tuple
+    }
+    class DomainPolicy {
+        +mode: RuleMode
+        +hard_block: tuple
+        +explicit_allow: tuple
+        +category_rules: tuple
+        +restricted_schedule: tuple
+        +safesearch_enabled: bool
+    }
+    class DomainDecision {
+        +allowed: bool
+        +reason: str
+        +category: str
+    }
+    class DomainRuleEvaluator {
+        +evaluate(domain, policy, at): DomainDecision
+    }
+    class _CacheEntry {
+        +response: bytes
+        +expires_at: float
+        +stored_at: float
+    }
+    class DNSResponseCache {
+        +get(query, protocol)
+        +put(query, protocol, response_data)
+    }
+    class DNSError
+    class DNSProxy {
+        +handle_wire(query_data, protocol): bytes
+    }
+    class _ExclusiveWindowsBind
+    class ThreadingUDPServer
+    class ThreadingTCPServer
+    class BaseRequestHandler
+    class StreamRequestHandler
+    class _UDPServer
+    class _TCPServer
+    class _UDPServer6
+    class _TCPServer6
+    class _UDPHandler
+    class _TCPHandler
+    class DNSProxyServer {
+        +address
+        +start()
+        +close()
+    }
+}
+
+namespace Windows_DNS_Service_Integration {
+    class DNSFamily {
+        +mode: str
+        +servers: tuple
+    }
+    class DNSState {
+        +adapter_guid: str
+        +ipv4: DNSFamily
+        +ipv6: DNSFamily
+    }
+    class DNSDriver {
+        <<interface>>
+        +read(adapter_guid): DNSState
+        +proxy_healthy(): bool
+        +proxy_port_53_ready(): bool
+        +upstream_safe(): bool
+        +apply(state)
+    }
+    class WindowsDNSDriver {
+        +read(adapter_guid): DNSState
+        +apply(state)
+        +proxy_healthy(): bool
+    }
+    class DNSLifecycle {
+        +start()
+        +refresh_policy(version)
+        +shutdown()
+        +close()
+    }
+}
+
+    class WebCategory {
+        <<type alias>>
+    }
+    class CatalogDecision {
+        <<type alias>>
+    }
+    class RuleMode {
+        <<type alias>>
+    }
+    class RuleDecisionKind {
+        <<type alias>>
+    }
+
+ServiceFramework <|-- B05Service
+B05Service ..> Runtime : starts
+Runtime *-- Broker : owns
+Runtime *-- PipeServer : owns
+Runtime *-- ProcessHashCache : owns
+Runtime *-- RestartBudget : owns
+Runtime o-- Coordinator : optional
+Runtime o-- DNSLifecycle : optional
+Runtime ..> AppBlockRule : loads rules
+Runtime ..> ProcessIdentity : observes processes
+Runtime ..> WindowsProcessExecutor : enforces rules
+Runtime ..> WindowsSessionControl : session fallback
+PipeServer --> Broker : validates requests
+Coordinator --> Broker : publishes requests and status
+Coordinator ..> AppBlockRule : builds active rules
+Coordinator ..> WindowsSessionControl : confirms or disconnects session
+ProcessHashCache ..> ProcessIdentity : hashes executable
+WindowsProcessExecutor ..> ProcessIdentity : verifies target
+WindowsProcessExecutor ..> AppBlockRule : matches rule
+HelperIPC --|> IPCClient
+HelperIPC --> PipeServer : exchanges telemetry and requests
+HelperIPC *-- SessionSignals
+HelperIPC *-- SessionStateProbe
+SessionStateProbe --> SessionSignals : observes and updates
+note for SessionInfo "WTS enumeration buffer element"
+
+Exception <|-- IPCOfflineError
+IPCClient ..> IPCOfflineError : raises
+QObject <|-- _StopSignalEmitter
+QObject <|-- _IPCPollWorker
+QDialog <|-- RequestDialog
+QDialog <|-- BlockingDialog
+QDialog <|-- InfoTabsDialog
+QApplication <|-- OgkTrayApp
+OgkTrayApp o-- TrayState : owns UI state
+OgkTrayApp --> IPCClient : polls and submits requests
+OgkTrayApp *-- _IPCPollWorker : background polling
+OgkTrayApp ..> _StopSignalEmitter : fail-stop signal
+OgkTrayApp ..> RequestDialog
+OgkTrayApp ..> BlockingDialog
+OgkTrayApp ..> InfoTabsDialog
+_IPCPollWorker --> IPCClient
+RequestDialog --> TrayState
+RequestDialog --> IPCClient
+InfoTabsDialog --> TrayState
+TrayState *-- OfflineRequestStore : optional durable queue
+B05Tray --|> OgkTrayApp
+B05Tray --> HelperIPC : uses supervised IPC client
+
+DomainCatalogEntry --> WebCategory
+DomainCatalogEntry --> CatalogDecision
+CategoryRule --> RuleDecisionKind
+DomainPolicy --> RuleMode
+DomainPolicy *-- CategoryRule : contains
+DomainPolicy *-- ScheduleSlot : contains
+DomainRuleEvaluator --> DomainCatalogEntry : evaluates catalog
+DomainRuleEvaluator ..> DomainPolicy
+DomainRuleEvaluator ..> DomainDecision
+DNSResponseCache *-- _CacheEntry : stores
+DNSProxy *-- DomainRuleEvaluator
+DNSProxy *-- DNSResponseCache
+DNSProxy ..> DomainPolicy : reads current policy
+DNSProxy ..> DomainDecision : applies result
+DNSProxy ..> DNSError : validates upstream response
+DNSProxyServer --> DNSProxy : serves queries with
+DNSProxyServer *-- _UDPServer
+DNSProxyServer *-- _TCPServer
+_ExclusiveWindowsBind <|-- _UDPServer
+_ExclusiveWindowsBind <|-- _TCPServer
+ThreadingUDPServer <|-- _UDPServer
+ThreadingTCPServer <|-- _TCPServer
+_UDPServer <|-- _UDPServer6
+_TCPServer <|-- _TCPServer6
+BaseRequestHandler <|-- _UDPHandler
+StreamRequestHandler <|-- _TCPHandler
+_UDPServer ..> _UDPHandler : instantiates
+_TCPServer ..> _TCPHandler : instantiates
+DNSLifecycle *-- WindowsDNSDriver
+DNSLifecycle *-- DNSProxyServer : owns UDP and TCP listeners
+DNSLifecycle ..> DNSProxy : creates shared resolver
+DNSLifecycle ..> DomainPolicy : supplies filtering policy
+WindowsDNSDriver ..|> DNSDriver
+WindowsDNSDriver ..> DNSState
+DNSState *-- DNSFamily : IPv4 and IPv6 settings

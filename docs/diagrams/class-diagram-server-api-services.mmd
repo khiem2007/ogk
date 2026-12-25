@@ -1,0 +1,353 @@
+classDiagram
+    %% Scope: production API, auth, services, database, and application modules in server/app; source-level view.
+    %% ORM and shared-contract links are in class-diagram-server-domain-contracts.mmd and are omitted across files.
+
+    class BaseModel
+    class Exception
+    class RuntimeError
+    class LoginRequest {
+        +str email
+        +str password
+    }
+    class MeResponse {
+        +str id
+        +str email
+        +str role
+        +str? child_id
+    }
+    class ChildResponse {
+        +str id
+        +str display_name
+        +str? age_band
+        +str timezone
+        +str? consent_acknowledged_at
+        +str explanation_version
+    }
+    class ChildCreate {
+        +str display_name
+        +str age_band
+        +str timezone
+        +valid_timezone()
+    }
+    class ChildPatch {
+        +str? display_name
+        +str? age_band
+        +str? timezone
+        +datetime? consent_acknowledged_at
+    }
+    class CreateCommandRequest {
+        +str? command_id
+        +str command_type
+        +datetime expires_at
+        +dict payload
+        +str? dedup_key
+    }
+    class AckRequest {
+        +int schema_version
+        +str command_id
+        +str status
+        +datetime observed_at
+        +str result_code
+        +dict? details
+    }
+    class EnrollmentCodeRequest {
+        +str child_id
+    }
+    class EnrollmentCodeResponse {
+        +str code
+        +str expires_at
+    }
+    class DeviceEnrollRequest {
+        +str code
+        +str name
+        +str? windows_sid
+    }
+    class DeviceTokenResponse {
+        +str device_id
+        +str access_token
+        +str access_expires_at
+        +str refresh_token
+        +str refresh_expires_at
+    }
+    class DeviceRefreshRequest {
+        +str refresh_token
+    }
+    class DeviceSummary {
+        +str id
+        +str child_id
+        +str name
+        +str? last_seen_at
+        +bool revoked
+        +str? windows_sid
+        +int server_policy_version
+        +int? applied_policy_version
+        +bool manual_lock
+    }
+    class PolicyUpdateRequest {
+        +dict policy
+        +int? expected_version
+    }
+    class PolicySignature {
+        +str algorithm
+        +str key_id
+        +str value
+    }
+    class PolicySnapshotResponse {
+        +int schema_version
+        +str device_id
+        +int policy_version
+        +str issued_at
+        +dict policy
+        +PolicySignature signature
+    }
+    class AgentRequestCreate {
+        +int schema_version
+        +str request_id
+        +str request_type
+        +datetime created_at
+        +str reason
+        +dict payload
+    }
+    class DecisionRequest {
+        +str decision
+    }
+    class HeartbeatRequest {
+        +int applied_policy_version
+        +str agent_version
+        +dict health
+    }
+    class HeartbeatResponse {
+        +str server_time
+        +int desired_policy_version
+        +str connection_state
+    }
+    class EventEnvelope {
+        +int schema_version
+        +str event_id
+        +str boot_id
+        +int sequence
+        +datetime observed_at
+        +str event_type
+        +dict payload
+    }
+    class EventBatchRequest {
+        +EventEnvelope[] events
+    }
+    class EventBatchResponse {
+        +str[] acknowledged_event_ids
+        +int accepted_count
+        +int replayed_count
+        +str server_time
+    }
+    class PolicyVersionConflict {
+        +int current_version
+    }
+    class DatabaseVerificationError
+
+    class ApiAuth {
+        <<module>>
+        +login(payload) MeResponse
+        +logout()
+        +me(user) MeResponse
+        +list_children(user) ChildResponse[]
+    }
+    class ApiChildren {
+        <<module>>
+        +create_child(payload)
+        +update_child(child_id, payload)
+        +child_summary(child)
+    }
+    class ApiCommands {
+        <<module>>
+        +create_command(device_id, payload)
+        +list_commands(device_id)
+        +poll_commands(device)
+        +acknowledge_command(command_id, payload)
+        +command_notify(websocket)
+    }
+    class ApiDevices {
+        <<module>>
+        +create_enrollment_code(payload)
+        +enroll_device(payload)
+        +refresh_device_token(payload)
+        +list_devices(user)
+        +revoke_device(device_id)
+    }
+    class ApiPolicies {
+        <<module>>
+        +get_parent_policy(device_id)
+        +update_parent_policy(device_id, payload)
+        +get_agent_policy(device)
+    }
+    class ApiRequests {
+        <<module>>
+        +create_agent_request(payload, device)
+        +list_requests(user)
+        +decide_request(request_id, payload)
+        +list_agent_grants(device)
+    }
+    class ApiReports {
+        <<module>>
+        +daily_report(device_id)
+        +weekly_report(device_id)
+        +audit_report()
+        +delete_all_child_data(child_id)
+    }
+    class ApiSync {
+        <<module>>
+        +heartbeat(payload, device)
+        +ingest_event_batch(payload, device)
+    }
+    class AuthDependencies {
+        <<module>>
+        +get_current_user(request) User
+        +require_role(roles)
+        +require_csrf(request)
+    }
+    class AgentAuth {
+        <<module>>
+        +find_active_device_by_access_token(token) Device
+        +get_current_device(request) Device
+    }
+    class AuthSecurity {
+        <<module>>
+        +hash_password(password)
+        +verify_password(password_hash, password)
+        +hash_csrf_token(token)
+        +new_enrollment_code()
+        +hash_device_token(token)
+        +utc_now()
+    }
+    class PolicyService {
+        <<module>>
+        +get_owned_device(device_id, owner_id) Device
+        +get_current_policy(device_id) Policy
+        +create_policy_snapshot(device, policy) dict
+        +initial_policy(timezone_name) dict
+        +parse_policy_document(document_json) dict
+        +load_signing_material()
+    }
+    class IngestService {
+        <<module>>
+        +begin_write_transaction(db)
+        +connection_state(last_seen_at, now) str
+    }
+    class AppCatalogService {
+        <<module>>
+        +prune_unused_apps(db, owner_id) int
+    }
+    class RetentionService {
+        <<module>>
+        +run_retention(db, cutoff, batch_size) dict
+    }
+    class DbSession {
+        <<module>>
+        +create_app_engine(database_url) Engine
+        +get_db_session() Session
+        +get_engine() Engine
+        +verify_database_pragmas() dict
+    }
+    class DbBackup {
+        <<module>>
+        +verify_database(database_path) str
+        +create_backup(source, destination) str
+        +restore_database(source, destination)
+    }
+    class RuntimeConfig {
+        <<module>>
+        +get_database_url() str
+        +validate_runtime_config(environ)
+        +ensure_sqlite_parent(database_url)
+    }
+    class MainApplication {
+        <<module>>
+        +health() dict
+    }
+    class Dashboard {
+        <<module>>
+        +mount_dashboard(app, directory) bool
+    }
+
+    BaseModel <|-- LoginRequest
+    BaseModel <|-- MeResponse
+    BaseModel <|-- ChildResponse
+    BaseModel <|-- ChildCreate
+    ChildCreate <|-- ChildPatch
+    BaseModel <|-- CreateCommandRequest
+    BaseModel <|-- AckRequest
+    BaseModel <|-- EnrollmentCodeRequest
+    BaseModel <|-- EnrollmentCodeResponse
+    BaseModel <|-- DeviceEnrollRequest
+    BaseModel <|-- DeviceTokenResponse
+    BaseModel <|-- DeviceRefreshRequest
+    BaseModel <|-- DeviceSummary
+    BaseModel <|-- PolicyUpdateRequest
+    BaseModel <|-- PolicySignature
+    BaseModel <|-- PolicySnapshotResponse
+    BaseModel <|-- AgentRequestCreate
+    BaseModel <|-- DecisionRequest
+    BaseModel <|-- HeartbeatRequest
+    BaseModel <|-- HeartbeatResponse
+    BaseModel <|-- EventEnvelope
+    BaseModel <|-- EventBatchRequest
+    BaseModel <|-- EventBatchResponse
+    Exception <|-- PolicyVersionConflict
+    RuntimeError <|-- DatabaseVerificationError
+
+    ApiAuth ..> LoginRequest : accepts
+    ApiAuth ..> MeResponse : returns
+    ApiAuth ..> ChildResponse : returns
+    ApiAuth ..> AuthDependencies : depends on
+    ApiAuth ..> AuthSecurity : depends on
+    ApiChildren ..> ChildCreate : accepts
+    ApiChildren ..> ChildPatch : accepts
+    ApiChildren ..> PolicyService : initializes policy snapshots
+    ApiChildren ..> IngestService : starts writes
+    ApiCommands ..> CreateCommandRequest : accepts
+    ApiCommands ..> AckRequest : accepts
+    ApiCommands ..> AuthDependencies : depends on
+    ApiCommands ..> AgentAuth : depends on
+    ApiCommands ..> PolicyService : checks device ownership
+    ApiDevices ..> EnrollmentCodeRequest : accepts
+    ApiDevices ..> EnrollmentCodeResponse : returns
+    ApiDevices ..> DeviceEnrollRequest : accepts
+    ApiDevices ..> DeviceTokenResponse : returns
+    ApiDevices ..> DeviceRefreshRequest : accepts
+    ApiDevices ..> DeviceSummary : returns
+    ApiDevices ..> AuthSecurity : depends on
+    ApiDevices ..> PolicyService : reads policy
+    ApiPolicies ..> PolicyUpdateRequest : accepts
+    ApiPolicies ..> PolicySnapshotResponse : returns
+    ApiPolicies ..> PolicySignature : returns
+    ApiPolicies ..> PolicyService : delegates snapshot operations
+    ApiRequests ..> AgentRequestCreate : accepts
+    ApiRequests ..> DecisionRequest : accepts
+    ApiRequests ..> PolicyService : reads policy and ownership
+    ApiReports ..> AppCatalogService : prunes unused apps
+    ApiSync ..> HeartbeatRequest : accepts
+    ApiSync ..> HeartbeatResponse : returns
+    ApiSync ..> EventBatchRequest : accepts
+    ApiSync ..> EventBatchResponse : returns
+    ApiSync ..> EventEnvelope : validates events
+    ApiSync ..> IngestService : delegates ingest helpers
+    ApiSync ..> PolicyService : reads current policy
+
+    AuthDependencies ..> DbSession : obtains session
+    AuthDependencies ..> AuthSecurity : hashes CSRF token
+    AgentAuth ..> DbSession : obtains session
+    AgentAuth ..> AuthSecurity : hashes device token
+    PolicyService ..> PolicyVersionConflict : raises on version mismatch
+    RetentionService ..> AppCatalogService : removes unused apps
+    DbSession ..> RuntimeConfig : gets database URL
+    DbBackup ..> DatabaseVerificationError : raises on invalid database
+    MainApplication ..> ApiAuth : registers routes
+    MainApplication ..> ApiChildren : registers routes
+    MainApplication ..> ApiCommands : registers routes
+    MainApplication ..> ApiDevices : registers routes
+    MainApplication ..> ApiPolicies : registers routes
+    MainApplication ..> ApiRequests : registers routes
+    MainApplication ..> ApiReports : registers routes
+    MainApplication ..> ApiSync : registers routes
+    MainApplication ..> DbSession : verifies database
+    MainApplication ..> RuntimeConfig : validates runtime config
+    MainApplication ..> Dashboard : mounts dashboard

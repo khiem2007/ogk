@@ -1,0 +1,360 @@
+%% Scope: Production dashboard/src components, OGK shared TypeScript types, API adapters, and evident JSON contracts; excludes tests, docs, and fixtures.
+classDiagram
+    direction LR
+
+    class App {
+        <<component>>
+        +OgkClient client
+        +AuthUser user
+        +ChildProfile[] childrenList
+        +DeviceInfo[] devices
+    }
+
+    class LoginPageProps {
+        <<props>>
+        +ApiMode mode
+        +onModeChange(mode)
+        +onLogin(email,password)
+        +onDemoQuickSwitch(role)
+        +errorMessage string
+    }
+    class LoginPage {
+        <<component>>
+    }
+    LoginPage ..> LoginPageProps
+
+    class OverviewPageProps {
+        <<props>>
+        +ChildProfile child
+        +DeviceInfo device
+        +PolicySnapshotResponse policySnapshot
+        +ReportSummary report
+        +ReportSummary dailyReport
+        +ChildRequestItem[] requests
+        +onGoToRequests()
+    }
+    class OverviewPage {
+        <<component>>
+    }
+    OverviewPage ..> OverviewPageProps
+
+    class ChildrenDevicesPageProps {
+        <<props>>
+        +ChildProfile[] childrenList
+        +DeviceInfo[] devices
+        +selectedChildId string
+        +selectedDeviceId string
+        +isReadOnly boolean
+        +isDemoMode boolean
+        +onSelectChild(childId)
+        +onSelectDevice(deviceId)
+        +onUpdateChild(id,input)
+        +onCreateChild(input)
+        +onCreateEnrollmentCode(childId,deviceName)
+        +onRevokeDevice(deviceId)
+    }
+    class ChildrenDevicesPage {
+        <<component>>
+    }
+    ChildrenDevicesPage ..> ChildrenDevicesPageProps
+
+    class AppsSchedulePageProps {
+        <<props>>
+        +DeviceInfo device
+        +PolicySnapshotResponse snapshot
+        +isReadOnly boolean
+        +isDemoMode boolean
+        +onSavePolicy(expectedVersion,policy)
+        +onDemoBumpServerVersion()
+    }
+    class AppsSchedulePage {
+        <<component>>
+    }
+    AppsSchedulePage ..> AppsSchedulePageProps
+
+    class WebFilterPageProps {
+        <<props>>
+        +DeviceInfo device
+        +PolicySnapshotResponse snapshot
+        +isReadOnly boolean
+        +onSavePolicy(expectedVersion,policy)
+    }
+    class WebFilterPage {
+        <<component>>
+    }
+    WebFilterPage ..> WebFilterPageProps
+
+    class ReportsPageProps {
+        <<props>>
+        +ChildProfile child
+        +DeviceInfo device
+        +ReportSummary report
+        +AuditLogItem[] auditLogs
+        +DeleteAllStatus deleteStatus
+        +period string
+        +onPeriodChange(period)
+        +onRequestDeleteAll(childId)
+    }
+    class ReportsPage {
+        <<component>>
+    }
+    ReportsPage ..> ReportsPageProps
+
+    class RequestsPageProps {
+        <<props>>
+        +ChildRequestItem[] requests
+        +isReadOnly boolean
+        +onDecide(requestId,decision)
+    }
+    class RequestsPage {
+        <<component>>
+    }
+    RequestsPage ..> RequestsPageProps
+
+    class CommandsPageProps {
+        <<props>>
+        +DeviceInfo device
+        +CommandItem[] commands
+        +isReadOnly boolean
+        +isDemoMode boolean
+        +onIssueCommand(type)
+        +onDemoTransitionCommand(commandId,target)
+    }
+    class CommandsPage {
+        <<component>>
+    }
+    CommandsPage ..> CommandsPageProps
+
+    class ProfilesTransparencyPageProps {
+        <<props>>
+        +ChildProfile child
+        +PolicySnapshotResponse snapshot
+        +isReadOnly boolean
+        +onApplyTemplate(expectedVersion,policy)
+        +onAcknowledgeConsent(childId)
+    }
+    class ProfilesTransparencyPage {
+        <<component>>
+    }
+    ProfilesTransparencyPage ..> ProfilesTransparencyPageProps
+
+    class ConnectivityBadge {
+        <<component>>
+        +ConnectivityState state
+    }
+    class RequestStatusBadge {
+        <<component>>
+        +RequestStatus status
+    }
+    class CommandStatusBadge {
+        <<component>>
+        +CommandStatus status
+    }
+
+    App ..> LoginPage
+    App ..> OverviewPage
+    App ..> ChildrenDevicesPage
+    App ..> AppsSchedulePage
+    App ..> WebFilterPage
+    App ..> ReportsPage
+    App ..> RequestsPage
+    App ..> CommandsPage
+    App ..> ProfilesTransparencyPage
+
+    class OgkClient {
+        <<interface>>
+        +ApiMode mode
+        +login(email,password)
+        +listChildren()
+        +listDevices()
+        +getPolicy(deviceId)
+        +updatePolicy(deviceId,expectedVersion,policy)
+        +listRequests()
+        +decideRequest(requestId,decision)
+        +listCommands(deviceId)
+        +issueCommand(deviceId,commandType)
+        +getReport(deviceId,period,timezone)
+        +requestDeleteAllChildData(childId)
+    }
+    class HttpOgkClient
+    class DemoOgkClient
+    class OgkApiError {
+        +status number
+        +code string
+        +requestId string
+    }
+    OgkClient <|.. HttpOgkClient
+    OgkClient <|.. DemoOgkClient
+    App *-- OgkClient
+    DemoOgkClient --> DemoStoreState
+    App ..> OgkApiError
+    HttpOgkClient ..> OgkApiError
+    DemoOgkClient ..> OgkApiError
+
+    class ApiMode {
+        <<enum>>
+        demo
+        api
+    }
+    OgkClient --> ApiMode
+    LoginPageProps --> ApiMode
+
+    class AuthUser
+    class ChildProfile
+    class DeviceInfo
+    class EnrollmentCodeResponse
+    class PolicyDocument
+    class PolicySnapshotResponse
+    class ScheduleSlot
+    class AppRuleItem
+    class WebCategoryRule
+    class ChildRequestItem
+    class CommandItem
+    class ReportSummary
+    class AuditLogItem
+    class DeleteAllStatus
+
+    class ConnectivityState {
+        <<enum>>
+        online
+        offline
+        degraded
+    }
+    class RequestStatus {
+        <<enum>>
+        pending
+        approved
+        rejected
+        expired
+    }
+    class CommandStatus {
+        <<enum>>
+        queued
+        delivered
+        executed
+        failed
+        expired
+    }
+    class UserRole {
+        <<enum>>
+        parent
+        child-view
+        admin
+    }
+
+    App --> AuthUser
+    App --> ChildProfile
+    App --> DeviceInfo
+    App --> PolicySnapshotResponse
+    App --> ChildRequestItem
+    App --> CommandItem
+    App --> ReportSummary
+    App --> AuditLogItem
+    App --> DeleteAllStatus
+
+    OverviewPageProps --> ChildProfile
+    OverviewPageProps --> DeviceInfo
+    OverviewPageProps --> PolicySnapshotResponse
+    OverviewPageProps --> ReportSummary
+    OverviewPageProps --> ChildRequestItem
+    ChildrenDevicesPageProps --> ChildProfile
+    ChildrenDevicesPageProps --> DeviceInfo
+    AppsSchedulePageProps --> DeviceInfo
+    AppsSchedulePageProps --> PolicySnapshotResponse
+    WebFilterPageProps --> DeviceInfo
+    WebFilterPageProps --> PolicySnapshotResponse
+    ReportsPageProps --> ChildProfile
+    ReportsPageProps --> DeviceInfo
+    ReportsPageProps --> ReportSummary
+    ReportsPageProps --> AuditLogItem
+    ReportsPageProps --> DeleteAllStatus
+    RequestsPageProps --> ChildRequestItem
+    CommandsPageProps --> DeviceInfo
+    CommandsPageProps --> CommandItem
+    ProfilesTransparencyPageProps --> ChildProfile
+    ProfilesTransparencyPageProps --> PolicySnapshotResponse
+    LoginPageProps --> UserRole
+
+    DeviceInfo --> ConnectivityState
+    ConnectivityBadge --> ConnectivityState
+    RequestStatusBadge --> RequestStatus
+    RequestsPage --> RequestStatusBadge
+    CommandStatusBadge --> CommandStatus
+    CommandsPage --> CommandStatusBadge
+    OverviewPage --> ConnectivityBadge
+    ChildrenDevicesPage --> ConnectivityBadge
+    CommandsPage --> ConnectivityBadge
+
+    PolicySnapshotResponse *-- PolicyDocument
+    PolicyDocument *-- ScheduleSlot
+    PolicyDocument *-- AppRuleItem
+    PolicyDocument *-- WebCategoryRule
+    OgkClient ..> PolicySnapshotResponse
+    OgkClient ..> PolicyDocument
+    OgkClient ..> ChildRequestItem
+    OgkClient ..> CommandItem
+
+    class DemoStoreState {
+        <<interface>>
+        +currentUser AuthUser
+        +children ChildProfile[]
+        +devices DeviceInfo[]
+        +policies record keyed by deviceId
+        +requests ChildRequestItem[]
+        +commands CommandItem[]
+        +reports record keyed by report key
+        +auditLogs AuditLogItem[]
+        +deleteAllByChild record keyed by childId
+    }
+    DemoStoreState --> AuthUser
+    DemoStoreState --> ChildProfile
+    DemoStoreState --> DeviceInfo
+    DemoStoreState --> PolicySnapshotResponse
+    DemoStoreState --> ChildRequestItem
+    DemoStoreState --> CommandItem
+    DemoStoreState --> ReportSummary
+
+    class DomainCatalogEntry
+    class DomainCatalogContract {
+        <<JSON contract>>
+        schema_version 1
+    }
+    DomainCatalogContract o-- DomainCatalogEntry
+    WebFilterPage --> DomainCatalogEntry
+
+    class PolicyContract {
+        <<JSON schema>>
+        policy.schema.json
+    }
+    class RequestContract {
+        <<JSON schema>>
+        request.schema.json
+    }
+    class CommandContract {
+        <<JSON schema>>
+        command.schema.json
+    }
+    class CommandAckContract {
+        <<JSON schema>>
+        command_ack.schema.json
+    }
+    class GrantContract {
+        <<JSON schema>>
+        grant.schema.json
+    }
+    class CommonContract {
+        <<JSON schema>>
+        common.schema.json
+    }
+
+    PolicyContract ..> PolicySnapshotResponse
+    PolicyContract ..> PolicyDocument
+    RequestContract ..> ChildRequestItem
+    CommandContract ..> CommandItem
+    CommandAckContract ..> CommandItem
+    GrantContract ..> ChildRequestItem
+    CommonContract ..> PolicyContract
+    CommonContract ..> RequestContract
+    CommonContract ..> CommandContract
+    CommonContract ..> CommandAckContract
+    CommonContract ..> GrantContract
