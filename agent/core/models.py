@@ -22,6 +22,7 @@ class ReasonCode(str, Enum):
     DAILY_QUOTA_EXCEEDED = "DAILY_QUOTA_EXCEEDED"
     CATEGORY_QUOTA_EXCEEDED = "CATEGORY_QUOTA_EXCEEDED"
     UNMANAGED = "UNMANAGED"
+    CLOCK_SUSPECT = "CLOCK_SUSPECT"
 
 
 @dataclass(frozen=True, slots=True)

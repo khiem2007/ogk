@@ -8,10 +8,11 @@ from server.app.db.session import get_db_session
 from server.app.models.entities import AuthSession, User
 
 
-async def get_current_user(
+def get_current_user(
     request: Request,
     db: Session = Depends(get_db_session),
 ) -> User:
+    """Đọc cookie session, kiểm tra hạn/thu hồi và trả user tương ứng; từ chối phiên không còn hiệu lực."""
     session_id = request.cookies.get("ogk_session")
     if not session_id:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="AUTH_REQUIRED")
@@ -32,7 +33,9 @@ async def get_current_user(
 
 
 def require_role(*roles: str) -> Callable:
+    """Tạo dependency dùng lại để chỉ cho phép các role đã khai báo truy cập route."""
     async def guard(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db_session)) -> User:
+        """So khớp role của user với allowlist và trả 403 nếu không có quyền."""
         if user.role not in roles:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="ROLE_FORBIDDEN")
         return user
@@ -44,6 +47,7 @@ def require_csrf(
     request: Request,
     db: Session = Depends(get_db_session),
 ) -> None:
+    """So khớp CSRF token gửi trong header với hash của session còn hiệu lực để bảo vệ mutation."""
     session_id = request.cookies.get("ogk_session")
     supplied = request.headers.get("X-CSRF-Token")
     if not session_id or not supplied:

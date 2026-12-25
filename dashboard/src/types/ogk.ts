@@ -16,11 +16,13 @@ export type ConnectivityState = 'online' | 'offline' | 'degraded';
 
 export type RequestStatus = 'pending' | 'approved' | 'rejected' | 'expired';
 
-export type CommandType =
+export type IssuableCommandType =
   | 'LOCK_SESSION'
   | 'CLEAR_MANUAL_LOCK'
   | 'TEMPORARY_TIME_EXEMPTION'
   | 'EXEMPT_UNTIL_LOCAL_DAY_END';
+
+export type CommandType = IssuableCommandType | 'DELETE_ALL_DATA';
 
 export type CommandStatus =
   | 'queued'
@@ -34,6 +36,7 @@ export interface AuthUser {
   email: string;
   display_name: string;
   role: UserRole;
+  child_id?: string | null;
   csrf_token: string;
 }
 
@@ -57,7 +60,7 @@ export interface DeviceInfo {
   applied_policy_version: number | null;
   policy_integrity_status: 'verified' | 'mismatch' | 'pending';
   revoked_at: string | null;
-  remaining_seconds_today: number;
+  remaining_seconds_today: number | null;
   manual_lock: boolean;
   clock_suspect: boolean;
 }
@@ -98,7 +101,7 @@ export interface PolicyDocument {
   quotas: {
     total_daily_seconds: number;
     weekend_daily_seconds: number;
-    category_daily_seconds: Record<AppCategory, number>;
+    category_daily_seconds: Partial<Record<AppCategory, number>>;
   };
   apps: AppRuleItem[];
   domains: {
@@ -113,12 +116,19 @@ export interface PolicyDocument {
   };
 }
 
+export interface PolicySignature {
+  algorithm: string;
+  key_id: string;
+  value: string;
+}
+
 export interface PolicySnapshotResponse {
   schema_version: 1;
   device_id: string;
   policy_version: number;
   issued_at: string;
   integrity_tag: string;
+  signature?: PolicySignature;
   policy: PolicyDocument;
 }
 
@@ -184,6 +194,7 @@ export interface ReportSummary {
   weekly_bars: DailyBarPoint[];
   top_apps: TopUsageItem[];
   top_domains: TopUsageItem[];
+  category_breakdown?: Array<{ category: string; seconds: number }>;
 }
 
 export interface AuditLogItem {

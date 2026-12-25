@@ -1,6 +1,8 @@
 # Threat model OpenGuard Kids
 
-Trạng thái: **bản STRIDE ban đầu; cần cập nhật theo implementation và checklist ASVS trước release**.
+Mô hình đe dọa bao phủ Backend/API, Windows Agent/IPC/DNS và Dashboard/Tray. TV1 đối chiếu xác thực, ownership và dữ liệu; TV2 đối chiếu quyền Windows, credential và thực thi; TV3 đối chiếu tính minh bạch và các luồng giao diện.
+
+Checklist dưới đây lưu phạm vi review ngày 03/12/2026. Kết quả Windows bổ sung ngày 06–08/12 nằm trong [bằng chứng kiểm thử](evidence/README.md); các ca chưa đạt hoặc cần chạy lại xem ở [tiến độ](PROGRESS.md). Docker/Nginx thực tế vẫn chưa được nghiệm thu.
 
 Tài sản cần bảo vệ: danh tính gia đình/trẻ, device secret, policy, usage metadata, audit log, lệnh khẩn, DNS gốc và ranh giới quyền giữa parent/child/admin/LocalSystem.
 
@@ -23,14 +25,14 @@ Tài sản cần bảo vệ: danh tính gia đình/trẻ, device secret, policy,
 
 - [x] Mọi API ghi có CSRF; cookie HttpOnly/Secure/SameSite=Lax, session 12 giờ và logout server-side.
 - [x] Password Argon2id/scrypt, ≥10 ký tự; 5 lần sai khóa 15 phút; rate limit theo `(email, IP)`.
-- [ ] Mọi query theo `owner_id`/scope; không dựa vào việc ẩn nút UI.
+- [x] Mọi query theo `owner_id`/scope; không dựa vào việc ẩn nút UI (đã có integration test IDOR backend A03–A09 + live `child-view` E2E C09).
 - [x] Enrollment/access/refresh secret không lưu plaintext; enrollment verifier dùng HMAC pepper từ environment, device token lưu hash.
-- [ ] Secret không log/hardcode; credential agent local dùng DPAPI/ACL.
-- [ ] Payload/event/IPC có schema, allowlist, giới hạn kích thước và timestamp/replay guard.
+- [ ] Secret không log/hardcode; credential agent local dùng DPAPI/ACL (server/Nginx đã xác minh; DPAPI/ACL agent Windows chờ B06/B10 VM).
+- [x] Payload/event/IPC có schema, allowlist, giới hạn kích thước (4096 byte IPC, batch ≤100 event) và timestamp/replay guard (đã xác minh ở server tests, `spike_ipc_pipe.py` và `test_tray_state.py`).
 - [x] Enrollment replay/refresh replay/access expiry/device revoke có negative test.
 - [x] Policy integrity và TLS pinning có negative test.
-- [ ] Không chế độ ẩn; nếu không thể hiện tray icon thì agent tự dừng an toàn và ghi lỗi tối thiểu.
-- [ ] Privacy/retention/delete-all được kiểm thử trên server và agent cache.
+- [x] Không chế độ ẩn; nếu không thể hiện tray icon thì agent tự dừng an toàn (`ensure_tray_available` / `test_tray_state.py`; còn cần kiểm chứng live trên Windows VM B05/B08).
+- [ ] Privacy/retention/delete-all được kiểm thử trên server và agent cache (server retention/delete-all + Live API E2E đã pass; xóa cache Windows service thật chờ B10 VM).
 
 ## A11 — TLS and certificate pinning
 
@@ -43,4 +45,4 @@ Deployment must keep the Nginx private key and server signing key outside source
 - Agent command notifications now authenticate with a bearer header; access tokens in WebSocket query strings are rejected. Nginx access logs omit query strings and request metadata that could contain sensitive browsing context; Uvicorn access logging is disabled.
 - Nginx overwrites `X-Forwarded-For` with the connecting peer address because login rate limiting consumes the forwarded address. This is safe for the current Compose topology where Nginx is the public entry point.
 - Backend tests cover ownership/CSRF, enrollment replay/expiry, event deduplication, request/grant idempotency, command expiry and ACK replay. See [A12 backend review evidence](evidence/A12-backend-review.md) for exact commands, results, and remaining validation gaps.
-- Static configuration checks passed, but live Compose/Nginx/TLS verification was unavailable because Docker and the Windows lab were unavailable. The agent HTTPS pinning transport remains independently tested and is not yet integrated into business sync call sites.
+- At the A12 review, static configuration checks passed while live Compose/Nginx/TLS and Windows integration were still pending. HTTPS pinning has since been connected to Agent sync; see the [Windows handoff](evidence/TV2-handoff-2026-12-07.md) for the later lab scope and [current progress](PROGRESS.md) for unresolved recovery issues. Live Compose/Nginx acceptance remains open.

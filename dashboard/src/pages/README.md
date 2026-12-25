@@ -1,7 +1,7 @@
 # dashboard/src/pages
 
-Phụ trách: **TV3**.
+Các trang của Dashboard: đăng nhập, hồ sơ/ghép thiết bị, tổng quan, lịch và ứng dụng, lọc web, báo cáo, yêu cầu, điều khiển và minh bạch. TV3 phụ trách giao diện; dữ liệu đi qua API client dùng chung để chạy được cả Demo lẫn Backend thật.
 
-Login, hồ sơ/ghép thiết bị, tổng quan, ứng dụng/lịch, lọc web, báo cáo, yêu cầu, điều khiển, độ tuổi.
+Khi đổi hồ sơ hoặc thiết bị, các trang phải tải đúng dữ liệu tương ứng. Chế độ `child-view` cho phép xem báo cáo và nhật ký, còn quyền sửa được kiểm tra ở cả giao diện và server.
 
-Trạng thái: đã tạo cấu trúc; chưa triển khai chức năng. Xem [bảng phân công](../../../docs/PHAN_CONG.md).
+Xem [Dashboard](../../README.md), [luồng sử dụng](../../../docs/UI_UX_TEST_PLAN.md) và [E2E](../../e2e/README.md).

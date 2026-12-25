@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ConnectivityBadge } from '../components/StatusBadges';
 import type { ChildProfile, DeviceInfo, EnrollmentCodeResponse } from '../types/ogk';
 import { formatTimeShort } from '../utils/validation';
@@ -12,6 +12,7 @@ interface ChildrenDevicesPageProps {
   isDemoMode: boolean;
   onSelectChild: (childId: string) => void;
   onSelectDevice: (deviceId: string) => void;
+  onUpdateChild: (id: string, input: Pick<ChildProfile, 'display_name' | 'age_band' | 'timezone'>) => Promise<void>;
   onCreateChild: (input: {
     display_name: string;
     age_band: '6-8' | '9-11' | '12-14';
@@ -33,34 +34,63 @@ export function ChildrenDevicesPage({
   onSelectChild,
   onSelectDevice,
   onCreateChild,
+  onUpdateChild,
   onCreateEnrollmentCode,
   onRevokeDevice,
   onDemoClaimCode,
   onDemoExpireCode,
 }: ChildrenDevicesPageProps) {
   const [childName, setChildName] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [ageBand, setAgeBand] = useState<'6-8' | '9-11' | '12-14'>('9-11');
   const [timezone, setTimezone] = useState('Asia/Ho_Chi_Minh');
   const [deviceName, setDeviceName] = useState('PC-Phòng-học-2');
   const [generatedCode, setGeneratedCode] = useState<EnrollmentCodeResponse | null>(null);
   const [codeTestInput, setCodeTestInput] = useState('');
-  const [feedback, setFeedback] = useState<{ kind: 'info' | 'danger'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: 'info' | 'danger'; text: string; created?: boolean } | null>(null);
 
-  async function handleAddChild(e: FormEvent) {
+  function editProfile(child?: ChildProfile) {
+    setEditingId(child?.id ?? null);
+    setChildName(child?.display_name ?? '');
+    setAgeBand(child?.age_band ?? '9-11');
+    setTimezone(child?.timezone ?? 'Asia/Ho_Chi_Minh');
+    setFeedback(null);
+  }
+
+  useEffect(() => {
+    setGeneratedCode(null);
+    setCodeTestInput('');
+    setFeedback((previous) => previous?.created ? { ...previous, created: false } : null);
+    if (editingId && editingId !== selectedChildId) editProfile();
+  }, [selectedChildId]);
+
+  async function handleSaveChild(e: FormEvent) {
     e.preventDefault();
     if (!childName.trim()) {
       setFeedback({ kind: 'danger', text: 'Tên hiển thị của trẻ không được để trống.' });
       return;
     }
     try {
-      await onCreateChild({ display_name: childName.trim(), age_band: ageBand, timezone });
-      setChildName('');
-      setFeedback({ kind: 'info', text: 'Đã tạo hồ sơ trẻ mới.' });
+      try {
+        new Intl.DateTimeFormat('vi-VN', { timeZone: timezone.trim() });
+      } catch {
+        setFeedback({ kind: 'danger', text: 'Múi giờ không hợp lệ. Ví dụ Asia/Ho_Chi_Minh.' });
+        return;
+      }
+      setSaving(true);
+      const input = { display_name: childName.trim(), age_band: ageBand, timezone: timezone.trim() };
+      if (editingId) await onUpdateChild(editingId, input);
+      else await onCreateChild(input);
+      editProfile();
+      setFeedback({ kind: 'info', created: !editingId, text: editingId ? 'Đã cập nhật hồ sơ trẻ.' : 'Đã tạo hồ sơ trẻ mới.' });
     } catch (err) {
       setFeedback({
         kind: 'danger',
-        text: err instanceof Error ? err.message : 'Không thể tạo hồ sơ trẻ.',
+        text: err instanceof Error ? err.message : 'Không thể lưu hồ sơ trẻ.',
       });
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -132,6 +162,11 @@ export function ChildrenDevicesPage({
                     Nhóm tuổi {c.age_band} · {c.timezone}
                   </div>
                 </div>
+                {!isReadOnly && c.id === selectedChildId && (
+                  <button type="button" className="btn btn-sm" disabled={saving} onClick={() => editProfile(c)}>
+                    Sửa hồ sơ
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-sm"
@@ -145,18 +180,18 @@ export function ChildrenDevicesPage({
 
           {!isReadOnly && (
             <form
-              onSubmit={handleAddChild}
+              onSubmit={handleSaveChild}
               style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
             >
               <h3 className="card-title" style={{ fontSize: '0.95rem' }}>
-                Thêm hồ sơ trẻ
+                {editingId ? 'Chỉnh sửa hồ sơ trẻ' : 'Thêm hồ sơ trẻ'}
               </h3>
               <input
                 className="ogk-input"
                 placeholder="Tên trẻ (ví dụ: Bé Hoa)"
                 value={childName}
                 onChange={(e) => setChildName(e.target.value)}
-                aria-label="Tên hồ sơ trẻ mới"
+                aria-label={editingId ? 'Tên hồ sơ trẻ' : 'Tên hồ sơ trẻ mới'}
               />
               <div style={{ display: 'flex', gap: 8 }}>
                 <select
@@ -177,9 +212,10 @@ export function ChildrenDevicesPage({
                   aria-label="Múi giờ IANA"
                 />
               </div>
-              <button type="submit" className="btn btn-primary">
-                Tạo hồ sơ trẻ
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                {editingId ? 'Lưu hồ sơ' : 'Tạo hồ sơ trẻ'}
               </button>
+              {editingId && <button type="button" className="btn" disabled={saving} onClick={() => editProfile()}>Hủy sửa</button>}
             </form>
           )}
         </section>
@@ -201,7 +237,7 @@ export function ChildrenDevicesPage({
                 placeholder="Tên máy tính (vd: PC-Phong-hoc)"
                 aria-label="Tên thiết bị cần ghép"
               />
-              <button type="submit" className="btn btn-primary">
+              <button type="submit" className="btn btn-primary" disabled={!selectedChildId}>
                 Tạo mã ghép
               </button>
             </form>

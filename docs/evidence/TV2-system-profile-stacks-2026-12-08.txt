@@ -1,0 +1,2278 @@
+PROFILE {"started_at": "2026-12-08T11:17:40.000145+00:00", "scope": "Owned lab service/helper/backend; Python frames only, no locals"}
+
+STATUS {"elapsed": 0.03555449999839766, "observed_at": "2026-12-08T11:17:40.024002+00:00", "status_snapshot_age_seconds": 0.0057849884033203125, "connectivity": "degraded", "source": "missing_helper", "authorized": false, "service_pid": 7468, "session_id": null, "helper_pid": 0, "service_session_id": 0, "locked": true, "session_active": false, "telemetry_age_ms": null, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10908, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3492, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 1788 (idle): "Thread-1619 (process_request_thread)"
+    DNSRecord.send (dns.py:394)
+    _send_upstream (agent\dns\proxy.py:105)
+    DNSProxy.__init__.<locals>.<lambda> (agent\dns\proxy.py:153)
+    DNSProxy._forward (agent\dns\proxy.py:259)
+    DNSProxy.handle_wire (agent\dns\proxy.py:250)
+    _UDPHandler.handle (agent\dns\proxy.py:307)
+    BaseRequestHandler.__init__ (socketserver.py:766)
+    __init__ (__init__)
+    BaseServer.finish_request (socketserver.py:362)
+    ThreadingMixIn.process_request_thread (socketserver.py:697)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 6424 (idle): "Thread-1620 (process_request_thread)"
+    DNSRecord.send (dns.py:394)
+    _send_upstream (agent\dns\proxy.py:105)
+    DNSProxy.__init__.<locals>.<lambda> (agent\dns\proxy.py:153)
+    DNSProxy._forward (agent\dns\proxy.py:259)
+    DNSProxy.handle_wire (agent\dns\proxy.py:250)
+    _UDPHandler.handle (agent\dns\proxy.py:307)
+    BaseRequestHandler.__init__ (socketserver.py:766)
+    __init__ (__init__)
+    BaseServer.finish_request (socketserver.py:362)
+    ThreadingMixIn.process_request_thread (socketserver.py:697)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 492 (idle): "Thread-1621 (process_request_thread)"
+    DNSRecord.send (dns.py:394)
+    _send_upstream (agent\dns\proxy.py:105)
+    DNSProxy.__init__.<locals>.<lambda> (agent\dns\proxy.py:153)
+    DNSProxy._forward (agent\dns\proxy.py:259)
+    DNSProxy.handle_wire (agent\dns\proxy.py:250)
+    _UDPHandler.handle (agent\dns\proxy.py:307)
+    BaseRequestHandler.__init__ (socketserver.py:766)
+    __init__ (__init__)
+    BaseServer.finish_request (socketserver.py:362)
+    ThreadingMixIn.process_request_thread (socketserver.py:697)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11468 (idle): "Thread-1622 (process_request_thread)"
+    DNSRecord.send (dns.py:394)
+    _send_upstream (agent\dns\proxy.py:105)
+    DNSProxy.__init__.<locals>.<lambda> (agent\dns\proxy.py:153)
+    DNSProxy._forward (agent\dns\proxy.py:259)
+    DNSProxy.handle_wire (agent\dns\proxy.py:250)
+    _UDPHandler.handle (agent\dns\proxy.py:307)
+    BaseRequestHandler.__init__ (socketserver.py:766)
+    __init__ (__init__)
+    BaseServer.finish_request (socketserver.py:362)
+    ThreadingMixIn.process_request_thread (socketserver.py:697)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 2972 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+STATUS {"elapsed": 37.779465899999195, "observed_at": "2026-12-08T11:18:09.370250+00:00", "status_snapshot_age_seconds": 0.11992359161376953, "connectivity": "offline", "source": "measured", "authorized": false, "service_pid": 7468, "session_id": 2, "helper_pid": 11624, "service_session_id": 0, "locked": false, "session_active": true, "telemetry_age_ms": 0, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10900, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3500, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE helper_pid
+Process 11624: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" helper
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 5188 (idle): "MainThread"
+    _run (helper.py:212)
+    main (helper.py:228)
+    main (cli.py:26)
+    <module> (cli.py:79)
+Thread 4216 (idle): "ogk-session-state"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SessionStateProbe.run (session_events.py:125)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 2972 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+STATUS {"elapsed": 69.20249709999916, "observed_at": "2026-12-08T11:18:43.338031+00:00", "status_snapshot_age_seconds": 0.5188906192779541, "connectivity": "offline", "source": "measured", "authorized": false, "service_pid": 7468, "session_id": 2, "helper_pid": 11624, "service_session_id": 0, "locked": false, "session_active": true, "telemetry_age_ms": 0, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10866, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3534, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE helper_pid
+Process 11624: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" helper
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 5188 (idle): "MainThread"
+    _run (helper.py:212)
+    main (helper.py:228)
+    main (cli.py:26)
+    <module> (cli.py:79)
+Thread 4216 (idle): "ogk-session-state"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SessionStateProbe.run (session_events.py:125)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9076 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+STATUS {"elapsed": 100.30235869999888, "observed_at": "2026-12-08T11:19:26.853732+00:00", "status_snapshot_age_seconds": 0.3049161434173584, "connectivity": "offline", "source": "measured", "authorized": false, "service_pid": 7468, "session_id": 2, "helper_pid": 11624, "service_session_id": 0, "locked": false, "session_active": true, "telemetry_age_ms": 1, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10823, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3577, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 5552 (idle): "Thread-1659 (process_request_thread)"
+    DNSRecord.send (dns.py:394)
+    _send_upstream (agent\dns\proxy.py:105)
+    DNSProxy.__init__.<locals>.<lambda> (agent\dns\proxy.py:153)
+    DNSProxy._forward (agent\dns\proxy.py:259)
+    DNSProxy.handle_wire (agent\dns\proxy.py:250)
+    _UDPHandler.handle (agent\dns\proxy.py:307)
+    BaseRequestHandler.__init__ (socketserver.py:766)
+    __init__ (__init__)
+    BaseServer.finish_request (socketserver.py:362)
+    ThreadingMixIn.process_request_thread (socketserver.py:697)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 2276 (idle): "Thread-1660 (process_request_thread)"
+    DNSRecord.send (dns.py:394)
+    _send_upstream (agent\dns\proxy.py:105)
+    DNSProxy.__init__.<locals>.<lambda> (agent\dns\proxy.py:153)
+    DNSProxy._forward (agent\dns\proxy.py:259)
+    DNSProxy.handle_wire (agent\dns\proxy.py:250)
+    _UDPHandler.handle (agent\dns\proxy.py:307)
+    BaseRequestHandler.__init__ (socketserver.py:766)
+    __init__ (__init__)
+    BaseServer.finish_request (socketserver.py:362)
+    ThreadingMixIn.process_request_thread (socketserver.py:697)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE helper_pid
+Process 11624: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" helper
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 5188 (idle): "MainThread"
+    _run (helper.py:212)
+    main (helper.py:228)
+    main (cli.py:26)
+    <module> (cli.py:79)
+Thread 4216 (idle): "ogk-session-state"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SessionStateProbe.run (session_events.py:125)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9076 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+STATUS {"elapsed": 130.89368869999453, "observed_at": "2026-12-08T11:20:02.704784+00:00", "status_snapshot_age_seconds": 0.6777679920196533, "connectivity": "offline", "source": "measured", "authorized": false, "service_pid": 7468, "session_id": 2, "helper_pid": 11624, "service_session_id": 0, "locked": false, "session_active": true, "telemetry_age_ms": 0, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10787, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3613, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE helper_pid
+Process 11624: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" helper
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 5188 (idle): "MainThread"
+    _run (helper.py:212)
+    main (helper.py:228)
+    main (cli.py:26)
+    <module> (cli.py:79)
+Thread 4216 (idle): "ogk-session-state"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SessionStateProbe.run (session_events.py:125)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9076 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+STATUS {"elapsed": 162.04388719999406, "observed_at": "2026-12-08T11:20:29.094097+00:00", "status_snapshot_age_seconds": 0.43413686752319336, "connectivity": "offline", "source": "measured", "authorized": false, "service_pid": 7468, "session_id": 2, "helper_pid": 11624, "service_session_id": 0, "locked": false, "session_active": true, "telemetry_age_ms": 0, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10760, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3640, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE helper_pid
+Process 11624: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" helper
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 5188 (idle): "MainThread"
+    _run (helper.py:212)
+    main (helper.py:228)
+    main (cli.py:26)
+    <module> (cli.py:79)
+Thread 4216 (idle): "ogk-session-state"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SessionStateProbe.run (session_events.py:125)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9076 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+STATUS {"elapsed": 196.9349774999937, "observed_at": "2026-12-08T11:20:57.258443+00:00", "status_snapshot_age_seconds": 4.736086130142212, "connectivity": "offline", "source": "measured", "authorized": false, "service_pid": 7468, "session_id": 2, "helper_pid": 11624, "service_session_id": 0, "locked": false, "session_active": true, "telemetry_age_ms": 16, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10745, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3655, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE helper_pid
+Error: Failed to open process - check if it is running.
+
+Caused by:
+    0: The parameter is incorrect. (os error 87)
+    1: The parameter is incorrect. (os error 87)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9076 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+STATUS {"elapsed": 228.6306642999989, "observed_at": "2026-12-08T11:21:21.774525+00:00", "status_snapshot_age_seconds": 0.3114781379699707, "connectivity": "offline", "source": "measured", "authorized": false, "service_pid": 7468, "session_id": 2, "helper_pid": 800, "service_session_id": 0, "locked": false, "session_active": true, "telemetry_age_ms": 0, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10719, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3681, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE helper_pid
+Process 800: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" helper
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 6320 (idle): "MainThread"
+    _run (helper.py:212)
+    main (helper.py:228)
+    main (cli.py:26)
+    <module> (cli.py:79)
+Thread 10340 (idle): "ogk-session-state"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SessionStateProbe.run (session_events.py:125)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9076 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+STATUS {"elapsed": 244.9176215999978, "observed_at": "2026-12-08T11:21:36.970037+00:00", "status_snapshot_age_seconds": 5.257806301116943, "connectivity": "offline", "source": "measured", "authorized": false, "service_pid": 7468, "session_id": 2, "helper_pid": 800, "service_session_id": 0, "locked": false, "session_active": true, "telemetry_age_ms": 0, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10717, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3683, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE helper_pid
+Process 800: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" helper
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 6320 (idle): "MainThread"
+    _run (helper.py:212)
+    main (helper.py:228)
+    main (cli.py:26)
+    <module> (cli.py:79)
+Thread 10340 (idle): "ogk-session-state"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SessionStateProbe.run (session_events.py:125)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9076 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+STATUS {"elapsed": 275.5017955000003, "observed_at": "2026-12-08T11:22:12.037048+00:00", "status_snapshot_age_seconds": 0.850409746170044, "connectivity": "offline", "source": "measured", "authorized": false, "service_pid": 7468, "session_id": 2, "helper_pid": 800, "service_session_id": 0, "locked": false, "session_active": true, "telemetry_age_ms": 0, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10677, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3723, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE helper_pid
+Process 800: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" helper
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 6320 (idle): "MainThread"
+    _run (helper.py:212)
+    main (helper.py:228)
+    main (cli.py:26)
+    <module> (cli.py:79)
+Thread 10340 (idle): "ogk-session-state"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SessionStateProbe.run (session_events.py:125)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9076 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+STATUS {"elapsed": 295.9528599999976, "observed_at": "2026-12-08T11:22:38.850958+00:00", "status_snapshot_age_seconds": 9.964674234390259, "connectivity": "offline", "source": "measured", "authorized": false, "service_pid": 7468, "session_id": 2, "helper_pid": 800, "service_session_id": 0, "locked": false, "session_active": true, "telemetry_age_ms": 1, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10669, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3731, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE helper_pid
+Error: Failed to open process - check if it is running.
+
+Caused by:
+    0: The parameter is incorrect. (os error 87)
+    1: The parameter is incorrect. (os error 87)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9076 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+STATUS {"elapsed": 327.45731039999373, "observed_at": "2026-12-08T11:23:10.648679+00:00", "status_snapshot_age_seconds": 0.7884459495544434, "connectivity": "offline", "source": "measured", "authorized": false, "service_pid": 7468, "session_id": 2, "helper_pid": 7228, "service_session_id": 0, "locked": false, "session_active": true, "telemetry_age_ms": 1, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10639, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3761, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE helper_pid
+Process 7228: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" helper
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 11684 (idle): "MainThread"
+    _run (helper.py:212)
+    main (helper.py:228)
+    main (cli.py:26)
+    <module> (cli.py:79)
+Thread 10560 (idle): "ogk-session-state"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SessionStateProbe.run (session_events.py:125)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9076 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+STATUS {"elapsed": 351.7742825999958, "observed_at": "2026-12-08T11:23:29.234534+00:00", "status_snapshot_age_seconds": 4.478430271148682, "connectivity": "offline", "source": "measured", "authorized": false, "service_pid": 7468, "session_id": 2, "helper_pid": 7228, "service_session_id": 0, "locked": false, "session_active": true, "telemetry_age_ms": 1, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10635, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3765, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE helper_pid
+Process 7228: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" helper
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 11684 (idle): "MainThread"
+    _run (helper.py:212)
+    main (helper.py:228)
+    main (cli.py:26)
+    <module> (cli.py:79)
+Thread 10560 (idle): "ogk-session-state"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SessionStateProbe.run (session_events.py:125)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9076 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 2664 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+STATUS {"elapsed": 400.1094532999996, "observed_at": "2026-12-08T11:23:57.747406+00:00", "status_snapshot_age_seconds": 4.619623184204102, "connectivity": "offline", "source": "measured", "authorized": false, "service_pid": 7468, "session_id": 2, "helper_pid": 7228, "service_session_id": 0, "locked": false, "session_active": true, "telemetry_age_ms": 0, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10618, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3782, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE helper_pid
+Error: Failed to open process - check if it is running.
+
+Caused by:
+    0: The parameter is incorrect. (os error 87)
+    1: The parameter is incorrect. (os error 87)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 2664 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+STATUS {"elapsed": 458.9945846999981, "observed_at": "2026-12-08T11:24:45.643579+00:00", "status_snapshot_age_seconds": 5.044272422790527, "connectivity": "offline", "source": "measured", "authorized": false, "service_pid": 7468, "session_id": 2, "helper_pid": 3520, "service_session_id": 0, "locked": false, "session_active": true, "telemetry_age_ms": 1, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10596, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3804, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE helper_pid
+Process 3520: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" helper
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 2476 (idle): "MainThread"
+    _run (helper.py:212)
+    main (helper.py:228)
+    main (cli.py:26)
+    <module> (cli.py:79)
+Thread 5760 (idle): "ogk-session-state"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SessionStateProbe.run (session_events.py:125)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 2664 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+STATUS {"elapsed": 509.7410662999973, "observed_at": "2026-12-08T11:25:36.323130+00:00", "status_snapshot_age_seconds": 18.358660459518433, "connectivity": "offline", "source": "measured", "authorized": false, "service_pid": 7468, "session_id": 2, "helper_pid": 3520, "service_session_id": 0, "locked": false, "session_active": true, "telemetry_age_ms": 2, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10574, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3826, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE helper_pid
+Error: Failed to open process - check if it is running.
+
+Caused by:
+    0: The parameter is incorrect. (os error 87)
+    1: The parameter is incorrect. (os error 87)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 2664 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+STATUS {"elapsed": 542.3915077999991, "observed_at": "2026-12-08T11:26:05.027175+00:00", "status_snapshot_age_seconds": 4.757118463516235, "connectivity": "offline", "source": "measured", "authorized": false, "service_pid": 7468, "session_id": 2, "helper_pid": 7656, "service_session_id": 0, "locked": false, "session_active": true, "telemetry_age_ms": 0, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10552, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3848, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE helper_pid
+Process 7656: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" helper
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10688 (idle): "MainThread"
+    _run (helper.py:212)
+    main (helper.py:228)
+    main (cli.py:26)
+    <module> (cli.py:79)
+Thread 10824 (idle): "ogk-session-state"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SessionStateProbe.run (session_events.py:125)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 2664 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 6600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+STATUS {"elapsed": 572.7870081999936, "observed_at": "2026-12-08T11:26:26.730142+00:00", "status_snapshot_age_seconds": 0.1571826934814453, "connectivity": "offline", "source": "measured", "authorized": false, "service_pid": 7468, "session_id": 2, "helper_pid": 7656, "service_session_id": 0, "locked": false, "session_active": true, "telemetry_age_ms": 1, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10531, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3869, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE helper_pid
+Process 7656: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" helper
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10688 (idle): "MainThread"
+    _run (helper.py:212)
+    main (helper.py:228)
+    main (cli.py:26)
+    <module> (cli.py:79)
+Thread 10824 (idle): "ogk-session-state"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SessionStateProbe.run (session_events.py:125)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 6600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+STATUS {"elapsed": 607.3297884999993, "observed_at": "2026-12-08T11:26:56.443642+00:00", "status_snapshot_age_seconds": 4.80262017250061, "connectivity": "offline", "source": "measured", "authorized": false, "service_pid": 7468, "session_id": 2, "helper_pid": 7656, "service_session_id": 0, "locked": false, "session_active": true, "telemetry_age_ms": 30, "lock_command": null, "quota_seconds": 14400, "remaining_seconds": 10522, "quota_available": true, "reason_code": "ALLOWED", "grace_remaining_seconds": 0, "manual_lock": false, "rule_owner": "Ph\u1ee5 huynh", "applied_policy_version": 312, "dns_active": true, "measured_active_seconds": 3878, "last_block_reason": "DOMAIN_BLOCKED", "target": "blocked.example.test", "block_sequence": 2}
+
+ROLE service_pid
+Process 7468: "C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe" service
+Python v3.13.17 (C:\Program Files\OpenGuardKidsB05\bin\OpenGuardKids.exe)
+
+Thread 10416 (idle): "MainThread"
+    main (service.py:48)
+    main (cli.py:23)
+    <module> (cli.py:79)
+Thread 7836 (idle): "Dummy-1"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    Runtime.run (runtime.py:264)
+    B05Service.SvcDoRun (service.py:36)
+    ServiceFramework.SvcRun (win32serviceutil.py:1062)
+Thread 1860 (idle): "ogk-pipe"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    PipeServer.run (pipe.py:121)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8468 (idle): "ogk-sync"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.run (agent\sync\worker.py:217)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8160 (idle): "ogk-notify"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.notify (agent\sync\worker.py:103)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9104 (idle): "ogk-commands"
+    Condition.wait (threading.py:363)
+    Event.wait (threading.py:660)
+    SyncWorker.command_loop (agent\sync\worker.py:133)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 9020 (idle): "Thread-2 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 8752 (idle): "Thread-3 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 10576 (idle): "Thread-4 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 11100 (idle): "Thread-5 (serve_forever)"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseServer.serve_forever (socketserver.py:235)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+
+ROLE helper_pid
+Error: Failed to open process - check if it is running.
+
+Caused by:
+    0: The parameter is incorrect. (os error 87)
+    1: The parameter is incorrect. (os error 87)
+
+ROLE lab_backend
+Process 1028: "C:\lab\python\python.exe" C:\lab\tv2-source\scripts\tv2_lab_backend.py
+Python v3.13.17 (C:\lab\python\python.exe)
+
+Thread 2896 (idle): "MainThread"
+    SelectSelector._select (selectors.py:305)
+    SelectSelector.select (selectors.py:314)
+    BaseEventLoop._run_once (base_events.py:2023)
+    BaseEventLoop.run_forever (base_events.py:684)
+    BaseEventLoop.run_until_complete (base_events.py:713)
+    Runner.run (runners.py:119)
+    run (runners.py:196)
+    Server.run (uvicorn\server.py:67)
+    run (uvicorn\main.py:594)
+    serve (tv2_lab_backend.py:100)
+    <module> (tv2_lab_backend.py:117)
+Thread 11200 (idle): "asyncio_0"
+    _worker (thread.py:90)
+    Thread.run (threading.py:995)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 6600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)
+Thread 12212 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:359)
+    Queue.get (queue.py:199)
+    WorkerThread.run (anyio\_backends\_asyncio.py:1113)
+    Thread._bootstrap_inner (threading.py:1044)
+    Thread._bootstrap (threading.py:1015)

@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -41,6 +42,7 @@ class AckRequest(BaseModel):
 
 
 def _uuid(value: str, field: str) -> str:
+    """Chuẩn hóa UUID của command; nếu sai định dạng, trả lỗi 422 kèm tên trường."""
     try:
         return str(uuid.UUID(value))
     except (ValueError, AttributeError) as exc:
@@ -48,25 +50,30 @@ def _uuid(value: str, field: str) -> str:
 
 
 def _utc_iso(value: datetime) -> str:
+    """Chuyển thời điểm command sang chuỗi UTC có hậu tố Z theo định dạng API."""
     if value.tzinfo is not None:
         value = value.astimezone(timezone.utc).replace(tzinfo=None)
     return value.isoformat(timespec="seconds") + "Z"
 
 
 def _db_now(value: datetime) -> datetime:
+    """Đổi thời điểm có múi giờ sang UTC rồi bỏ tzinfo theo quy ước lưu datetime của DB."""
     return value.astimezone(timezone.utc).replace(tzinfo=None) if value.tzinfo is not None else value
 
 
 def _normalize_expires(value: datetime) -> datetime:
+    """Chuẩn hóa thời điểm hết hạn do client gửi trước khi kiểm tra TTL và trạng thái quá hạn."""
     return _db_now(value)
 
 
 def _begin_write(db: Session) -> None:
+    """Bắt đầu giao dịch ghi SQLite để các lần poll, ACK hoặc hết hạn không đua cập nhật."""
     if db.get_bind().dialect.name == "sqlite":
         db.connection().exec_driver_sql("BEGIN IMMEDIATE")
 
 
 def _audit(db: Session, *, actor: str | None, device_id: str, action: str, command_id: str, before: dict | None, after: dict | None, now: datetime) -> None:
+    """Ghi audit tối thiểu cho chuyển trạng thái command mà không lưu payload nhạy cảm."""
     db.add(AuditLog(
         id=str(uuid.uuid4()), actor_user_id=actor, device_id=device_id,
         action=action, resource_type="command", resource_id=command_id,
@@ -77,6 +84,7 @@ def _audit(db: Session, *, actor: str | None, device_id: str, action: str, comma
 
 
 def _validate_payload(command_type: str, payload: dict) -> dict:
+    """Chỉ chấp nhận các trường payload được phép và ràng buộc riêng theo loại command."""
     if command_type in {"LOCK_SESSION", "CLEAR_MANUAL_LOCK"}:
         if payload:
             raise HTTPException(status_code=422, detail="COMMAND_PAYLOAD_INVALID")
@@ -102,8 +110,9 @@ def _validate_payload(command_type: str, payload: dict) -> dict:
     raise HTTPException(status_code=422, detail="COMMAND_TYPE_NOT_ALLOWLISTED")
 
 
-def _command_json(command: Command) -> dict:
-    return {
+def _command_json(command: Command, *, include_result: bool = False) -> dict:
+    """Tạo response command theo contract, chỉ thêm result_code khi endpoint yêu cầu kết quả."""
+    value = {
         "schema_version": 1,
         "command_id": command.id,
         "command_type": command.type,
@@ -112,6 +121,10 @@ def _command_json(command: Command) -> dict:
         "payload": json.loads(command.payload_json),
         "status": command.status,
     }
+    if include_result:
+        result = json.loads(command.result_json) if command.result_json else {}
+        value['result_code'] = result.get('result_code')
+    return value
 
 
 @router.post("/devices/{device_id}/commands", status_code=status.HTTP_201_CREATED)
@@ -122,6 +135,7 @@ def create_command(
     _: None = Depends(require_csrf),
     db: Session = Depends(get_db_session),
 ) -> dict:
+    """Kiểm tra quyền sở hữu, allowlist và expiry rồi tạo command hoặc trả lại bản ghi cùng dedup key."""
     if user.role != "parent":
         raise HTTPException(status_code=403, detail="ROLE_FORBIDDEN")
     device_id = _uuid(device_id, "device_id")
@@ -176,6 +190,7 @@ def list_commands(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db_session),
 ) -> list[dict]:
+    """Liệt kê lịch sử command của device thuộc parent và ghi nhận các lệnh vừa hết hạn."""
     if user.role != "parent":
         raise HTTPException(status_code=403, detail="ROLE_FORBIDDEN")
     device_id = _uuid(device_id, "device_id")
@@ -193,7 +208,7 @@ def list_commands(
             _audit(db, actor=None, device_id=device.id, action="command.expired", command_id=command.id,
                    before=before, after={"status": "expired", "result_code": "COMMAND_EXPIRED"}, now=now)
     db.commit()
-    return [_command_json(command) for command in commands]
+    return [_command_json(command, include_result=True) for command in commands]
 
 
 @router.get("/agent/commands")
@@ -201,6 +216,7 @@ def poll_commands(
     device: Device = Depends(get_current_device),
     db: Session = Depends(get_db_session),
 ) -> dict:
+    """Poll queue cho đúng device, chuyển queued thành delivered và loại lệnh đã quá hạn."""
     _begin_write(db)
     now = utc_now()
     commands = db.query(Command).filter_by(device_id=device.id).all()
@@ -233,6 +249,7 @@ def acknowledge_command(
     device: Device = Depends(get_current_device),
     db: Session = Depends(get_db_session),
 ) -> dict:
+    """Kiểm tra device/command, lưu ACK executed/failed/expired và không cho replay ghi đè kết quả."""
     command_id = _uuid(command_id, "command_id")
     ack_id = _uuid(payload.command_id, "command_id")
     if command_id != ack_id:
@@ -286,22 +303,28 @@ def acknowledge_command(
 
 @router.websocket("/agent/commands/notify")
 async def command_notify(websocket: WebSocket, db: Session = Depends(get_db_session)) -> None:
+    """Xác thực bearer token rồi gửi tín hiệu command.created; queue trong DB vẫn là nguồn bền vững."""
     if "access_token" in websocket.query_params:
         await websocket.close(code=4400)
         return
     authorization = websocket.headers.get("authorization", "")
     scheme, separator, token = authorization.partition(" ")
-    device = (
-        find_active_device_by_access_token(db, token)
-        if separator and scheme.lower() == "bearer"
-        else None
-    )
-    if device is None:
+    def authenticate():
+        """Tìm device theo bearer token rồi đóng session DB trước khi giữ kết nối WebSocket lâu dài."""
+        try:
+            device=find_active_device_by_access_token(db,token) if separator and scheme.lower()=='bearer' else None
+            return device.id if device else None
+        finally:
+            # The notification socket does not need a database connection
+            # during its lifetime. Never pin one or block the event loop here.
+            db.close()
+    device_id=await run_in_threadpool(authenticate)
+    if device_id is None:
         await websocket.close(code=4401)
         return
     await websocket.accept()
     while True:
-        pending = _PENDING_NOTIFICATIONS.setdefault(device.id, set())
+        pending = _PENDING_NOTIFICATIONS.setdefault(device_id, set())
         if pending:
             for command_id in sorted(pending):
                 await websocket.send_json({"type": "command.created", "command_id": command_id})

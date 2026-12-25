@@ -11,6 +11,7 @@ database_url = get_database_url()
 
 
 def create_app_engine(database_url: str) -> Engine:
+    """Tạo SQLAlchemy engine và cài foreign_keys, busy_timeout, WAL cho từng kết nối SQLite."""
     ensure_sqlite_parent(database_url)
     new_engine = create_engine(
         database_url,
@@ -19,6 +20,7 @@ def create_app_engine(database_url: str) -> Engine:
     if new_engine.dialect.name == "sqlite":
         @event.listens_for(new_engine, "connect")
         def configure_sqlite_connection(dbapi_connection, connection_record) -> None:
+            """Thiết lập pragma trên connection mới để ràng buộc khóa ngoại và xử lý tranh chấp ghi nhất quán."""
             cursor = dbapi_connection.cursor()
             cursor.execute("PRAGMA foreign_keys=ON")
             cursor.execute("PRAGMA busy_timeout=5000")
@@ -34,6 +36,7 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expi
 
 
 def get_db_session() -> Iterator[Session]:
+    """Cấp session cho request, commit nếu thành công, rollback khi lỗi và luôn đóng session."""
     session = SessionLocal()
     try:
         yield session
@@ -46,10 +49,12 @@ def get_db_session() -> Iterator[Session]:
 
 
 def get_engine() -> Engine:
+    """Trả về engine dùng chung của ứng dụng để dependency và health check cùng truy cập."""
     return engine
 
 
 def verify_database_pragmas() -> dict[str, str | int]:
+    """Đọc trạng thái pragma trên kết nối thật để endpoint health báo cấu hình SQLite đang hoạt động."""
     with engine.connect() as connection:
         foreign_keys = connection.execute(text("PRAGMA foreign_keys")).scalar_one()
         busy_timeout = connection.execute(text("PRAGMA busy_timeout")).scalar_one()

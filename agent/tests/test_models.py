@@ -25,6 +25,7 @@ def test_reason_codes_match_shared_contract() -> None:
         "DAILY_QUOTA_EXCEEDED",
         "CATEGORY_QUOTA_EXCEEDED",
         "UNMANAGED",
+        "CLOCK_SUSPECT",
     ]
 
 

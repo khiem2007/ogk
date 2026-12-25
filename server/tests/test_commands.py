@@ -80,6 +80,7 @@ def test_create_poll_ack_replay(command_api: tuple[TestClient, sessionmaker[Sess
     polled = client.get("/api/v1/agent/commands", headers=agent_headers())
     assert polled.status_code == 200
     assert [item["command_id"] for item in polled.json()["commands"]] == [command_id]
+    assert client.get("/api/v1/devices").json()[0]["manual_lock"] is False
 
     ack = client.post(
         f"/api/v1/agent/commands/{command_id}/ack",
@@ -88,6 +89,7 @@ def test_create_poll_ack_replay(command_api: tuple[TestClient, sessionmaker[Sess
     )
     assert ack.status_code == 200
     assert ack.json()["status"] == "executed"
+    assert client.get("/api/v1/devices").json()[0]["manual_lock"] is True
 
     replay_ack = client.post(
         f"/api/v1/agent/commands/{command_id}/ack",
@@ -103,6 +105,25 @@ def test_create_poll_ack_replay(command_api: tuple[TestClient, sessionmaker[Sess
     assert command.status == "executed"
     assert db.query(AuditLog).filter_by(resource_type="command", resource_id=command_id).count() >= 3
     db.close()
+
+
+def test_parent_sees_disconnect_result_without_changing_agent_envelope(command_api):
+    client,_,csrf=command_api
+    created=client.post(f'/api/v1/devices/{DEVICE_ID}/commands',headers=csrf,json={
+        'command_type':'LOCK_SESSION','expires_at':(utc_now()+timedelta(minutes=1)).isoformat()+'Z','payload':{}})
+    assert created.status_code==201
+    identifier=created.json()['command_id']
+    assert 'result_code' not in created.json()
+    parent_before=client.get(f'/api/v1/devices/{DEVICE_ID}/commands').json()
+    assert next(item for item in parent_before if item['command_id']==identifier)['result_code'] is None
+    pending=client.get('/api/v1/agent/commands',headers=agent_headers()).json()['commands'][0]
+    assert set(pending)=={'schema_version','command_id','command_type','issued_at','expires_at','payload','status'}
+    ack=client.post(f'/api/v1/agent/commands/{identifier}/ack',headers=agent_headers(),json={
+        'schema_version':1,'command_id':identifier,'status':'executed','observed_at':utc_now().isoformat()+'Z',
+        'result_code':'SESSION_DISCONNECTED'})
+    assert ack.status_code==200
+    parent=client.get(f'/api/v1/devices/{DEVICE_ID}/commands').json()
+    assert next(item for item in parent if item['command_id']==identifier)['result_code']=='SESSION_DISCONNECTED'
 
 
 def test_allowlist_payload_expiry_and_owner(command_api: tuple[TestClient, sessionmaker[Session], dict[str, str]]) -> None:

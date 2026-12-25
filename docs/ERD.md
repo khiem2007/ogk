@@ -1,7 +1,7 @@
 # ERD và data dictionary — OpenGuard Kids
 
 **Mã công việc:** TV1-A01  
-**Trạng thái:** logical model ban đầu; server ORM/migration đang được triển khai theo A02–A04.
+**Phạm vi:** mô hình dữ liệu chung cho Backend và phần lưu cục bộ của Agent. Server đã có ORM/migration; Dashboard sử dụng dữ liệu qua API. Đối chiếu schema thực thi trong `server/app/models/` và `server/migrations/versions/`, cùng [tiến độ](PROGRESS.md).
 
 ## Quan hệ
 

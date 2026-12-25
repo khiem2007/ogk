@@ -1,5 +1,7 @@
 # Deployment
 
+This guide covers the Backend and Dashboard deployment, with the Windows Agent installed separately on the supervised PC. Start with the [whole-system deployment and acceptance guide](../agent/windows/DEPLOYMENT.md) for lab accounts, HTTPS, enrollment, Tray, DNS and stability checks. The Dockerfile builds Dashboard in API mode and copies `dashboard/dist` into the server image. FastAPI serves the UI at `/`; Nginx forwards UI, API and WebSocket traffic to the same backend. Rebuild the image after frontend changes. Static serving has automated HTTP coverage; the updated Compose image still needs a real deployment check.
+
 Compose runs one FastAPI worker with SQLite on a persistent volume behind Nginx. The app port is internal to the Compose network; only HTTPS port 443 is published. Nginx accepts TLS 1.2 and TLS 1.3. The mounted certificate must include the hostname used by agents.
 
 ## Configure and start

@@ -23,7 +23,8 @@
             "type": "string",
             "enum": [
                 "time_extension",
-                "app_exception"
+                "app_exception",
+                "false_positive"
             ]
         },
         "created_at": {
@@ -100,6 +101,26 @@
                                 "minimum": 60,
                                 "maximum": 14400
                             }
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "if": {
+                "properties": {
+                    "request_type": {"const": "false_positive"}
+                },
+                "required": ["request_type"]
+            },
+            "then": {
+                "properties": {
+                    "payload": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["domain"],
+                        "properties": {
+                            "domain": {"type": "string", "minLength": 1, "maxLength": 255}
                         }
                     }
                 }

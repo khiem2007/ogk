@@ -54,7 +54,7 @@ export function LoginPage({
         <div className="alert alert-info">
           <strong>Nguồn dữ liệu:</strong>{' '}
           {mode === 'demo'
-            ? 'Chế độ Demo / Fixture (dữ liệu mô phỏng trong trình duyệt; TV1 chưa mở API A03–A10).'
+            ? 'Chế độ Demo / Fixture (dữ liệu mô phỏng cục bộ trong trình duyệt; chuyển sang API Server thật để kết nối /api/v1).'
             : 'Chế độ API Server thật (/api/v1, cookie HttpOnly + CSRF).'}
           <div style={{ marginTop: 8 }}>
             <button

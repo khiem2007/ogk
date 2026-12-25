@@ -13,10 +13,12 @@ RuleDecisionKind = Literal["allow", "restrict", "block"]
 
 
 def _is_rule_mode(value: object) -> TypeGuard[RuleMode]:
+    """Kiểm tra chế độ policy tên miền có phải blocklist hoặc allowlist hợp lệ."""
     return isinstance(value, str) and value in {"blocklist", "allowlist"}
 
 
 def _is_rule_decision(value: object) -> TypeGuard[RuleDecisionKind]:
+    """Kiểm tra quyết định của rule danh mục có thuộc allow, restrict hoặc block."""
     return isinstance(value, str) and value in {"allow", "restrict", "block"}
 
 
@@ -27,6 +29,7 @@ class ScheduleSlot:
     end: time
 
     def __post_init__(self) -> None:
+        """Đảm bảo thứ hợp lệ và khung giờ hạn chế có điểm bắt đầu trước điểm kết thúc."""
         if not 0 <= self.day_of_week <= 6:
             raise ValueError("day_of_week must be between 0 and 6")
         if self.start >= self.end:
@@ -34,6 +37,7 @@ class ScheduleSlot:
 
     @classmethod
     def from_mapping(cls, value: object) -> ScheduleSlot:
+        """Đọc thứ và hai mốc giờ từ mapping, rồi báo lỗi nếu dữ liệu lịch không hợp lệ."""
         if not isinstance(value, Mapping):
             raise ValueError("schedule slot must be an object")
         day = value.get("day_of_week")
@@ -49,6 +53,7 @@ class ScheduleSlot:
             raise ValueError("restricted schedule contains an invalid time") from error
 
     def includes(self, local_time: datetime) -> bool:
+        """Kiểm tra thời điểm địa phương có nằm trong khung nửa mở [start, end) của đúng thứ."""
         return local_time.weekday() == self.day_of_week and self.start <= local_time.time() < self.end
 
 
@@ -59,6 +64,7 @@ class CategoryRule:
     domains: tuple[str, ...]
 
     def __post_init__(self) -> None:
+        """Kiểm tra danh mục/quyết định và chuẩn hóa domain; rule phải có ít nhất một domain."""
         if self.category not in WEB_CATEGORIES:
             raise ValueError(f"unknown web category: {self.category}")
         if not _is_rule_decision(self.decision):
@@ -70,6 +76,7 @@ class CategoryRule:
 
     @classmethod
     def from_mapping(cls, value: object) -> CategoryRule:
+        """Tạo rule danh mục từ mapping và từ chối domain hoặc kiểu dữ liệu không hợp lệ."""
         if not isinstance(value, Mapping):
             raise ValueError("category rule must be an object")
         category = value.get("category")
@@ -95,6 +102,7 @@ class DomainPolicy:
     safesearch_enabled: bool = False
 
     def __post_init__(self) -> None:
+        """Kiểm tra chế độ lọc, chuẩn hóa danh sách domain và xác thực múi giờ IANA."""
         if not _is_rule_mode(self.mode):
             raise ValueError(f"unknown domain policy mode: {self.mode}")
         if not isinstance(self.safesearch_enabled, bool):
@@ -117,6 +125,7 @@ class DomainPolicy:
     def from_mapping(
         cls, domains: Mapping[str, object], timezone_name: str = "Asia/Ho_Chi_Minh"
     ) -> DomainPolicy:
+        """Chuyển phần domains của policy đã ký thành các rule và lịch có kiểu rõ ràng."""
         mode = domains.get("mode")
         if not _is_rule_mode(mode):
             raise ValueError("domain policy mode must be blocklist or allowlist")
@@ -163,15 +172,18 @@ class DomainDecision:
 
 class DomainRuleEvaluator:
     def __init__(self, catalog: Sequence[DomainCatalogEntry] | None = None) -> None:
+        """Tạo bảng tra domain từ catalog được truyền vào hoặc catalog chuẩn đi kèm Agent."""
         entries = load_catalog() if catalog is None else catalog
         self._catalog = {entry.domain: entry for entry in entries}
 
     @staticmethod
     def _matches(domain: str, rules: Sequence[str]) -> bool:
+        """Kiểm tra truy vấn có khớp domain chính xác hoặc domain con theo ranh giới nhãn."""
         return any(domain_matches(domain, rule) for rule in rules)
 
     @staticmethod
     def _scheduled(policy: DomainPolicy, at: datetime) -> bool:
+        """Đổi thời điểm có múi giờ sang múi giờ policy rồi kiểm tra các slot hạn chế."""
         if at.tzinfo is None or at.utcoffset() is None:
             raise ValueError("evaluation time must be timezone-aware")
         local_time = at.astimezone(ZoneInfo(policy.timezone_name))
@@ -183,6 +195,7 @@ class DomainRuleEvaluator:
         policy: DomainPolicy | None,
         at: datetime | None = None,
     ) -> DomainDecision:
+        """Áp dụng thứ tự ưu tiên protected, hard block, allow tường minh, rule danh mục và mode."""
         normalized = normalize_domain(domain)
         if policy is None:
             return DomainDecision(True, "UNMANAGED")
@@ -235,6 +248,7 @@ class DomainRuleEvaluator:
     def _decision_for(
         decision: str, policy: DomainPolicy, scheduled: bool, category: str
     ) -> DomainDecision:
+        """Tạo quyết định cuối cùng từ loại rule, chế độ allowlist và trạng thái lịch."""
         if decision == "block":
             return DomainDecision(False, "CATEGORY_BLOCK", category)
         if decision == "restrict":

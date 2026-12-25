@@ -7,6 +7,7 @@ from server.app.models.entities import Device, DeviceAuthCredential
 
 
 def find_active_device_by_access_token(db: Session, token: str) -> Device | None:
+    """Tìm device có hash bearer token khớp và credential/device chưa bị thu hồi hoặc hết hạn."""
     if not token:
         return None
     return (
@@ -26,6 +27,7 @@ def get_current_device(
     request: Request,
     db: Session = Depends(get_db_session),
 ) -> Device:
+    """Xác thực header Bearer rồi suy ra danh tính device từ database, không nhận device ID từ payload."""
     authorization = request.headers.get("Authorization", "")
     scheme, separator, token = authorization.partition(" ")
     if not separator or scheme.lower() != "bearer" or not token:

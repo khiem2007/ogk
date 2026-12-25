@@ -18,6 +18,7 @@ from server.app.auth.security import (
 )
 from server.app.db.session import get_db_session
 from server.app.models.entities import AuthSession, Child, LoginAttempt, User
+from server.app.api.children import child_summary
 
 
 router = APIRouter()
@@ -41,9 +42,12 @@ class ChildResponse(BaseModel):
     display_name: str
     age_band: str | None = None
     timezone: str
+    consent_acknowledged_at: str | None = None
+    explanation_version: str = '1.0'
 
 
 def _client_ip(request: Request) -> str:
+    """Lấy IP client từ proxy đã tin cậy hoặc kết nối trực tiếp để áp dụng giới hạn đăng nhập."""
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
         return forwarded.split(",", 1)[0].strip()[:45]
@@ -52,6 +56,7 @@ def _client_ip(request: Request) -> str:
 
 @router.post("/login", status_code=status.HTTP_200_OK)
 def login(payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db_session)) -> MeResponse:
+    """Xác thực email/mật khẩu, ghi session vào DB rồi mới phát cookie phiên và CSRF cho trình duyệt."""
     email = payload.email.strip().lower()
     ip_address = _client_ip(request)
 
@@ -101,6 +106,9 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
         created_at=now,
     )
     db.add(auth_session)
+    # A real HTTP client can send its next request before the dependency
+    # finalizer runs. Never issue a cookie for an uncommitted session.
+    db.commit()
 
     secure_cookie = os.getenv("OGK_ENV", "development").lower() in {"production", "prod"}
     response.set_cookie(
@@ -132,6 +140,7 @@ def logout(
     db: Session = Depends(get_db_session),
     _: None = Depends(require_csrf),
 ) -> Response:
+    """Thu hồi session hiện tại phía server và xóa cả cookie phiên lẫn cookie CSRF trên trình duyệt."""
     session_id = request.cookies.get("ogk_session")
     auth_session = db.query(AuthSession).filter(AuthSession.id == session_id).first()
     if auth_session:
@@ -143,6 +152,7 @@ def logout(
 
 @router.get("/me", response_model=MeResponse)
 def me(user: User = Depends(get_current_user)) -> MeResponse:
+    """Trả ID, email, role và child gắn với tài khoản hiện đăng nhập, không trả thông tin bí mật."""
     return MeResponse(id=user.id, email=user.email, role=user.role, child_id=user.child_id)
 
 
@@ -151,6 +161,7 @@ def list_children(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db_session),
 ) -> list[ChildResponse]:
+    """Liệt kê hồ sơ trẻ theo quyền: parent trong gia đình mình, child-view của chính trẻ, admin theo phạm vi quản trị."""
     if user.role == "child-view":
         if user.child_id is None:
             return []
@@ -160,6 +171,6 @@ def list_children(
     else:
         children = db.query(Child).filter(Child.owner_id == user.id).all()
     return [
-        ChildResponse(id=item.id, display_name=item.display_name, age_band=item.age_band, timezone=item.timezone)
+        ChildResponse(**child_summary(db, item))
         for item in children
     ]

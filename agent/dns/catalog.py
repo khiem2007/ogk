@@ -35,14 +35,17 @@ class DomainCatalogEntry:
 
 
 def _is_web_category(value: object) -> TypeGuard[WebCategory]:
+    """Kiểm tra giá trị có thuộc một trong sáu danh mục web của catalog hay không."""
     return isinstance(value, str) and value in WEB_CATEGORIES
 
 
 def _is_catalog_decision(value: object) -> TypeGuard[CatalogDecision]:
+    """Kiểm tra quyết định mặc định có phải allow, restrict hoặc block hay không."""
     return isinstance(value, str) and value in CATALOG_DECISIONS
 
 
 def _entry_from_mapping(value: object) -> DomainCatalogEntry:
+    """Kiểm tra các trường bắt buộc rồi chuyển một mục JSON thành đối tượng catalog có kiểu."""
     if not isinstance(value, dict):
         raise ValueError("catalog entry must be an object")
 
@@ -76,6 +79,7 @@ def _entry_from_mapping(value: object) -> DomainCatalogEntry:
 
 @lru_cache(maxsize=1)
 def load_catalog() -> tuple[DomainCatalogEntry, ...]:
+    """Đọc catalog dùng chung, kiểm tra schema, domain duy nhất, provenance và đủ sáu danh mục."""
     try:
         data = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:

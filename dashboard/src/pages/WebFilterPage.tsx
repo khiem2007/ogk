@@ -45,6 +45,8 @@ export function WebFilterPage({
       setDraft(structuredClone(snapshot.policy));
       setBaseVersion(snapshot.policy_version);
       setMessage(null);
+    } else {
+      setDraft(null);
     }
   }, [snapshot]);
 
@@ -71,9 +73,10 @@ export function WebFilterPage({
 
   function setCategoryDecision(category: WebCategory, decision: RuleDecision) {
     if (!draft) return;
-    const updatedRules = draft.domains.category_rules.map((rule) =>
-      rule.category === category ? { ...rule, decision } : rule,
-    );
+    const updatedRules = [
+      ...draft.domains.category_rules.filter((rule) => rule.category !== category),
+      { category, decision, domains: DOMAIN_CATALOG.filter((entry) => entry.category === category).map((entry) => entry.domain) },
+    ];
     setDraft({
       ...draft,
       domains: {
@@ -192,8 +195,8 @@ export function WebFilterPage({
               <tbody>
                 {(Object.keys(WEB_CATEGORY_META) as WebCategory[]).map((cat) => {
                   const rule = draft.domains.category_rules.find((r) => r.category === cat);
-                  const decision: RuleDecision =
-                    rule?.decision ?? WEB_CATEGORY_META[cat].default6To11;
+                  const decision = rule?.decision;
+                  const saved = snapshot.policy.domains.category_rules.find((r) => r.category === cat);
                   return (
                     <tr key={cat}>
                       <td>
@@ -201,6 +204,8 @@ export function WebFilterPage({
                         <div className="metric-sub">{WEB_CATEGORY_META[cat].description}</div>
                       </td>
                       <td>
+                        {!rule && <div className="metric-sub">Chưa lưu quy tắc nhóm; đang theo chế độ {draft.domains.mode}.</div>}
+                        {rule && saved?.decision !== decision && <div className="metric-sub">Thay đổi chưa lưu</div>}
                         <div style={{ display: 'flex', gap: 4 }}>
                           {(['block', 'restrict', 'allow'] as RuleDecision[]).map((choice) => (
                             <button

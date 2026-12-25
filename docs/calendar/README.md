@@ -1,5 +1,7 @@
 # Lịch dự án 5 tuần để gửi nhóm
 
+Các file dưới đây lưu lịch kế hoạch ban đầu cho cả ba thành viên. Các đợt triển khai và kiểm thử sau hạn kế hoạch được theo dõi trong [tiến độ](../PROGRESS.md); lịch không xác nhận công việc đã hoàn thành.
+
 Lịch đã chốt **26/10/2026–29/11/2026**, ngày địa phương UTC+7. Hạn cuối là hết ngày
 **Chủ nhật 29/11/2026**. Chi tiết công việc và kiến thức tại [PHAN_CONG.md](../PHAN_CONG.md).
 

@@ -24,11 +24,13 @@ from server.app.models.entities import AuditLog, Child, Device, Policy
 
 class PolicyVersionConflict(Exception):
     def __init__(self, current_version: int) -> None:
+        """Lưu version policy hiện tại để route trả conflict kèm trạng thái server mới nhất."""
         self.current_version = current_version
         super().__init__("policy version does not match expected version")
 
 
 def load_signing_material() -> tuple[str, bytes]:
+    """Đọc key ID và private key từ environment, xác thực ID rồi giải mã seed Ed25519."""
     key_id = os.getenv("OGK_POLICY_SIGNING_KEY_ID", "").strip()
     encoded_key = os.getenv("OGK_POLICY_SIGNING_PRIVATE_KEY", "")
     if not key_id or not encoded_key:
@@ -38,6 +40,7 @@ def load_signing_material() -> tuple[str, bytes]:
 
 
 def get_owned_device(db: Session, *, device_id: str, owner_id: str) -> Device | None:
+    """Tra device qua quan hệ child.owner_id để chỉ trả thiết bị thuộc parent được chỉ định."""
     return (
         db.query(Device)
         .join(Child, Child.id == Device.child_id)
@@ -47,6 +50,7 @@ def get_owned_device(db: Session, *, device_id: str, owner_id: str) -> Device | 
 
 
 def get_current_policy(db: Session, *, device_id: str) -> Policy | None:
+    """Lấy snapshot policy có version cao nhất của device mà không sửa các version lịch sử."""
     return db.execute(
         select(Policy)
         .where(Policy.device_id == device_id)
@@ -64,8 +68,10 @@ def create_policy_snapshot(
     policy: dict[str, Any],
     key_id: str,
     private_key: bytes,
+    acquire_write_lock: bool = True,
 ) -> dict[str, Any]:
-    if db.get_bind().dialect.name == "sqlite":
+    """Khóa ghi nếu cần, so version kỳ vọng, validate/ký snapshot mới và thêm policy cùng audit vào transaction."""
+    if acquire_write_lock and db.get_bind().dialect.name == "sqlite":
         db.connection().exec_driver_sql("BEGIN IMMEDIATE")
 
     locked_device = db.execute(
@@ -132,7 +138,18 @@ def create_policy_snapshot(
     return signed_snapshot
 
 
+def initial_policy(timezone_name: str) -> dict[str, Any]:
+    """Neutral starting policy. Parents explicitly choose restrictive rules."""
+    return {
+        "timezone": timezone_name, "idle_threshold_seconds": 300, "manual_lock": False,
+        "schedule": [], "quotas": {"total_daily_seconds": 86400, "category_daily_seconds": {}},
+        "apps": [], "domains": {"mode": "blocklist", "hard_block": [], "explicit_allow": [],
+                                  "restricted_schedule": [], "category_rules": [], "safesearch_enabled": False},
+    }
+
+
 def parse_policy_document(document_json: str) -> dict[str, Any]:
+    """Giải mã JSON policy đã lưu và từ chối giá trị gốc không phải object."""
     value = json.loads(document_json)
     if not isinstance(value, dict):
         raise ValueError("stored policy snapshot must be an object")
@@ -140,4 +157,5 @@ def parse_policy_document(document_json: str) -> dict[str, Any]:
 
 
 def _rfc3339(value: datetime) -> str:
+    """Định dạng datetime naive UTC thành timestamp RFC 3339 với hậu tố Z."""
     return value.isoformat(timespec="seconds") + "Z"

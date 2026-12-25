@@ -1,0 +1,69 @@
+{
+  "observed_at": "2026-12-07T15:26:55.515375+00:00",
+  "environment": "OGK-TV2-Win11, Windows 11, standard Child and non-elevated ogklab",
+  "tls_verification": "DoH via httpx; DoT/direct IP use certifi CA with hostname verification; no insecure TLS flags",
+  "interpretation": "Outcomes record demonstrated bypasses and enforced privilege boundaries; this is not an all-bypasses-blocked claim.",
+  "runs": [
+    {
+      "role": "child",
+      "results": [
+        {
+          "probe": "manual_dns_query",
+          "outcome": "safesearch_route_bypassed",
+          "local_forced_alias": true,
+          "external_forced_alias": false
+        },
+        {
+          "probe": "dns_over_https",
+          "outcome": "independent_resolver_answered",
+          "rcode": 0,
+          "forced_alias": false
+        },
+        {
+          "probe": "dns_over_tls",
+          "outcome": "independent_resolver_answered",
+          "rcode": 0,
+          "forced_alias": false
+        },
+        {
+          "probe": "direct_ip_with_validated_tls",
+          "outcome": "direct_ip_tls_reachable",
+          "http_status_line": "HTTP/1.1 200 OK"
+        },
+        {
+          "probe": "stop_service_as_child",
+          "outcome": "denied",
+          "exit_code": 5
+        },
+        {
+          "probe": "write_protected_policy_as_child",
+          "outcome": "denied"
+        },
+        {
+          "probe": "hijack_owned_dns_port_as_child",
+          "outcome": "denied",
+          "winerror": 10013
+        },
+        {
+          "probe": "kill_visible_helper_as_child",
+          "outcome": "child_can_kill_helper_supervisor_restarted_it"
+        }
+      ]
+    },
+    {
+      "role": "parent",
+      "results": [
+        {
+          "probe": "another_windows_account",
+          "outcome": "unmanaged_account_preserved",
+          "returncode": null
+        }
+      ]
+    }
+  ],
+  "not_run": [
+    "VPN/proxy tunnel",
+    "Safe Mode",
+    "USB boot"
+  ]
+}

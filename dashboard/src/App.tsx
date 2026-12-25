@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { createOgkClient, type ApiMode, type OgkClient } from './api/client';
+import { createOgkClient, initialDevicePolicy, OgkApiError, type ApiMode, type OgkClient } from './api/client';
 import { AppsSchedulePage } from './pages/AppsSchedulePage';
 import { ChildrenDevicesPage } from './pages/ChildrenDevicesPage';
 import { CommandsPage } from './pages/CommandsPage';
@@ -65,6 +65,7 @@ export function App() {
   const [commands, setCommands] = useState<CommandItem[]>([]);
   const [reportPeriod, setReportPeriod] = useState<'daily' | 'weekly'>('weekly');
   const [report, setReport] = useState<ReportSummary | null>(null);
+  const [dailyReport, setDailyReport] = useState<ReportSummary | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [deleteStatus, setDeleteStatus] = useState<DeleteAllStatus>({
     status: 'idle',
@@ -74,6 +75,7 @@ export function App() {
     message: 'Chưa có yêu cầu xóa dữ liệu.',
   });
   const [demoNetworkError, setDemoNetworkError] = useState(false);
+  const [creatingPolicy, setCreatingPolicy] = useState(false);
 
   const handleModeChange = (nextMode: ApiMode) => {
     setApiMode(nextMode);
@@ -85,7 +87,14 @@ export function App() {
   };
 
   const loadDeviceScopedData = useCallback(
-    async (activeClient: OgkClient, childId: string, deviceId: string, period: 'daily' | 'weekly') => {
+    async (
+      activeClient: OgkClient,
+      childId: string,
+      deviceId: string,
+      period: 'daily' | 'weekly',
+      role?: UserRole,
+      timezone = 'Asia/Ho_Chi_Minh',
+    ) => {
       const [reqs, audits, del] = await Promise.all([
         activeClient.listRequests(),
         activeClient.listAuditLogs(),
@@ -104,25 +113,49 @@ export function App() {
       setDeleteStatus(del);
 
       if (deviceId) {
-        const [pol, cmds, rep] = await Promise.all([
-          activeClient.getPolicy(deviceId),
-          activeClient.listCommands(deviceId),
-          activeClient.getReport(deviceId, period),
+        const readOnlyChild = role === 'child-view';
+        const policyPromise = activeClient.getPolicy(deviceId).catch((err: unknown) => {
+          if (err instanceof OgkApiError && err.status === 404 && err.code === 'POLICY_NOT_FOUND') {
+            return null;
+          }
+          throw err;
+        });
+        const commandsPromise = readOnlyChild
+          ? Promise.resolve<CommandItem[]>([])
+          : activeClient.listCommands(deviceId);
+        const reportPromise = activeClient.getReport(deviceId, period, timezone);
+        const dailyPromise = period === 'daily' ? reportPromise : activeClient.getReport(deviceId, 'daily', timezone);
+
+        const [pol, cmds, rep, daily] = await Promise.all([
+          policyPromise,
+          commandsPromise,
+          reportPromise,
+          dailyPromise,
         ]);
         setPolicySnapshot(pol);
         setCommands(cmds);
         setReport(rep);
+        setDailyReport(daily);
+
+        // /devices includes executed commands and the version actually applied.
+        // A signed policy alone confirms neither the lock state nor application.
       } else {
         setPolicySnapshot(null);
         setCommands([]);
         setReport(null);
+        setDailyReport(null);
       }
     },
     [],
   );
 
   const refreshAll = useCallback(
-    async (activeClient: OgkClient, preferredChildId?: string, preferredDeviceId?: string) => {
+    async (
+      activeClient: OgkClient,
+      preferredChildId?: string,
+      preferredDeviceId?: string,
+      activeRole?: UserRole,
+    ) => {
       setGlobalError(null);
       try {
         const [kids, devs] = await Promise.all([
@@ -143,12 +176,19 @@ export function App() {
           '';
         setSelectedDeviceId(nextDeviceId);
 
-        await loadDeviceScopedData(activeClient, nextChildId, nextDeviceId, reportPeriod);
+        await loadDeviceScopedData(
+          activeClient,
+          nextChildId,
+          nextDeviceId,
+          reportPeriod,
+          activeRole ?? user?.role,
+          kids.find((kid) => kid.id === nextChildId)?.timezone,
+        );
       } catch (err) {
         setGlobalError(err instanceof Error ? err.message : 'Lỗi tải dữ liệu từ server.');
       }
     },
-    [loadDeviceScopedData, reportPeriod, selectedChildId, selectedDeviceId],
+    [loadDeviceScopedData, reportPeriod, selectedChildId, selectedDeviceId, user?.role],
   );
 
   useEffect(() => {
@@ -160,7 +200,7 @@ export function App() {
         if (!active) return;
         setUser(me);
         if (me) {
-          await refreshAll(client);
+          await refreshAll(client, undefined, undefined, me.role);
         }
       } catch (err) {
         if (!active) return;
@@ -196,7 +236,7 @@ export function App() {
     setSelectedDeviceId(nextDev);
     setGlobalError(null);
     try {
-      await loadDeviceScopedData(client, nextChildId, nextDev, reportPeriod);
+      await loadDeviceScopedData(client, nextChildId, nextDev, reportPeriod, user?.role, childrenList.find((kid) => kid.id === nextChildId)?.timezone);
     } catch (err) {
       setGlobalError(err instanceof Error ? err.message : 'Không tải được dữ liệu trẻ.');
     }
@@ -206,7 +246,7 @@ export function App() {
     setSelectedDeviceId(nextDeviceId);
     setGlobalError(null);
     try {
-      await loadDeviceScopedData(client, selectedChildId, nextDeviceId, reportPeriod);
+      await loadDeviceScopedData(client, selectedChildId, nextDeviceId, reportPeriod, user?.role, selectedChild?.timezone);
     } catch (err) {
       setGlobalError(err instanceof Error ? err.message : 'Không tải được dữ liệu thiết bị.');
     }
@@ -216,7 +256,7 @@ export function App() {
     setReportPeriod(nextPeriod);
     if (!selectedDevice) return;
     try {
-      const rep = await client.getReport(selectedDevice.id, nextPeriod);
+      const rep = await client.getReport(selectedDevice.id, nextPeriod, selectedChild?.timezone);
       setReport(rep);
     } catch (err) {
       setGlobalError(err instanceof Error ? err.message : 'Lỗi tải báo cáo.');
@@ -228,7 +268,10 @@ export function App() {
     try {
       const loggedIn = await client.login(email, password);
       setUser(loggedIn);
-      await refreshAll(client);
+      if (loggedIn.role === 'child-view') {
+        setActiveTab('reports');
+      }
+      await refreshAll(client, undefined, undefined, loggedIn.role);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Đăng nhập thất bại.');
     }
@@ -242,7 +285,7 @@ export function App() {
     if (role === 'child-view') {
       setActiveTab('reports');
     }
-    await refreshAll(client);
+    await refreshAll(client, undefined, undefined, switched.role);
   }
 
   async function handleLogout() {
@@ -279,7 +322,7 @@ export function App() {
           <span className="pill pill-public">Đang chạy công khai</span>
           <span className={`pill ${apiMode === 'demo' ? 'pill-demo' : 'pill-api'}`}>
             {apiMode === 'demo'
-              ? 'Chế độ Demo / Fixture (chưa kết nối API TV1)'
+              ? 'Chế độ Demo / Fixture (dữ liệu mô phỏng cục bộ)'
               : 'API Server (/api/v1)'}
           </span>
           {user && (
@@ -444,6 +487,7 @@ export function App() {
 
             {activeTab === 'overview' && selectedChild && (
               <OverviewPage
+                dailyReport={dailyReport}
                 child={selectedChild}
                 device={selectedDevice}
                 policySnapshot={policySnapshot}
@@ -467,6 +511,10 @@ export function App() {
                   const created = await client.createChild(input);
                   await refreshAll(client, created.id, '');
                 }}
+                onUpdateChild={async (id, input) => {
+                  await client.updateChild(id, input);
+                  await refreshAll(client, id, selectedDevice?.id);
+                }}
                 onCreateEnrollmentCode={(childId, devName) =>
                   client.createEnrollmentCode(childId, devName)
                 }
@@ -486,7 +534,29 @@ export function App() {
               />
             )}
 
-            {activeTab === 'apps' && (
+            {apiMode === 'api' && user.role === 'parent' && selectedChild && selectedDevice &&
+              !selectedDevice.revoked_at && selectedDevice.server_policy_version === 0 && !policySnapshot &&
+              ['overview', 'apps', 'web'].includes(activeTab) && (
+              <section className="card">
+                <p>{selectedDevice.name} chưa có chính sách. Bản đầu tiên cho phép dùng cả ngày và chưa đặt luật chặn.</p>
+                <button type="button" className="btn btn-primary" disabled={creatingPolicy}
+                  onClick={async () => {
+                    setCreatingPolicy(true);
+                    try {
+                      await client.updatePolicy(selectedDevice.id, 0, initialDevicePolicy(selectedChild.timezone));
+                      await refreshAll(client, selectedChild.id, selectedDevice.id);
+                    } catch (err) {
+                      setGlobalError(err instanceof Error ? err.message : 'Không thể tạo chính sách.');
+                    } finally {
+                      setCreatingPolicy(false);
+                    }
+                  }}>
+                  Tạo chính sách đầu tiên
+                </button>
+              </section>
+            )}
+
+            {activeTab === 'apps' && selectedDevice?.server_policy_version !== 0 && (
               <AppsSchedulePage
                 device={selectedDevice}
                 snapshot={policySnapshot}
@@ -514,7 +584,7 @@ export function App() {
               />
             )}
 
-            {activeTab === 'web' && (
+            {activeTab === 'web' && selectedDevice?.server_policy_version !== 0 && (
               <WebFilterPage
                 device={selectedDevice}
                 snapshot={policySnapshot}

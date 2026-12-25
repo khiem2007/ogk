@@ -1,0 +1,47 @@
+{
+  "started_at": "2026-12-06T13:27:56.333098+00:00",
+  "initial_status": {
+    "connectivity": "online",
+    "source": "measured",
+    "authorized": false,
+    "service_pid": 6408,
+    "session_id": 2,
+    "helper_pid": 10888,
+    "service_session_id": 0,
+    "locked": false,
+    "session_active": true,
+    "measured_active_seconds": 220
+  },
+  "helper_identity": [
+    "CHILD_LAB_SID_REDACTED",
+    2
+  ],
+  "service_identity": [
+    "S-1-5-18",
+    0
+  ],
+  "renamed_child_hash_blocked": true,
+  "parent_demo_preserved": true,
+  "parent_session": 1,
+  "windows_process_preserved": true,
+  "process_exit_races_survived": true,
+  "helper_restarted": true,
+  "degraded_observed": true,
+  "final_status": {
+    "connectivity": "online",
+    "source": "measured",
+    "authorized": false,
+    "service_pid": 6408,
+    "session_id": 2,
+    "helper_pid": 2760,
+    "service_session_id": 0,
+    "locked": false,
+    "session_active": true,
+    "measured_active_seconds": 220,
+    "reason_code": "APP_BLOCKED",
+    "rule_owner": "Ph\u1ee5 huynh",
+    "target": "ogk-renamed-demo.exe",
+    "block_sequence": 1
+  },
+  "passed": true
+}

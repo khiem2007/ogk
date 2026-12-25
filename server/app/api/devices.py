@@ -17,9 +17,12 @@ from server.app.auth.security import (
     utc_now,
 )
 from server.app.db.session import get_db_session
+from server.app.services.policy import (get_current_policy, parse_policy_document,
+    create_policy_snapshot, initial_policy, load_signing_material)
 from server.app.models.entities import (
     AuditLog,
     Child,
+    Command,
     Device,
     DeviceAuthCredential,
     DeviceRefreshToken,
@@ -74,18 +77,25 @@ class DeviceSummary(BaseModel):
     name: str
     last_seen_at: str | None
     revoked: bool
+    windows_sid: str | None
+    server_policy_version: int
+    applied_policy_version: int | None
+    manual_lock: bool
 
 
 def _client_ip(request: Request) -> str:
+    """Lấy địa chỉ peer của yêu cầu để đếm và giới hạn các lần thử enrollment."""
     return (request.client.host if request.client else "unknown")[:45]
 
 
 def _begin_write_transaction(db: Session) -> None:
+    """Giữ quyền ghi SQLite trước khi consume mã và thay đổi nhiều bản ghi credential liên quan."""
     if db.get_bind().dialect.name == "sqlite":
         db.connection().exec_driver_sql("BEGIN IMMEDIATE")
 
 
 def _peppered_code_hash(code: str) -> str:
+    """Tạo verifier HMAC cho mã enrollment; trả 503 rõ ràng nếu pepper chưa được cấu hình."""
     try:
         return enrollment_code_hash(code)
     except ValueError as exc:
@@ -105,6 +115,7 @@ def _audit(
     resource_id: str,
     now,
 ) -> None:
+    """Thêm audit row không chứa secret để lưu lại hành động enrollment hoặc thay đổi device."""
     db.add(AuditLog(
         id=str(uuid.uuid4()),
         actor_user_id=actor_user_id,
@@ -123,6 +134,7 @@ def _check_enrollment_throttle(
     ip_address: str,
     now,
 ) -> EnrollmentAttempt | None:
+    """Từ chối IP còn trong thời gian khóa hoặc đặt lại bộ đếm khi cửa sổ thử sai đã hết."""
     attempt = db.get(EnrollmentAttempt, ip_address)
     if attempt and attempt.locked_until and attempt.locked_until > now:
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="ENROLLMENT_RATE_LIMITED")
@@ -141,6 +153,7 @@ def _record_enrollment_failure(
     candidates: list[EnrollmentCode],
     now,
 ) -> None:
+    """Tăng số lần nhập sai, khóa IP khi đủ ngưỡng, commit bộ đếm rồi trả lỗi xác thực tương ứng."""
     if attempt is None:
         attempt = EnrollmentAttempt(
             ip_address=ip_address,
@@ -168,6 +181,7 @@ def create_enrollment_code(
     _: None = Depends(require_csrf),
     db: Session = Depends(get_db_session),
 ) -> EnrollmentCodeResponse:
+    """Tạo mã 8 ký tự, hạn 10 phút, dùng một lần và chỉ gắn với hồ sơ trẻ thuộc parent hiện tại."""
     if user.role != "parent":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="ROLE_FORBIDDEN")
     child = db.query(Child).filter(Child.id == payload.child_id, Child.owner_id == user.id).first()
@@ -206,6 +220,7 @@ def enroll_device(
     request: Request,
     db: Session = Depends(get_db_session),
 ) -> DeviceTokenResponse:
+    """Xác thực rồi consume mã trong cùng giao dịch tạo device/credential và policy ban đầu nếu cần."""
     _begin_write_transaction(db)
     now = utc_now()
     ip_address = _client_ip(request)
@@ -248,6 +263,10 @@ def enroll_device(
     if not name:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="DEVICE_NAME_REQUIRED")
 
+    existing = db.query(Device).filter(Device.windows_sid == payload.windows_sid).first() if payload.windows_sid is not None else None
+    if existing is not None and existing.child_id != child.id:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="WINDOWS_SID_ALREADY_ENROLLED")
+
     consumed = db.execute(
         update(EnrollmentCode)
         .where(
@@ -267,16 +286,24 @@ def enroll_device(
     refresh_token = new_device_token()
     access_expires_at = now + ACCESS_TTL
     refresh_expires_at = now + REFRESH_TTL
-    device = Device(
-        id=str(uuid.uuid4()),
-        child_id=child.id,
-        windows_sid=payload.windows_sid,
-        name=name,
-        token_hash=hash_device_token(access_token),
-        last_seen_at=now,
-        applied_policy_version=None,
-        revoked_at=None,
-    )
+    if existing is None:
+        device = Device(
+            id=str(uuid.uuid4()),child_id=child.id,windows_sid=payload.windows_sid,
+            name=name,token_hash=hash_device_token(access_token),last_seen_at=now,
+            applied_policy_version=None,revoked_at=None,
+        )
+    else:
+        device=existing
+        previous=db.query(DeviceAuthCredential).filter_by(device_id=device.id).one_or_none()
+        if previous is not None:
+            # Cascade removes the former refresh-token family. Replaying an
+            # old token must not revoke the freshly authorized enrollment.
+            db.delete(previous)
+            db.flush()
+        device.name=name
+        device.token_hash=hash_device_token(access_token)
+        device.last_seen_at=now
+        device.revoked_at=None
     credential = DeviceAuthCredential(
         id=str(uuid.uuid4()),
         device_id=device.id,
@@ -301,11 +328,20 @@ def enroll_device(
         ),
     ])
     db.flush()
+    if get_current_policy(db, device_id=device.id) is None:
+        try:
+            key_id, private_key = load_signing_material()
+        except ValueError as exc:
+            # The enrollment code and credentials roll back with this request.
+            raise HTTPException(status_code=503, detail="POLICY_SIGNING_UNAVAILABLE") from exc
+        create_policy_snapshot(db, device=device, created_by=child.owner_id,
+            expected_version=0, policy=initial_policy(child.timezone),
+            key_id=key_id, private_key=private_key, acquire_write_lock=False)
     _audit(
         db,
         actor_user_id=code_record.owner_id,
         device_id=device.id,
-        action="device.enrolled",
+        action="device.reenrolled" if existing is not None else "device.enrolled",
         resource_type="device",
         resource_id=device.id,
         now=now,
@@ -325,6 +361,7 @@ def refresh_device_token(
     payload: DeviceRefreshRequest,
     db: Session = Depends(get_db_session),
 ) -> DeviceTokenResponse:
+    """Đổi access/refresh token; nếu refresh token cũ bị dùng lại thì thu hồi credential liên quan."""
     _begin_write_transaction(db)
     now = utc_now()
     refresh_token = db.query(DeviceRefreshToken).filter(
@@ -389,6 +426,7 @@ def list_devices(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db_session),
 ) -> list[DeviceSummary]:
+    """Liệt kê device người dùng được xem cùng version policy và trạng thái khóa hiện hành."""
     if user.role == "child-view":
         if user.child_id is None:
             return []
@@ -397,16 +435,32 @@ def list_devices(
         rows = db.query(Device).all()
     else:
         rows = db.query(Device).join(Child, Child.id == Device.child_id).filter(Child.owner_id == user.id).all()
-    return [
-        DeviceSummary(
+    summaries = []
+    for device in rows:
+        current = get_current_policy(db, device_id=device.id)
+        policy = parse_policy_document(current.document_json)["policy"] if current else {}
+        manual_lock = bool(policy.get("manual_lock", False))
+        latest_command = db.query(Command).filter(
+            Command.device_id == device.id,
+            Command.type.in_(["LOCK_SESSION", "CLEAR_MANUAL_LOCK"]),
+            Command.status == "executed",
+            Command.resolved_at.is_not(None),
+            *([Command.resolved_at >= current.created_at] if current else []),
+        ).order_by(Command.resolved_at.desc(), Command.issued_at.desc()).first()
+        if latest_command:
+            manual_lock = latest_command.type == "LOCK_SESSION"
+        summaries.append(DeviceSummary(
             id=device.id,
             child_id=device.child_id,
             name=device.name,
             last_seen_at=device.last_seen_at.isoformat() + "Z" if device.last_seen_at else None,
             revoked=device.revoked_at is not None,
-        )
-        for device in rows
-    ]
+            windows_sid=device.windows_sid,
+            server_policy_version=current.version if current else 0,
+            applied_policy_version=device.applied_policy_version,
+            manual_lock=manual_lock,
+        ))
+    return summaries
 
 
 @router.post("/devices/{device_id}/revoke", status_code=status.HTTP_204_NO_CONTENT)
@@ -416,6 +470,7 @@ def revoke_device(
     _: None = Depends(require_csrf),
     db: Session = Depends(get_db_session),
 ) -> Response:
+    """Thu hồi device thuộc parent và credential để các bearer/refresh token của nó mất hiệu lực."""
     if user.role != "parent":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="ROLE_FORBIDDEN")
     device = (
@@ -446,4 +501,5 @@ def revoke_device(
 
 @router.get("/agent/me")
 def agent_me(device: Device = Depends(get_current_device)) -> dict[str, str]:
+    """Trả device ID được suy ra từ bearer token đã xác thực, không lấy ID từ request body."""
     return {"device_id": device.id}

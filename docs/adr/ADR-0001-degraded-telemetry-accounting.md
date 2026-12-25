@@ -1,6 +1,6 @@
 # ADR-0001: Tách usage đo được khỏi khoảng thiếu telemetry (D03)
 
-- Trạng thái: **Proposed — cần TV1/TV3 review và kiểm chứng VM**
+- Trạng thái: **Proposed — TV3 đã review thiết kế UI/Tray (2026-12-03); còn chờ TV1 review cuối và kiểm chứng Windows VM**
 - Ngày: 2026-11-02
 - Chủ trì: TV2
 
