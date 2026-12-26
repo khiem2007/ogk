@@ -10,6 +10,206 @@
 | 2026-11-26 | Google Antigravity | TV3 C01–C10: UI/UX plan, React dashboard (8 trang), demo adapter, domainCatalog 200+ entries, PySide6 tray module, Playwright E2E 17 test cases, unit tests (14 tray + 9 JS = 23 tests) | TV3 | npm test: 9 pass; pytest tray: 14 pass; tsc --noEmit: clean; vite build: 282kB; check_structure.py: pass |
 | 2026-12-03 | Google Antigravity | TV3 hoàn thiện toàn bộ hạng mục còn lại: đồng bộ `HttpOgkClient` & `App.tsx` với FastAPI thật A03–A09 (CSRF, `/auth/children`, `policy.schema.json` Ed25519, `week_start` Thứ 2, `/audit` phân trang, `/delete-all`, `child-view`), nâng cấp `agent/tray/` (Windows Named Pipe, SQLite offline queue, `degraded` ADR-0001, NT4 reason+owner, `QThread` IPC, fail-stop), viết lại Playwright E2E (22 Demo + `08-live-api.spec.ts` chạy FastAPI thật), tạo `docs/BaoCao.docx`, `demo/README.md` và cập nhật evidence/docs | TV3 | `pytest server/tests agent/tests`: **168 passed** (18 tray); `npm test`: **14 passed**; `tsc --noEmit` & `vite build`: PASS; Playwright Demo E2E: **22 passed, 0 failed, 0 skipped**; Playwright Live FastAPI E2E: **1 passed (8 chặng)**; `check_structure.py` & `compileall`: PASS. Giới hạn chưa chạy: Windows VM B05–B10, Docker/Nginx live, M1–M6 lab captures, quay `demo/video.mp4`. |
 
+## Thành viên 1 — Backend, contracts, DNS và tích hợp hệ thống
+
+**Giai đoạn 02/11–25/12/2026 · Công cụ sử dụng: Copilot + Gemini**
+
+Tôi phụ trách các hạng mục TV1 từ đặc tả và contract đến backend, DNS proxy, triển khai bảo mật và rà soát tích hợp (A01–A12), sau đó bổ sung tài liệu kiến trúc. Tôi dùng AI để hiểu mục đích file, chức năng hàm, luồng xử lý, thuật ngữ và lý do chọn thiết kế; đôi khi hỏi gợi ý các bước hoặc trường hợp cần tự kiểm tra. Tôi tự đọc yêu cầu, quyết định thiết kế, viết và chỉnh sửa mã/tài liệu, rồi tự đối chiếu kết quả. **Tôi không nhờ AI viết code thay mình hoặc tạo toàn bộ phần việc.** Các prompt dưới đây được diễn đạt lại theo cách tôi thường hỏi, không phải trích nguyên văn lịch sử trò chuyện.
+
+**Ước tính thời gian:** Các khoảng ngày được suy ra từ lịch sử commit và phạm vi task; số giờ là ước lượng hồi cứu cho thời gian làm việc tập trung, không phải timesheet. Nhóm không làm theo lịch ngày trong `PHAN_CONG.md`. Phần triển khai A01–A12 dưới đây kết thúc trước đợt sửa code phục vụ demo khoảng 11–13/12/2026; ngày demo sản phẩm là 13/12/2026. Những mục chưa có bằng chứng kiểm thử lab vẫn được ghi rõ ở phần đối chiếu.
+
+### A01 — SRS, ERD và API contract
+
+**Thời gian ước tính:** 02–11/11/2026 · khoảng 16–20 giờ.
+
+**Phần việc:** Viết SRS và tiêu chí nghiệm thu/truy vết; tài liệu hóa ERD, API v1, kiến trúc và quy tắc policy; tạo JSON Schema cùng fixtures hợp lệ/không hợp lệ.
+
+**Prompt tiêu biểu tôi đã dùng**
+
+- “Tại sao dự án cần tách SRS, API contract, ERD và JSON Schema thành các file riêng? Mỗi file phục vụ ai và được dùng ở giai đoạn nào?”
+- “Giải thích luồng policy → agent → event trong sơ đồ này. Những dữ liệu nào được gửi qua từng bước?”
+- “Các bảng trong ERD liên hệ với nhau ra sao? Giải thích khóa ngoại và cardinality bằng ví dụ của dự án.”
+- “Acceptance criteria này có đo kiểm được không? Gợi ý cách làm rõ điều kiện đạt/trượt, đừng viết lại toàn bộ tài liệu.”
+
+**Đối chiếu:** So sánh đề bài với SRS, ERD, API, policy rules, schema và fixtures trong repository. Gợi ý của AI không được xem là review hoặc phê duyệt contract của các thành viên khác.
+
+### A02 — Database foundation và migrations
+
+**Thời gian ước tính:** 20–23/11/2026 · khoảng 12–16 giờ.
+
+**Phần việc:** Tạo nền FastAPI/SQLAlchemy/Alembic, cấu hình database/session, model và migration ban đầu; bổ sung kiểm thử migration, foreign key và truy cập đồng thời.
+
+**Prompt tiêu biểu tôi đã dùng**
+
+- “Vì sao cần tách `config`, `db/session`, `models` và Alembic migration? Mỗi file chịu trách nhiệm phần nào?”
+- “Giải thích hàm tạo database session này theo luồng request: session được mở, commit/rollback và đóng ở đâu?”
+- “SQLite WAL, foreign key pragma và busy timeout giải quyết vấn đề gì? Vì sao phải thiết lập trên từng connection?”
+- “Migration này có phải nguồn tạo schema chính không? Tôi nên tự kiểm tra những gì khi nâng cấp từ database trống?”
+
+**Đối chiếu:** Đọc model và migration cùng nhau; kiểm tra test config, foreign key, migration và concurrency. Các tiêu chí trong plan không được coi là kết quả nếu chưa có test tương ứng.
+
+### A03 — Đăng nhập, phiên và phân quyền
+
+**Thời gian ước tính:** 23–26/11/2026 · khoảng 12–16 giờ.
+
+**Phần việc:** Xây dựng luồng login/logout/me, quản lý phiên, phân quyền theo vai trò, CSRF và giới hạn đăng nhập sai/ownership.
+
+**Prompt tiêu biểu tôi đã dùng**
+
+- “Route login, dependency xác thực và hàm kiểm tra quyền liên hệ với nhau thế nào? Hãy lần theo một request từ cookie đến endpoint.”
+- “Session cookie, CSRF token và password hash khác nhau ở mục đích nào? Vì sao không lưu password hoặc session secret dạng rõ?”
+- “Parent, child-view và admin có quyền gì trong task này? Trường hợp nào có thể tạo lỗi IDOR?”
+- “Nếu đăng nhập sai nhiều lần hoặc logout rồi dùng lại cookie cũ thì backend cần xử lý ra sao?”
+
+**Đối chiếu:** Đối chiếu auth API với role/ownership contract, threat model, session migration và integration tests; không dùng giải thích của AI làm bằng chứng cho kiểm thử bảo mật ngoài môi trường đã chạy.
+
+### A04 — Enrollment và device token
+
+**Thời gian ước tính:** 24–26/11/2026 · khoảng 10–14 giờ.
+
+**Phần việc:** Xây dựng enrollment code, ghép device với child, cấp và quản lý access/refresh credential, thu hồi thiết bị và bảo vệ secret.
+
+**Prompt tiêu biểu tôi đã dùng**
+
+- “Vì sao enrollment code chỉ dùng một lần và có thời hạn? Nếu hai request dùng cùng code gần như đồng thời thì cần bảo đảm điều gì?”
+- “Giải thích luồng tạo code → enroll → cấp token → refresh/revoke; backend xác định owner/device từ đâu?”
+- “Token opaque, token hash và token plaintext khác nhau thế nào? Secret nào được trả cho client và secret nào được lưu?”
+- “Các trường hợp hết hạn, dùng lại code, refresh token cũ hoặc revoke device nên cho kết quả nào?”
+
+**Đối chiếu:** So sánh API, model/migration và tests enrollment; kiểm tra các ca ownership, hết hạn, dùng một lần và lưu secret dạng hash.
+
+### A05 — Policy snapshot và kiểm tra integrity
+
+**Thời gian ước tính:** 26–27/11/2026 · khoảng 10–14 giờ.
+
+**Phần việc:** Xây dựng publish/retrieve policy có version, kiểm tra payload theo schema, xử lý cập nhật đồng thời và bảo đảm agent nhận diện snapshot bị thay đổi.
+
+**Prompt tiêu biểu tôi đã dùng**
+
+- “Policy snapshot khác gì một bản policy bị ghi đè? Vì sao cần lưu version và từ chối cập nhật bằng version cũ?”
+- “Giải thích cách server kiểm tra expected version trong transaction. Nếu hai parent cùng cập nhật thì trạng thái cuối nên ra sao?”
+- “Canonical serialization và integrity check có ý nghĩa gì? Vì sao chỉ thay một byte cũng cần bị phát hiện?”
+- “Nếu payload sai schema hoặc integrity check thất bại thì agent nên giữ hay thay policy đang dùng? Vì sao?”
+
+**Đối chiếu:** Đối chiếu contract/schema, service/API policy và tests version conflict/tampering; xác nhận bản hợp lệ trước đó vẫn được giữ trong các ca lỗi.
+
+### A06 — Heartbeat, event ingestion và ACK
+
+**Thời gian ước tính:** 26–27/11/2026 · khoảng 8–12 giờ.
+
+**Phần việc:** Xây dựng heartbeat, nhận batch event, deduplicate theo event ID và chỉ xác nhận các event đã được commit.
+
+**Prompt tiêu biểu tôi đã dùng**
+
+- “Heartbeat cho biết điều gì và không đủ để kết luận điều gì về trạng thái thiết bị?”
+- “Hàm ingest xử lý một event từ request đến database và ACK theo thứ tự nào?”
+- “Deduplication, retry và idempotency khác nhau ra sao khi client gửi lại batch vì bị mất ACK?”
+- “Vì sao server phải commit transaction trước khi trả ACK? Nếu một event trong batch không hợp lệ thì cần xem xét những trường hợp nào?”
+
+**Đối chiếu:** Đối chiếu API/service ingest với integration tests heartbeat, auth, batch bounds, invalid payload, event trùng và retry sau mất ACK.
+
+### A07 — Request, approve/reject và grant
+
+**Thời gian ước tính:** 27–28/11/2026 · khoảng 6–8 giờ.
+
+**Phần việc:** Xử lý vòng đời request, kiểm tra quyền sở hữu và tạo grant tương ứng khi approve; bảo vệ khỏi replay hoặc approve đồng thời.
+
+**Prompt tiêu biểu tôi đã dùng**
+
+- “Request chuyển từ pending sang approved/rejected/expired theo điều kiện nào? Vì sao reject không được tạo grant?”
+- “Approve request và tạo grant cần nằm trong transaction như thế nào để tránh trạng thái approved nhưng thiếu grant?”
+- “Nếu hai request approve cùng lúc hoặc client gửi lại request sau timeout thì điều gì phải được giữ idempotent?”
+- “Grant theo thời gian cần xử lý local date/timezone và expiry ra sao?”
+
+**Đối chiếu:** Đối chiếu route, ownership và trạng thái với integration tests approve/reject, replay và grant; không xem các mục dự kiến trong plan là kết quả đã chạy.
+
+### A08 — Command queue, ACK, audit và WebSocket
+
+**Thời gian ước tính:** 27–28/11/2026 · khoảng 10–14 giờ.
+
+**Phần việc:** Xây dựng command queue/polling/ACK, lifecycle và audit; bổ sung WebSocket notification cùng polling fallback.
+
+**Prompt tiêu biểu tôi đã dùng**
+
+- “`queued`, `delivered` và `executed` khác nhau thế nào? Vì sao không thể coi delivered là đã thực thi?”
+- “WebSocket chỉ làm nhiệm vụ notify thì queue/polling fallback bảo đảm điều gì khi client mất kết nối?”
+- “ACK lặp hoặc ACK sai device nên được xử lý ra sao để không tạo result/audit trùng?”
+- “Expiry và dedup key cần được kiểm tra ở bước nào khi tạo, poll và ACK command?”
+
+**Đối chiếu:** Kết quả plan A08 ghi `python -m pytest server/tests -q` — 31 passed trên nhánh A08; đối chiếu thêm API contract và các test lifecycle/ownership/replay.
+
+### A09 — Report, audit, retention và delete-all
+
+**Thời gian ước tính:** 27–28/11/2026 · khoảng 10–14 giờ.
+
+**Phần việc:** Xây dựng báo cáo ngày/tuần, truy vấn audit có phân trang/redaction, retention và luồng delete-all.
+
+**Prompt tiêu biểu tôi đã dùng**
+
+- “Báo cáo ngày/tuần dùng timezone của child thế nào để cắt khoảng UTC đúng qua nửa đêm?”
+- “Hai usage interval chồng lấn hoặc event được gửi lại có thể làm cộng usage hai lần không? Cần phân biệt các trường hợp nào?”
+- “Cursor pagination theo thời gian và ID có ích gì? Audit cần redact dữ liệu nào trước khi trả về?”
+- “Retention 90 ngày và delete-all khác nhau ở phạm vi/thời điểm xóa nào? Trạng thái xóa cache agent có thể kết luận từ server không?”
+
+**Đối chiếu:** So sánh report/API với timezone, ownership, redaction và migration/index; kiểm tra integration tests tương ứng. Không diễn giải việc có test thành bằng chứng cho các tác vụ cleanup/live-agent chưa chạy.
+
+### A10 — DNS filtering proxy
+
+**Thời gian ước tính:** 27–29/11/2026 · khoảng 14 giờ.
+
+**Phần việc:** Xây dựng domain catalog dùng chung, domain/rule evaluator và DNS proxy; xử lý truy vấn UDP/TCP, protected allowlist và SafeSearch mapping.
+
+**Prompt tiêu biểu tôi đã dùng**
+
+- “Vì sao match domain cần kiểm tra ranh giới label? `example.test` có nên khớp `badexample.test` không?”
+- “IDNA normalization, lowercase và dấu chấm cuối ảnh hưởng kết quả so khớp domain thế nào?”
+- “Protected allowlist và rule cấu hình được áp dụng theo precedence nào?”
+- “DNS proxy qua UDP/TCP có thể lọc được gì và không thể khẳng định điều gì về HTTPS, DoH, VPN hoặc người dùng đã xem trang?”
+
+**Đối chiếu:** Đọc rule/evaluator/proxy và chạy unit tests DNS/catalog. SafeSearch qua `nslookup`/browser, thay đổi cấu hình DNS Windows và xác minh trên lab chưa được ghi nhận là đã nghiệm thu.
+
+### A11 — TLS, certificate pinning và SQLite backup/restore
+
+**Thời gian ước tính:** 29/11–02/12/2026 · khoảng 7 giờ.
+
+**Phần việc:** Bổ sung cấu hình deployment HTTPS, agent transport kiểm tra TLS/pin và công cụ backup/restore SQLite có bước kiểm tra.
+
+**Prompt tiêu biểu tôi đã dùng**
+
+- “TLS certificate validation, hostname verification và SPKI pinning mỗi lớp bảo vệ điều gì? Vì sao pin đúng không thay thế xác minh CA/hostname?”
+- “Pin mismatch nên làm transport xử lý thế nào? Vì sao không được fallback sang HTTP hoặc tắt certificate verification?”
+- “SQLite WAL có thể khiến việc copy riêng file database đang chạy thiếu dữ liệu như thế nào? Online backup giải quyết việc gì?”
+- “Vì sao restore nên diễn ra ở file staging và cần kiểm tra integrity/schema trước khi thay database hiện tại?”
+
+**Đối chiếu:** Đối chiếu cấu hình, transport và backup tests; A12 ghi nhận các test độc lập chạy được. Docker/Nginx live và agent-to-server pinning trên lab chưa được xác minh vì môi trường kiểm thử không có sẵn.
+
+### A12 — Integration/security review và demo backend
+
+**Thời gian ước tính:** 29/11–02/12/2026 · khoảng 12 giờ.
+
+**Phần việc:** Rà soát luồng backend/security TV1, sửa các lỗi tái hiện được, bổ sung regression tests, lập evidence và handoff các giới hạn ngoài phạm vi.
+
+**Prompt tiêu biểu tôi đã dùng**
+
+- “Hãy giải thích luồng TCP → HTTPS/TLS → API transaction → ACK bằng thuật ngữ dễ hiểu; ACK chứng minh điều gì và không chứng minh điều gì?”
+- “Khi review ownership, CSRF, replay và expiry, tôi nên lần theo những file/route/service nào?”
+- “Phân biệt unit, integration, E2E và live-lab evidence. Một test fail trước assertion do fixture sai nên được báo cáo thế nào?”
+- “Từ kết quả kiểm tra này, hãy giúp tôi phân loại finding, giới hạn và owner handoff; đừng kết luận pass cho hạng mục chưa chạy.”
+
+**Đối chiếu:** A12 ghi nhận `python -m pytest server/tests agent/tests -q` — **135 passed**, 4 cảnh báo deprecation; `compileall`, `check_structure.py`, `git diff --check` và 5 kiểm tra tĩnh deployment đều PASS. Playwright dashboard có **17 lỗi** trước assertion do fixture/spec không khớp trạng thái đăng nhập; đã ghi handoff TV3. Docker và Windows VM/lab không có sẵn, nên không tuyên bố nghiệm thu Compose/Nginx live, DNS thực tế, pinning end-to-end hoặc toàn bộ hệ thống.
+
+### Bổ sung sau các task A — Docstring và sơ đồ kiến trúc
+
+Ngày 21–25/12, tôi bổ sung docstring/comment cho các phần TV1 và sơ đồ class/architecture trong `docs/diagrams/`.
+
+**Prompt tiêu biểu tôi đã dùng**
+
+- “File/class này chịu trách nhiệm gì trong kiến trúc? Nó gọi hoặc được gọi bởi thành phần nào?”
+- “Giải thích quan hệ giữa các class trong sơ đồ bằng luồng xử lý thực tế, và chỉ ra điểm nào cần kiểm tra lại trong mã.”
+- “Gợi ý cách mô tả ngắn gọn vai trò module để người mới đọc hiểu; không viết lại implementation.”
+
+**Đối chiếu:** So sánh sơ đồ và phần giải thích với mã nguồn/diff. Tài liệu hỗ trợ định hướng đọc hiểu, không thay thế kiểm thử runtime.
+
 ## Thành viên 2 — Windows Agent và đồng bộ mạng
 
 **Giai đoạn 22/11–17/12/2026 · Công cụ sử dụng: OpenAI Codex**
