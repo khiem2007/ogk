@@ -1,48 +1,75 @@
-# Threat model OpenGuard Kids
+# Mô hình đe dọa của OpenGuard Kids
 
-Mô hình đe dọa bao phủ Backend/API, Windows Agent/IPC/DNS và Dashboard/Tray. TV1 đối chiếu xác thực, ownership và dữ liệu; TV2 đối chiếu quyền Windows, credential và thực thi; TV3 đối chiếu tính minh bạch và các luồng giao diện.
+## Phạm vi và tài sản
 
-Checklist dưới đây lưu phạm vi review ngày 03/12/2026. Kết quả Windows bổ sung ngày 06–08/12 nằm trong [bằng chứng kiểm thử](evidence/README.md); các ca chưa đạt hoặc cần chạy lại xem ở [tiến độ](PROGRESS.md). Docker/Nginx thực tế vẫn chưa được nghiệm thu.
+Chỉ sử dụng trên máy thuộc quyền quản lý của gia đình, với sự đồng ý phù hợp và thông báo rõ ràng cho trẻ. Không cài ẩn hoặc dùng để theo dõi người lớn. Khi mất khả năng hiển thị biểu tượng, yêu cầu an toàn là dừng giám sát. Cần kiểm chứng riêng hành vi này trên Windows.
 
-Tài sản cần bảo vệ: danh tính gia đình/trẻ, device secret, policy, usage metadata, audit log, lệnh khẩn, DNS gốc và ranh giới quyền giữa parent/child/admin/LocalSystem.
+Các tài sản cần bảo vệ gồm danh tính gia đình, thông tin xác thực, lịch sử sử dụng, quy tắc, lệnh khẩn, nhật ký và cấu hình DNS gốc.
 
-| ID | STRIDE | Mối đe dọa | Tác nhân | Kiểm soát dự kiến | Bằng chứng cần có |
-|---|---|---|---|---|---|
-| TM01 | Spoofing | Client giả agent gửi event/poll command cho device khác | Người ngoài | Opaque access token 15 phút + refresh 30 ngày gắn device, rotation/replay revoke, pin certificate, ownership | API integration hai device; refresh replay và device revoke test |
-| TM02 | Spoofing/EoP | Trẻ giả Tray/helper hoặc khai SID trong payload | Trẻ là attacker | Named Pipe DACL, xác minh token/SID/session phía server, bounds | VM client SID sai bị deny |
-| TM03 | Tampering | Policy cache bị sửa để nới luật | Trẻ/local process | Version + Ed25519 signature, ACL ProgramData, atomic apply, giữ bản hợp lệ trước | Test policy sửa byte bị reject |
-| TM04 | Tampering/Replay | Replay command/grant/event làm cộng giờ hoặc đếm đôi | Trẻ/mạng lỗi | UUID/idempotency, expiry, intent/result bền vững, ACK sau commit | Retry/crash/lost ACK test |
-| TM05 | Repudiation | Parent/admin phủ nhận đã đổi luật | User hợp lệ | Audit actor/time/IP/before/after, redaction, append semantics | Query audit + child-view |
-| TM06 | Information disclosure | IDOR xem dữ liệu trẻ của gia đình khác | Parent khác | Ownership ở query, role parent/child-view/admin, pagination | Hai gia đình test chéo |
-| TM07 | Information disclosure | Thu thập quá mức biến sản phẩm thành stalkerware | Người vận hành/người lớn lạm dụng | Không chế độ ẩn; tray bắt buộc; schema tối thiểu; không title/URL/keylog/screenshot; quyền trẻ xem | Privacy schema review |
-| TM08 | Denial of service | Kill Tray/agent hoặc làm đầy outbox | Trẻ là attacker/lỗi máy | SCM recovery, bounded queue/payload, backoff, degraded rõ ràng | M5 kill/recovery test |
-| TM09 | EoP | Child Standard User sửa config/DNS/service | Trẻ là attacker | ProgramData ACL SYSTEM/Admin; service ACL; adapter preflight/rollback | VM ACL + uninstall test |
-| TM10 | Spoofing/Tampering | MITM thay policy/lệnh hoặc lấy token | Mạng LAN/VPS | TLS 1.2+, certificate pinning, token rotation, không disable verify | Lab CA/pin mismatch test |
-| TM11 | Bypass | DoH/DoT/VPN/IP trực tiếp/Safe Mode/USB/account khác | Trẻ là attacker | SafeSearch + endpoint list/browser policy khi phù hợp; phát hiện/nêu giới hạn; standard user/BIOS ngoài scope rõ ràng | M3 ít nhất 7 ca thực tế |
-| TM12 | Safety | Rule chặn nhầm trường học/111/cứu hộ | Sai cấu hình/dataset | Protected allowlist ưu tiên cao, dataset giáo dục, 0 false positive trên 20 miền | DNS acceptance set |
+| Ranh giới tin cậy | Dữ liệu đi qua | Kiểm soát cần kiểm chứng |
+|---|---|---|
+| Trình duyệt → API | Phiên, chính sách, báo cáo | Cookie, CSRF, vai trò và chủ sở hữu |
+| Agent → API qua HTTPS/WSS | Token, chính sách, sự kiện và lệnh | TLS, ghim khóa, chữ ký, hạn dùng và chống gửi lặp |
+| Phiên Windows của trẻ → dịch vụ LocalSystem | Yêu cầu và trạng thái qua ống có tên | DACL, PID, SID và phiên thực của bên gọi |
+| Dịch vụ → ổ đĩa và mạng | Bộ đệm, bí mật thiết bị, cấu hình DNS | ACL, DPAPI, xác minh chính sách và khôi phục DNS |
+
+## Bảng STRIDE
+
+Khả năng xảy ra được ước tính theo điều kiện tiếp cận trên máy trẻ. Mức cao dành cho hành vi đã tái hiện hoặc dễ thực hiện với quyền thường, mức vừa cần thêm điều kiện, mức thấp cần vượt kiểm soát hoặc có đặc quyền. Đây là ước tính ban đầu, không phải tần suất thống kê.
+
+Mức ảnh hưởng là đánh giá định tính nếu sự cố xảy ra. Mức cao gồm lộ dữ liệu, mất quyền kiểm soát hoặc chặn nhầm dịch vụ thiết yếu. Mức vừa gồm gián đoạn có thể phục hồi, thiếu khả năng truy vết hoặc vượt bộ lọc trong một phiên. Các biện pháp dự kiến được tách khỏi kết quả đã quan sát.
+
+| ID | STRIDE | Kịch bản | Tác nhân | Biện pháp dự kiến | Khả năng | Ảnh hưởng | Bằng chứng và rủi ro còn lại |
+|---|---|---|---|---|---|---|---|
+| TM01 | Spoofing | Giả Agent để gửi sự kiện hoặc nhận lệnh của máy khác | Người ngoài | Token truy cập 15 phút, token làm mới 30 ngày gắn với thiết bị, xoay vòng và thu hồi khi dùng lại | Vừa | Cao | Đã thử cấp mã, phát lại, hết hạn và thu hồi trên API. Cần kiểm tra lại sau khi gỡ máy. |
+| TM02 | Spoofing/EoP | Giả tiến trình giao diện hoặc khai sai SID | Trẻ dùng tài khoản tiêu chuẩn | DACL cho ống có tên, dịch vụ kiểm tra SID, PID và phiên thực | Vừa | Cao | VM đã kiểm tra quyền ống và danh tính tiến trình. Cần thử riêng máy khách sai SID. |
+| TM03 | Tampering | Sửa chính sách trong bộ đệm để nới luật | Trẻ hoặc tiến trình cục bộ | Kiểm tra phiên bản, chữ ký Ed25519 và ACL. Thay chính sách nguyên tử, giữ bản hợp lệ trước | Thấp | Cao | Đã thử từ chối chính sách sai chữ ký. Cần kiểm tra mất điện giữa lúc ghi. |
+| TM04 | Tampering/Replay | Phát lại sự kiện hoặc lệnh để cộng giờ nhiều lần | Trẻ hoặc lỗi truyền tin | UUID, hạn dùng, lưu kết quả trước khi xác nhận và chống xử lý trùng | Vừa | Cao | Đã thử gửi lặp và mất xác nhận. Chưa đối chiếu đủ hàng đợi sau mất mạng dài. |
+| TM05 | Repudiation | Phủ nhận việc thay đổi luật | Phụ huynh hoặc quản trị viên | Ghi người thao tác, thời điểm, IP, giá trị trước và sau đã lọc | Vừa | Vừa | Đã kiểm tra phân trang và lọc nhật ký. Chưa xác nhận IP nguồn cho từng thay đổi. |
+| TM06 | Information disclosure | Xem hồ sơ gia đình khác bằng cách thay ID | Phụ huynh khác | Lọc truy vấn theo vai trò và chủ sở hữu | Vừa | Cao | Có kiểm thử khác chủ sở hữu và quyền child-view. Phải kiểm tra lại khi thêm API. |
+| TM07 | Information disclosure | Cài ứng dụng để theo dõi bí mật một người trưởng thành khác (stalkerware) | Người vận hành hoặc người cùng nhà | Không có chế độ ẩn, bắt buộc hiện biểu tượng, giới hạn dữ liệu và cho phép xem nhật ký | Vừa | Cao | Đã quan sát biểu tượng trong VM. Chưa xác nhận dịch vụ tự dừng khi không thể tạo biểu tượng. |
+| TM08 | Denial of service | Dừng tiến trình hoặc làm đầy hàng đợi | Trẻ hoặc lỗi máy | Tự khởi động lại, giới hạn hàng đợi và kích thước dữ liệu, tăng khoảng chờ khi lỗi | Cao | Vừa | Dịch vụ phục hồi sau 52,363 giây trong một lần thử. Mất kết nối dài vẫn có gián đoạn đo. |
+| TM09 | EoP | Sửa dịch vụ, DNS hoặc cấu hình máy | Trẻ dùng tài khoản tiêu chuẩn | Giới hạn quyền ghi, kiểm tra bộ điều hợp và khôi phục DNS gốc khi lỗi | Thấp | Cao | Tài khoản trẻ bị từ chối ghi cấu hình và dừng dịch vụ. Quản trị viên vẫn có quyền thay đổi. |
+| TM10 | Spoofing/Tampering | Can thiệp kết nối nhằm thay lệnh hoặc lấy token | Bên trung gian trên mạng | TLS 1.2 trở lên, ghim khóa, kiểm tra tên máy và xoay vòng token | Thấp | Cao | Đã thử sai tên máy và sai khóa ghim trong lab. Chưa nghiệm thu chuỗi triển khai Compose/Nginx. |
+| TM11 | Tampering / EoP | Dùng DNS khác, VPN, IP trực tiếp, chế độ an toàn, USB hoặc tài khoản khác | Trẻ | Quản lý trình duyệt, hạn chế quyền trên máy và kiểm soát khởi động khi phù hợp | Cao | Vừa | DNS trực tiếp, DoH, DoT và IP đã đi ngoài bộ lọc. VPN, Safe Mode và USB chưa thử. |
+| TM12 | Denial of service | Chặn nhầm trường học, tổng đài 111 hoặc cứu hộ | Người cấu hình hoặc nguồn dữ liệu sai | Ưu tiên danh sách bảo vệ, kiểm tra không chặn nhầm trên 20 miền giáo dục | Vừa | Cao | Cần biên bản kiểm tra đủ 20 miền giáo dục và các miền được bảo vệ. |
+
+EoP là leo thang đặc quyền. TM11 gom các cách thay đổi đường phân giải hoặc vượt ranh giới tài khoản. TM12 mô tả hậu quả mất quyền truy cập do cấu hình sai.
 
 ## Checklist ASVS rút gọn
 
-- [x] Mọi API ghi có CSRF; cookie HttpOnly/Secure/SameSite=Lax, session 12 giờ và logout server-side.
-- [x] Password Argon2id/scrypt, ≥10 ký tự; 5 lần sai khóa 15 phút; rate limit theo `(email, IP)`.
-- [x] Mọi query theo `owner_id`/scope; không dựa vào việc ẩn nút UI (đã có integration test IDOR backend A03–A09 + live `child-view` E2E C09).
-- [x] Enrollment/access/refresh secret không lưu plaintext; enrollment verifier dùng HMAC pepper từ environment, device token lưu hash.
-- [ ] Secret không log/hardcode; credential agent local dùng DPAPI/ACL (server/Nginx đã xác minh; DPAPI/ACL agent Windows chờ B06/B10 VM).
-- [x] Payload/event/IPC có schema, allowlist, giới hạn kích thước (4096 byte IPC, batch ≤100 event) và timestamp/replay guard (đã xác minh ở server tests, `spike_ipc_pipe.py` và `test_tray_state.py`).
-- [x] Enrollment replay/refresh replay/access expiry/device revoke có negative test.
-- [x] Policy integrity và TLS pinning có negative test.
-- [x] Không chế độ ẩn; nếu không thể hiện tray icon thì agent tự dừng an toàn (`ensure_tray_available` / `test_tray_state.py`; còn cần kiểm chứng live trên Windows VM B05/B08).
-- [ ] Privacy/retention/delete-all được kiểm thử trên server và agent cache (server retention/delete-all + Live API E2E đã pass; xóa cache Windows service thật chờ B10 VM).
+Dấu tích chỉ áp dụng cho phạm vi có bằng chứng bên dưới. Ô trống nghĩa là còn thiếu một phần kiểm soát hoặc bằng chứng. Đây là bảng tự đánh giá theo yêu cầu F5.
 
-## A11 — TLS and certificate pinning
+### Xác thực và phân quyền
 
-The agent transport accepts only HTTPS, uses the platform CA store (or an explicitly configured CA bundle), verifies the requested hostname, requires TLS 1.2+, and then checks a configured leaf-certificate SPKI SHA-256 pin. Active and backup pins support planned rotation; a mismatch fails closed with no HTTP fallback. Tests use a local CA to verify valid chain/hostname, pin acceptance, backup-pin acceptance, pin mismatch, and hostname mismatch.
+- [x] Phiên người dùng dùng cookie phiên HttpOnly, Secure, SameSite=Lax, hạn 12 giờ và bị thu hồi khi đăng xuất. Các thao tác đã kiểm thử như đăng xuất và xóa dữ liệu yêu cầu CSRF.
+- [ ] Rà soát CSRF trên toàn bộ thao tác ghi dùng phiên trình duyệt. Tách đăng nhập, ghép máy và API Agent dùng thông tin xác thực riêng.
+- [x] Kiểm tra mật khẩu băm, độ dài tối thiểu 10 ký tự và khóa 15 phút sau 5 lần sai theo cặp email và IP.
+- [ ] Kiểm chứng giới hạn theo riêng IP khi thay đổi email giữa các lần thử.
+- [x] Kiểm tra quyền ở tầng truy vấn với hai gia đình và tài khoản trẻ. Giao diện không quyết định quyền truy cập API.
+- [x] Kiểm tra mã ghép dùng một lần, token hết hạn, phát lại khi làm mới và thu hồi thiết bị qua API.
+- [ ] Xác nhận quy trình gỡ cài đặt thực tế thu hồi quyền truy cập từ xa.
 
-Deployment must keep the Nginx private key and server signing key outside source control and use read-only certificate mounts. The Compose listener exposes only TLS; the API container port remains internal. Windows DPAPI/ACL protection for agent credentials remains a separate B06/Windows-delivery item.
+### Kênh truyền và dữ liệu
 
-## A12 — Backend integration review
+- [x] Agent yêu cầu HTTPS, TLS từ 1.2, xác minh CA, tên máy và SHA-256 của SPKI chứng chỉ máy chủ. Đã thử khóa chính, khóa dự phòng, sai tên và sai khóa. Không hạ xuống HTTP.
+- [x] Kiểm tra chữ ký Ed25519 trước khi áp dụng chính sách. Kiểm thử gửi lại sự kiện, lệnh và xác nhận.
+- [x] Kiểm tra giới hạn 100 sự kiện mỗi lô và 4096 byte cho thông điệp IPC trong các ca đã thử.
+- [x] Máy chủ lưu giá trị kiểm chứng mã ghép và bản băm token. Đã quan sát Agent sử dụng DPAPI trong VM ngày 07/12.
+- [ ] Xác minh AES-GCM cho từng trường nhạy cảm cần mã hóa và nguồn khóa từ môi trường hoặc DPAPI. Băm token không chứng minh đã mã hóa các trường khác.
+- [ ] Xác nhận nhật ký lưu đầy đủ người thao tác, thời điểm, IP nguồn và giá trị trước, sau. Mô hình AuditLog chưa có cột IP riêng.
+- [ ] Nghiệm thu Compose/Nginx thực tế, gồm TLS, quyền đọc khóa, IP chuyển tiếp và kiểm tra nhật ký không chứa bí mật.
 
-- Agent command notifications now authenticate with a bearer header; access tokens in WebSocket query strings are rejected. Nginx access logs omit query strings and request metadata that could contain sensitive browsing context; Uvicorn access logging is disabled.
-- Nginx overwrites `X-Forwarded-For` with the connecting peer address because login rate limiting consumes the forwarded address. This is safe for the current Compose topology where Nginx is the public entry point.
-- Backend tests cover ownership/CSRF, enrollment replay/expiry, event deduplication, request/grant idempotency, command expiry and ACK replay. See [A12 backend review evidence](evidence/A12-backend-review.md) for exact commands, results, and remaining validation gaps.
-- At the A12 review, static configuration checks passed while live Compose/Nginx/TLS and Windows integration were still pending. HTTPS pinning has since been connected to Agent sync; see the [Windows handoff](evidence/TV2-handoff-2026-12-07.md) for the later lab scope and [current progress](PROGRESS.md) for unresolved recovery issues. Live Compose/Nginx acceptance remains open.
+### Windows và quyền riêng tư
+
+- [x] Đã thử tài khoản trẻ Standard User, từ chối ghi cấu hình và dừng dịch vụ. Đã quan sát phục hồi tiến trình hỗ trợ.
+- [ ] Xác nhận ACL trên toàn bộ thư mục cấu hình bản cài cuối chỉ cho SYSTEM và Administrators ghi.
+- [ ] Kiểm tra trên Windows việc tự dừng giám sát nếu không thể hiện biểu tượng. Khởi động lại tiến trình sau khi bị kết thúc là một ca thử riêng.
+- [x] Đã thử dọn bản ghi quá hạn khi gọi trực tiếp hàm, xóa dữ liệu nghiệp vụ và quan sát một lượt xóa bộ đệm cùng thông tin xác thực trong VM.
+- [ ] Kiểm tra lịch tự dọn 90 ngày, lệnh xóa hết hạn khi máy ngoại tuyến và dữ liệu định danh còn lại sau xóa. Xem [giới hạn xóa dữ liệu](PRIVACY.md).
+
+## Bằng chứng theo phạm vi
+
+- [Đánh giá API A12](evidence/A12-backend-review.md) và [kiểm thử Dashboard](evidence/C09-e2e-results.md) bao phủ quyền truy cập, phiên và các ca gửi lặp. WebSocket dùng Bearer trong tiêu đề. Cấu hình Nginx ghi đè X-Forwarded-For và loại chuỗi truy vấn khỏi nhật ký. Cần duy trì Nginx là điểm vào công khai duy nhất, giữ khóa riêng ngoài kho mã và gắn chứng chỉ chỉ đọc.
+- [Bàn giao Windows 07/12](evidence/TV2-handoff-2026-12-07.md) ghi nhận B06, B08 và B10 trên máy ảo. [Đánh giá 08/12](evidence/TV2-stability-audit-2026-12-08.md) ghi nhận lỗi khi mất mạng kéo dài. Không suy rộng kết quả giữa các bản thực thi.
+- [Đường vòng](evidence/TV2-bypass-2026-12-07.json) và [đối chiếu 17/12](evidence/E2E-review-2026-12-17.md) phân biệt hành vi đã quan sát với những ca vẫn cần chạy trên bản triển khai.

@@ -1,34 +1,51 @@
-# Quyền riêng tư và tối thiểu dữ liệu
+# Quyền riêng tư của gia đình trong OpenGuard Kids
 
-Tài liệu áp dụng cho cả Backend, Agent và Dashboard/Tray. Backend kiểm soát quyền truy cập, retention và audit; Agent giới hạn dữ liệu thu thập và bảo vệ cache/token; giao diện giải thích cho phụ huynh và trẻ biết dữ liệu được sử dụng thế nào.
-
-Kiểm thử server và E2E ngày 03/12 đã bao phủ retention, audit redaction và luồng xóa dữ liệu. [Bản ghi Windows 07/12](evidence/TV2-handoff-2026-12-07.md) bổ sung quan sát xóa bảng local và credential trong lượt thử lifecycle. Mỗi kết quả gắn với bản đã thử; các lỗi ổn định và ca cần chạy lại được ghi tại [PROGRESS.md](PROGRESS.md).
+Ứng dụng dành cho phụ huynh quản lý máy tính của trẻ trong gia đình sau khi đã giải thích việc thu thập dữ liệu và có sự đồng ý phù hợp. Không dùng để theo dõi bí mật người lớn, nhân viên hoặc người dùng khác. Biểu tượng khay hệ thống phải luôn hiển thị khi giám sát.
 
 OpenGuard Kids là công cụ đồng hành minh bạch, không phải phần mềm theo dõi lén. Không thu thập URL đầy đủ, tiêu đề cửa sổ, nội dung gõ phím, tin nhắn/email/tài liệu, ảnh chụp màn hình, webcam hoặc nội dung trang.
 
-## Bảng dữ liệu
+## Dữ liệu được sử dụng
 
-| Dữ liệu | Mục đích | Nơi lưu | Thời hạn | Người được xem |
+Phụ huynh chỉ xem thông tin của gia đình mình. Trẻ dùng tài khoản `child-view` để xem báo cáo và nhật ký liên quan đến mình. Quyền xem báo cáo không bao gồm quyền đọc trực tiếp cơ sở dữ liệu, mã xác thực hoặc nội dung hàng đợi. Quản trị viên có quyền xem nhật ký theo vai trò.
+
+Bảng dưới đối chiếu [lược đồ máy chủ](../server/app/models/entities.py) với [quy tắc dọn dữ liệu](../server/app/services/retention.py). Mốc 90 ngày là ngưỡng khi tác vụ dọn dữ liệu chạy. Thời gian hiệu lực của mã hoặc phiên không cho biết khi nào bản ghi bị xóa.
+
+| Dữ liệu | Mục đích | Nơi lưu | Thời hạn hoặc điều kiện xóa | Người xem hoặc thành phần sử dụng |
 |---|---|---|---|---|
-| `device_id`, `child_id` | Gắn sự kiện/chính sách đúng thiết bị và hồ sơ | Server; cache agent | Khi thiết bị còn ghép; xóa khi phụ huynh xóa | Parent sở hữu, child-view của chính hồ sơ, admin có audit hợp pháp |
-| Tên file ứng dụng (basename, không đường dẫn) + SHA-256 khi có rule | Nhận diện app, áp rule và tổng hợp thời lượng | Server + agent policy/cache | Usage 90 ngày; tên app quan sát được xóa khi không còn usage hoặc rule hiện hành tham chiếu; rule đến khi được xóa | Parent, child-view cùng hồ sơ; agent đúng thiết bị |
-| Tên miền cấp hai/category | Áp rule DNS và báo cáo tối thiểu | Server + agent | 90 ngày; không lưu URL/path/query history | Parent và child-view cùng hồ sơ |
-| Thời lượng + timestamp UTC | Quota, báo cáo ngày/tuần, audit sai lệch | Server + checkpoint agent | 90 ngày; auto-delete | Parent và child-view cùng hồ sơ |
-| Event type + `policy_id`/reason | Giải thích block, dedup và audit | Server + outbox agent | 90 ngày | Parent, child-view; admin theo quyền |
-| Yêu cầu của trẻ và phản hồi | Xin thêm giờ/báo chặn nhầm | Server + queue agent | 90 ngày | Parent và child-view liên quan |
-| Audit before/after đã redaction + actor/IP | Truy trách nhiệm thay đổi chính sách | Server | 90 ngày tối thiểu theo đề bài; thay đổi phải được tài liệu hóa | Parent và child-view liên quan; admin |
-| Device token/refresh secret | Xác thực thiết bị | Hash/encrypted server; DPAPI/ACL agent | Đến revoke/gỡ thiết bị | Không hiển thị; chỉ thành phần xác thực |
-| DNS gốc của adapter | Khôi phục DHCP/static khi lỗi/gỡ | Agent ProgramData | Đến khi gỡ/khôi phục xong | LocalSystem/Administrators |
+| ID tài khoản, email, vai trò, liên kết trẻ, ngày tạo, mật khẩu đã băm | Đăng nhập, phân quyền | Máy chủ | Theo vòng đời tài khoản, chưa có lịch dọn riêng | Chủ tài khoản xem thông tin của mình, chỉ dịch vụ xác thực dùng bản băm |
+| ID phiên, ID người dùng, mã CSRF đã băm, mốc tạo, hết hạn và thu hồi | Xác thực phiên và chống giả mạo thao tác | Máy chủ, cookie trình duyệt | Phiên tối đa 12 giờ hoặc đến đăng xuất, chưa xác nhận lịch xóa bản ghi | Trình duyệt và dịch vụ xác thực |
+| Email đăng nhập, IP đăng nhập hoặc ghép máy, số lần sai, cửa sổ đếm, thời điểm khóa và cập nhật | Giới hạn lần thử | Máy chủ | Theo cửa sổ kiểm soát, chưa có lịch xóa riêng | Dịch vụ xác thực và ghép máy |
+| ID trẻ và chủ hồ sơ, tên hiển thị, nhóm tuổi, múi giờ | Chọn hồ sơ, lịch và ngày tính hạn mức | Máy chủ, cấu hình liên quan trên Agent | Theo hồ sơ, thao tác xóa lịch sử hiện vẫn giữ hồ sơ | Phụ huynh, trẻ liên quan, Agent dùng cấu hình |
+| ID, tên máy, SID Windows, ID trẻ, lần kết nối cuối, phiên bản đã áp dụng, mốc thu hồi | Gắn đúng phiên Windows và theo dõi đồng bộ | Máy chủ và Agent | Theo thiết bị, thao tác xóa lịch sử vẫn giữ liên kết | Phụ huynh xem trạng thái, dịch vụ và Agent dùng SID |
+| Tiền tố và bản băm mã ghép, ID phụ huynh và trẻ, số lần thử, hạn và mốc sử dụng | Ghép đúng thiết bị một lần | Máy chủ | Mã dùng một lần trong 10 phút, chưa có lịch dọn riêng | Phụ huynh nhận mã mới, dịch vụ kiểm tra mã |
+| Bản băm token, ID thiết bị và thông tin xác thực, mốc cấp, dùng, hết hạn, thu hồi | Xác thực máy và chống dùng lại token | Máy chủ, bí mật trên Windows bảo vệ bằng DPAPI và ACL | Truy cập 15 phút, làm mới 30 ngày, có thể thu hồi sớm. Chưa xác nhận lịch dọn bản ghi | Dịch vụ xác thực và Agent tương ứng |
+| ID, phiên bản, nội dung quy tắc, người tạo, ngày tạo, chữ ký bản phân phối | Áp dụng đúng luật và kiểm tra toàn vẹn | Máy chủ và bộ đệm Agent | Giữ phiên bản trên máy chủ đến khi xóa, bộ đệm thay khi cập nhật hợp lệ | Phụ huynh cấu hình, Agent xác minh, trẻ xem giải thích |
+| ID ứng dụng và chủ sở hữu, tên hiển thị, tên tệp chuẩn hóa, nhóm, đường dẫn nếu cấu hình, SHA-256 trong luật | Nhận diện ứng dụng, tổng hợp thời lượng | Danh mục máy chủ và luật Agent | Dọn tên quan sát khi hết tham chiếu từ thời lượng và luật hiện hành | Phụ huynh và trẻ xem báo cáo, Agent dùng luật |
+| ID máy, ứng dụng, đầu và cuối khoảng UTC, số giây hoạt động | Tính hạn mức và báo cáo | Máy chủ, bộ đếm Agent | Máy chủ tính 90 ngày từ đầu khoảng, chưa xác minh thời hạn riêng cho bộ đếm cục bộ | Phụ huynh và trẻ liên quan |
+| Loại sự kiện, thời điểm, mã lý do, dữ liệu sự kiện gồm miền hoặc nhóm khi có | Giải thích chặn và tổng hợp báo cáo | Máy chủ, hàng đợi Agent | 90 ngày từ lúc quan sát trên máy chủ, hàng đợi chờ xác nhận | Phụ huynh và trẻ xem báo cáo, Agent gửi sự kiện |
+| UUID sự kiện, mã lần khởi động, số thứ tự | Chống đếm hai lần khi gửi lại | Máy chủ và Agent | Theo khoảng sử dụng hoặc sự kiện tương ứng | Dịch vụ đồng bộ |
+| Loại, nội dung, lý do yêu cầu, trạng thái, người duyệt và thời điểm tạo, quyết định | Xin thêm giờ hoặc báo chặn nhầm | Máy chủ, hàng đợi cục bộ | Máy chủ tính 90 ngày từ lúc tạo, hàng đợi chờ xác nhận | Trẻ gửi và phụ huynh xử lý |
+| ID yêu cầu và máy, phạm vi, số giây cấp, ngày và khoảng hiệu lực | Áp dụng số phút đã duyệt đúng một lần | Máy chủ và Agent | Máy chủ dọn sau 90 ngày tính từ lúc hết hiệu lực hoặc sớm hơn khi xóa dữ liệu liên quan | Phụ huynh, trẻ và Agent liên quan |
+| Loại lệnh, nội dung, khóa chống trùng, mốc phát, hết hạn, nhận, xử lý, trạng thái và kết quả | Theo dõi thực thi và xác nhận | Máy chủ và Agent | Máy chủ tính 90 ngày từ lúc phát, lệnh có hạn thực thi riêng | Phụ huynh xem trạng thái, Agent nhận lệnh |
+| Người thao tác, thời điểm, hành động, thiết bị, loại và ID đối tượng, giá trị trước và sau đã lọc | Kiểm tra ai đổi luật | Máy chủ | 90 ngày từ khi ghi | Phụ huynh và trẻ theo phạm vi, quản trị viên |
+| ID trẻ, phiên bản lời giải thích và lúc xác nhận | Ghi nhận trẻ đã xem giải thích | Máy chủ | Đến khi xóa dữ liệu trẻ | Dịch vụ minh bạch và hồ sơ liên quan |
+| DNS gốc của bộ điều hợp | Khôi phục cấu hình mạng | ProgramData trên máy trẻ | Đến khi khôi phục hoặc gỡ thành công | SYSTEM và quản trị viên máy |
 
-Envelope kỹ thuật như UUID event, boot ID và sequence chỉ phục vụ chống trùng/khôi phục; không được dùng để thêm dữ liệu hành vi ngoài bảng trên.
+## Xóa dữ liệu và giới hạn hiện tại
 
-## Quyền và xóa dữ liệu
+1. Phụ huynh chọn **Xóa toàn bộ dữ liệu của con tôi**. [API xử lý xóa](../server/app/api/reports.py) kiểm tra quyền và CSRF, xóa khoảng sử dụng, sự kiện, yêu cầu, lần cấp giờ, chính sách, lệnh khác và xác nhận minh bạch. Tên ứng dụng hết tham chiếu được dọn theo chủ sở hữu.
+2. Máy chủ giữ hồ sơ trẻ, thiết bị, nhật ký cũ và lệnh xóa. Nhật ký mới che ID trong nội dung sau thay đổi nhưng vẫn dùng ID trẻ làm `resource_id`. Trạng thái `server_data_deleted` chỉ xác nhận bước trên máy chủ.
+3. Mỗi máy cần nhận lệnh `DELETE_ALL_DATA` và xác nhận thành công. Nếu máy ngoại tuyến, hãy coi việc xóa cục bộ là chưa xác nhận. Lệnh có hạn 24 giờ. API có thể trả lại ID lệnh cũ khi yêu cầu lặp lại, nên cần kiểm tra trạng thái từng máy nếu lệnh hết hạn.
+4. [Thử nghiệm Windows ngày 07/12](evidence/TV2-handoff-2026-12-07.md) ghi nhận xác nhận sau 0,768 giây, bảng cục bộ trống và thông tin xác thực bị xóa trong một lượt thử. Chưa có bằng chứng xóa đồng thời trên mọi máy ngoại tuyến.
 
-- Parent chỉ truy cập trẻ/thiết bị thuộc sở hữu; kiểm tra ownership ở tầng query.
-- Child-view xem cùng báo cáo và audit của chính mình, nhưng không sửa chính sách.
-- Nút “Xóa toàn bộ dữ liệu của con tôi” phải xóa server và cache/outbox liên quan trên agent; kết quả có audit không chứa dữ liệu đã xóa.
-- Tác vụ retention chạy tự động và có test bằng dữ liệu hết hạn.
+[Kiểm thử máy chủ](../server/tests/test_reports.py) gọi trực tiếp `run_retention()`. Chưa tìm thấy lịch gọi tự động trong kho mã. Cần kiểm chứng lịch chạy và dữ liệu quá hạn trên môi trường triển khai trước khi cam kết tự xóa. IP đăng nhập và ghép máy phục vụ giới hạn tần suất. Chưa xác nhận việc ghi IP cho từng thay đổi chính sách.
 
-## Phiên bản dành cho trẻ
+## Dành cho em
 
-Ứng dụng ghi lại em dùng ứng dụng hoặc nhóm trang web nào, vào lúc nào và trong bao lâu để tính thời gian và giải thích luật. Ứng dụng **không đọc** điều em gõ, tin nhắn, bài tập, URL đầy đủ và không chụp màn hình. Em được xem báo cáo giống phụ huynh, xem ai đã đổi luật và có thể xin thêm giờ hoặc báo trang bị chặn nhầm.
+Ứng dụng giúp em và bố mẹ biết em đã dùng máy bao lâu, dùng ứng dụng nào và tên miền nào bị chặn. Em có thể mở **Hôm nay em đã dùng gì** và xem ai đã đổi luật. Bố mẹ xem được báo cáo của em. Người quản trị hệ thống có thể xem nhật ký thay đổi.
+
+Ứng dụng không đọc điều em gõ, tin nhắn hay bài tập, không chụp màn hình và không lưu địa chỉ đầy đủ của trang. Khi gửi yêu cầu, em chỉ cần viết lý do ngắn gọn. Đừng viết mật khẩu hoặc chuyện riêng tư vào đó.
+
+Theo kế hoạch, máy chủ dọn lịch sử sau 90 ngày. Nhóm vẫn đang kiểm tra việc tự dọn. Em có thể nhờ bố mẹ xóa sớm. Nếu máy đang mất mạng, hãy kết nối lại để máy nhận lệnh xóa.
+
+Nếu em cần thêm giờ hoặc một trang học tập bị chặn nhầm, hãy gửi yêu cầu từ biểu tượng ứng dụng ở góc màn hình để bố mẹ xem xét.
