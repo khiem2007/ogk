@@ -1,0 +1,205 @@
+classDiagram
+    %% Scope: production ORM entities in server/app and shared Python contracts; source-level view.
+    %% API, service, auth, and database-module links are in class-diagram-server-api-services.mmd.
+
+    class Base
+    class ValueError
+    class User {
+        +str id
+        +str email
+        +str password_hash
+        +str role
+        +str? child_id
+        +datetime created_at
+    }
+    class AuthSession {
+        +str id
+        +str user_id
+        +str csrf_token_hash
+        +datetime expires_at
+        +datetime? revoked_at
+    }
+    class LoginAttempt {
+        +str email
+        +str ip_address
+        +int failed_count
+        +datetime? locked_until
+    }
+    class Child {
+        +str id
+        +str owner_id
+        +str display_name
+        +str? age_band
+        +str timezone
+    }
+    class Device {
+        +str id
+        +str child_id
+        +str name
+        +str? windows_sid
+        +datetime? last_seen_at
+        +int? applied_policy_version
+        +datetime? revoked_at
+    }
+    class DeviceAuthCredential {
+        +str id
+        +str device_id
+        +datetime access_expires_at
+        +datetime refresh_expires_at
+        +datetime? revoked_at
+    }
+    class DeviceRefreshToken {
+        +str credential_id
+        +str token_hash
+        +datetime expires_at
+        +datetime? consumed_at
+    }
+    class EnrollmentCode {
+        +str owner_id
+        +str? child_id
+        +str code_hash
+        +datetime expires_at
+        +datetime? consumed_at
+    }
+    class EnrollmentAttempt {
+        +str ip_address
+        +int failed_count
+        +datetime window_started_at
+        +datetime? locked_until
+    }
+    class Policy {
+        +str id
+        +str device_id
+        +int version
+        +str document_json
+        +str created_by
+        +datetime created_at
+    }
+    class AppCatalog {
+        +str id
+        +str owner_id
+        +str display_name
+        +str? normalized_exe_name
+        +str? normalized_path
+        +str? category
+    }
+    class UsageInterval {
+        +str event_id
+        +str device_id
+        +datetime start_utc
+        +datetime end_utc
+        +int active_seconds
+        +str? app_id
+        +int sequence
+        +str boot_id
+    }
+    class DeviceEvent {
+        +str event_id
+        +str device_id
+        +str event_type
+        +datetime observed_at
+        +str? reason_code
+        +str payload_json
+    }
+    class Request {
+        +str id
+        +str device_id
+        +str request_type
+        +str payload_json
+        +str status
+        +str? decided_by
+        +datetime created_at
+        +datetime? decided_at
+    }
+    class Grant {
+        +str? request_id
+        +str device_id
+        +str scope_json
+        +datetime valid_from
+        +datetime valid_until
+        +int amount_seconds
+        +str local_date
+    }
+    class Command {
+        +str id
+        +str device_id
+        +str type
+        +str payload_json
+        +datetime issued_at
+        +datetime expires_at
+        +str status
+        +str dedup_key
+        +str? result_json
+    }
+    class AuditLog {
+        +str? actor_user_id
+        +str? device_id
+        +str action
+        +str resource_type
+        +str resource_id
+        +datetime created_at
+    }
+    class TransparencyRecord {
+        +str child_id
+        +str explanation_version
+        +datetime acknowledged_at
+    }
+    class PolicyContractError
+    class PolicyIntegrityError
+    class PolicySigningContract {
+        <<module>>
+        +validate_policy_snapshot(snapshot)
+        +sign_policy_snapshot(snapshot, key_id, private_key) dict
+        +verify_policy_snapshot(snapshot, trusted_public_keys) dict
+        +canonical_policy_message(snapshot, key_id) bytes
+        +decode_private_key(encoded_key) bytes
+        +decode_public_keys(encoded_keys) dict
+    }
+    class TelemetryContract {
+        <<module>>
+        +executable_basename(value) str
+    }
+
+    Base <|-- User
+    Base <|-- AuthSession
+    Base <|-- LoginAttempt
+    Base <|-- Child
+    Base <|-- Device
+    Base <|-- DeviceAuthCredential
+    Base <|-- DeviceRefreshToken
+    Base <|-- EnrollmentCode
+    Base <|-- EnrollmentAttempt
+    Base <|-- Policy
+    Base <|-- AppCatalog
+    Base <|-- UsageInterval
+    Base <|-- DeviceEvent
+    Base <|-- Request
+    Base <|-- Grant
+    Base <|-- Command
+    Base <|-- AuditLog
+    Base <|-- TransparencyRecord
+
+    ValueError <|-- PolicyContractError
+    ValueError <|-- PolicyIntegrityError
+
+    User "1" <-- "0..*" AuthSession : user_id
+    User "1" <-- "0..*" Child : owner_id
+    Child "1" <-- "0..*" Device : child_id
+    Device "1" <-- "0..1" DeviceAuthCredential : device_id
+    DeviceAuthCredential "1" <-- "0..*" DeviceRefreshToken : credential_id
+    User "1" <-- "0..*" EnrollmentCode : owner_id
+    Child "0..1" <-- "0..*" EnrollmentCode : child_id
+    Device "1" <-- "0..*" Policy : device_id
+    User "1" <-- "0..*" Policy : created_by
+    User "1" <-- "0..*" AppCatalog : owner_id
+    Device "1" <-- "0..*" UsageInterval : device_id
+    AppCatalog "0..1" <-- "0..*" UsageInterval : app_id
+    Device "1" <-- "0..*" DeviceEvent : device_id
+    Device "1" <-- "0..*" Request : device_id
+    User "0..1" <-- "0..*" Request : decided_by
+    Request "0..1" <-- "0..1" Grant : request_id
+    Device "1" <-- "0..*" Grant : device_id
+    Device "1" <-- "0..*" Command : device_id
+    User "0..1" <-- "0..*" AuditLog : actor_user_id
+    Device "0..1" <-- "0..*" AuditLog : device_id
+    Child "1" <-- "0..*" TransparencyRecord : child_id

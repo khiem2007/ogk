@@ -1,0 +1,297 @@
+classDiagram
+%% Scope: Production types in agent/core, agent/sync, and agent/net; excludes tests, spikes, and docs.
+
+namespace Core {
+  class Clock {
+    <<abstract>>
+    +now_utc() datetime
+    +monotonic() float
+  }
+  class SystemClock
+  class FakeClock
+  class ServerTimeGuard {
+    +clock: Clock
+    +max_skew_seconds: float
+    +update(server_time: datetime)
+    +estimated_server_time: datetime
+    +suspect: bool
+  }
+  class ReasonCode {
+    <<enumeration>>
+    ALLOWED
+    ALLOWED_BY_GRANT
+    MANUAL_LOCK
+    APP_BLOCKED
+    DOMAIN_BLOCKED
+    OUTSIDE_SCHEDULE
+    DAILY_QUOTA_EXCEEDED
+    CATEGORY_QUOTA_EXCEEDED
+    UNMANAGED
+    CLOCK_SUSPECT
+  }
+  class Decision {
+    +allowed: bool
+    +reason_code: ReasonCode
+    +rule_id: optional string
+    +remaining_seconds: optional int
+    +next_transition_at: optional datetime
+  }
+  class ScheduleWindow {
+    +rule_id: string
+    +weekdays: frozenset[int]
+    +start: time
+    +end: time
+  }
+  class CategoryQuota {
+    +rule_id: string
+    +category_id: string
+    +limit_seconds: int
+  }
+  class AppRule {
+    +rule_id: string
+    +app_id: string
+    +executable: string
+    +blocked: bool
+    +category_id: optional string
+  }
+  class Grant {
+    +grant_id: string
+    +scope: string
+    +valid_from: datetime
+    +expires_at: datetime
+    +amount_seconds: optional int
+    +app_id: optional string
+    +local_date: optional string
+  }
+  class PolicySnapshot {
+    +version: int
+    +timezone_name: string
+    +daily_quota_seconds: optional int
+    +manual_lock: bool
+  }
+  class Sample {
+    +child_session_active: bool
+    +unlocked: bool
+    +awake: bool
+    +idle_seconds: float
+    +telemetry_fresh: bool
+    +app_id: optional string
+  }
+  class UsageCounter {
+    +clock: Clock
+    +server_time_guard: optional ServerTimeGuard
+    +observe(sample: Sample) int
+    +seconds(day: string, app_id: optional string) int
+  }
+  class EnforcementStep {
+    +decision: Decision
+    +effective_allowed: bool
+    +warning_seconds: optional int
+    +grace_remaining_seconds: int
+  }
+  class GraceController {
+    +clock: Clock
+    +grace_seconds: int
+    +observe(decision: Decision) EnforcementStep
+  }
+  class SimulationInput {
+    +elapsed_second: int
+    +sample: Sample
+    +policy: PolicySnapshot
+  }
+  class SimulationOutput {
+    +elapsed_second: int
+    +at_utc: datetime
+    +daily_used_seconds: int
+    +allowed: bool
+    +effective_allowed: bool
+    +reason_code: string
+  }
+}
+
+namespace Sync {
+  class EventTransport {
+    <<interface>>
+    +request(method: string, path: string, body: bytes, headers: Mapping) tuple
+  }
+  class ExecutionResult {
+    +status: string
+    +result_code: string
+  }
+  class CommandExecutor {
+    <<interface>>
+    +execute(command: Mapping) ExecutionResult
+  }
+  class CommandInbox {
+    +clock: Clock
+    +time_guard: optional ServerTimeGuard
+    +ingest(command: Mapping)
+    +poll(transport: EventTransport, access_token: string) int
+    +process(executor: CommandExecutor) int
+    +flush_acks(transport: EventTransport, access_token: string) int
+  }
+  class CommandEffects {
+    +manual_lock: bool
+    +manual_override: optional bool
+    +apply(command: Mapping) ExecutionResult
+    +grants() tuple[Grant]
+    +recovered(path, command) optional ExecutionResult
+  }
+  class EventOutbox {
+    +enqueue(event: Mapping)
+    +pending(limit: int) list
+    +flush(transport: EventTransport, access_token: string) int
+  }
+  class RequestOutbox {
+    +enqueue(request: Mapping)
+    +pending() list
+    +flush(transport: EventTransport, access_token: string) int
+  }
+  class SignedPolicyCache {
+    +device_id: string
+    +version: int
+    +load() optional dict
+    +store(snapshot: Mapping) dict
+    +fetch(transport: EventTransport, access_token: string) dict
+  }
+  class SyncResult {
+    +desired_policy_version: int
+    +policy_fetched: bool
+    +events_acknowledged: int
+    +requests_acknowledged: int
+    +commands_received: int
+    +commands_processed: int
+    +commands_acknowledged: int
+  }
+  class AgentSyncCycle {
+    +transport: EventTransport
+    +policy_cache: SignedPolicyCache
+    +event_outbox: EventOutbox
+    +command_inbox: optional CommandInbox
+    +time_guard: ServerTimeGuard
+    +request_outbox: optional RequestOutbox
+    +run(access_token, applied_policy_version, agent_version, health, executor) SyncResult
+  }
+  class Credentials {
+    +device_id: string
+    +access_token: string
+    +access_expires_at: string
+    +refresh_token: string
+    +refresh_expires_at: string
+  }
+  class DPAPI {
+    +protect(data: bytes) bytes
+    +unprotect(data: bytes) bytes
+  }
+  class CredentialVault {
+    +path: Path
+    +load() Credentials
+    +save(credentials: Credentials)
+    +mark_refresh_pending()
+  }
+  class DeviceIdentity {
+    +transport: EventTransport
+    +vault: CredentialVault
+    +enroll(code, name, child_sid) string
+    +token(now, force_refresh) string
+  }
+  class ReenrollmentRequired {
+    <<exception>>
+  }
+  class SyncBridge {
+    +policy
+    +grants
+    +device_id
+    +applied_version: int
+    +network: string
+    +time_guard: ServerTimeGuard
+    +recover(command) optional ExecutionResult
+    +execute(command) ExecutionResult
+  }
+  class SyncWorker {
+    +transport: PinnedHTTPSClient
+    +identity: DeviceIdentity
+    +run()
+    +command_loop()
+    +notify()
+    +close()
+  }
+}
+
+namespace Net {
+  class PinnedHTTPSClient {
+    +request(method, path, body, headers) tuple
+    +request_with_intent(method, path, before_send) tuple
+    +verified_connection()
+    +close()
+  }
+  class CertificatePinError {
+    <<exception>>
+  }
+  class CommandNotifications {
+    +receive() dict
+    +close()
+  }
+}
+
+Clock <|-- SystemClock
+Clock <|-- FakeClock
+CertificatePinError --|> ConnectionError
+ReenrollmentRequired --|> RuntimeError
+
+Decision --> ReasonCode
+PolicySnapshot o-- "0..*" ScheduleWindow
+PolicySnapshot o-- "0..*" CategoryQuota
+PolicySnapshot o-- "0..*" AppRule
+PolicySnapshot o-- "0..*" Grant
+UsageCounter ..> Sample : observes
+UsageCounter --> Clock
+UsageCounter --> ServerTimeGuard
+ServerTimeGuard --> Clock
+GraceController --> Clock
+GraceController ..> Decision : observes
+GraceController ..> EnforcementStep : returns
+EnforcementStep --> Decision
+SimulationInput --> Sample
+SimulationInput --> PolicySnapshot
+
+CommandInbox --> Clock
+CommandInbox --> ServerTimeGuard
+CommandInbox ..> EventTransport : polls and ACKs
+CommandInbox ..> CommandExecutor : processes
+CommandEffects ..> ExecutionResult : returns
+CommandEffects ..> Grant : creates
+EventOutbox ..> EventTransport : flushes
+RequestOutbox ..> EventTransport : flushes
+SignedPolicyCache ..> EventTransport : fetches
+AgentSyncCycle --> EventTransport
+AgentSyncCycle --> SignedPolicyCache
+AgentSyncCycle --> EventOutbox
+AgentSyncCycle --> CommandInbox
+AgentSyncCycle --> ServerTimeGuard
+AgentSyncCycle --> RequestOutbox
+AgentSyncCycle ..> CommandExecutor : runs commands
+AgentSyncCycle ..> SyncResult : returns
+CredentialVault ..> DPAPI : protects credential file
+CredentialVault ..> Credentials : loads and saves
+DeviceIdentity --> CredentialVault
+DeviceIdentity ..> EventTransport : enrolls and refreshes
+SyncBridge --> ServerTimeGuard
+SyncBridge ..> CommandEffects : recovers applied effects
+SyncBridge ..> CommandExecutor : supplies executor behavior
+SyncWorker --> SyncBridge
+SyncWorker --> DeviceIdentity
+SyncWorker ..> AgentSyncCycle : runs heartbeat cycle
+SyncWorker ..> CommandInbox : owns command loop
+SyncWorker ..> SignedPolicyCache
+SyncWorker ..> EventOutbox
+SyncWorker ..> RequestOutbox
+SyncWorker ..> CommandNotifications
+SyncWorker ..> PinnedHTTPSClient
+PinnedHTTPSClient ..> EventTransport : transport implementation
+CommandNotifications ..> PinnedHTTPSClient : uses verified TLS connection
+
+note for PolicySnapshot "core.engine.evaluate(policy, now, daily/category usage, app/category) returns Decision. core.policy_adapter.core_policy converts a verified snapshot mapping."
+note for UsageCounter "Measured daily usage is supplied to core.engine.evaluate; category usage is supplied by the caller."
+note for CommandEffects "CommandEffects.recovered(path, command) and apply(command) support durable, idempotent command handling."
+note for CommandNotifications "Notifications only wake durable command polling; they are not the command queue."
