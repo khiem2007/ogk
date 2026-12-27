@@ -200,7 +200,7 @@ Tôi phụ trách các hạng mục TV1 từ đặc tả và contract đến bac
 
 ### Bổ sung sau các task A — Docstring và sơ đồ kiến trúc
 
-Ngày 21–25/12, tôi bổ sung docstring/comment cho các phần TV1 và sơ đồ class/architecture trong `docs/diagrams/`.
+Ngày 21–25/12, tôi bổ sung docstring/comment cho các phần TV1 và sơ đồ class/architecture. Xem [sơ đồ kiến trúc hệ thống](ARCHITECTURE.md).
 
 **Prompt tiêu biểu tôi đã dùng**
 

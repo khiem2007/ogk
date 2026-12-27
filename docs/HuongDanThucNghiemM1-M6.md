@@ -317,7 +317,7 @@ py -3.13 .\scripts\ogk_lab_observer.py watch .\runtime\measurements\M6-usage.csv
 1. Dừng các công cụ quan sát bằng Ctrl+C. Khôi phục hạn mức, luật lọc, kết nối mạng và thiết lập trình duyệt ban đầu.
 2. Nếu gỡ Agent trên máy lab, chạy `.\scripts\quick_cleanup.ps1` trong PowerShell quản trị tại thư mục gốc. Script khôi phục DNS trước khi gỡ và giữ dữ liệu. Kiểm tra DNS sau khi gỡ. Nếu khôi phục lỗi, giữ bản sao cấu hình và xem [quy trình khôi phục](../agent/windows/DEPLOYMENT.md). Không để proxy ngừng khi bộ điều hợp vẫn trỏ vào DNS cục bộ.
 3. Dừng Vite và Backend bằng Ctrl+C trong từng cửa sổ. Dữ liệu, tài khoản và khóa của lab vẫn được giữ trong ProgramData.
-4. Điền số đo, phiên bản và điều kiện thử vào [bản Markdown](BaoCaoKyThuatMang.md). Dùng liên kết tương đối, ví dụ `![Truy vấn và phản hồi DNS](evidence/M1/02-dns-query-response.png)` sau khi ảnh đã tồn tại. Phân biệt kết quả đạt, không đạt, chưa thử và kết quả chỉ quan sát một phần.
+4. Điền số đo, phiên bản và điều kiện thử vào [bản Markdown](BaoCaoKyThuatMang.md). Dùng liên kết tương đối, ví dụ `evidence/M1/02-dns-query-response.png` sau khi ảnh đã tồn tại. Phân biệt kết quả đạt, không đạt, chưa thử và kết quả chỉ quan sát một phần.
 5. Xuất lại `docs/BaoCaoKyThuatMang.pdf` sau khi cập nhật. Kiểm tra chữ tiếng Việt, ảnh gói tin, chú thích và bảng số liệu trong PDF trước khi nộp.
 
 ### Checklist bàn giao
