@@ -1,6 +1,6 @@
 # Làm việc nhóm
 
-Backend/DNS, Windows Agent và Dashboard/Tray là ba phần cùng tạo nên OGK. Mỗi người chịu trách nhiệm mã và kiểm thử phần mình, đồng thời review các thay đổi ảnh hưởng đến API/IPC mà mình sử dụng. Xem [phân công](docs/PHAN_CONG.md) và [chuẩn bị tuần đầu](docs/KHOI_DONG_NHOM.md).
+Backend/DNS, Windows Agent và Dashboard/Tray là ba phần cùng tạo nên OGK. Mỗi người chịu trách nhiệm mã và kiểm thử phần mình, đồng thời review các thay đổi ảnh hưởng đến API/IPC mà mình sử dụng. Xem [phân công](docs/PHAN_CONG.md).
 
 1. Chọn một mã việc trong docs/PHAN_CONG.md. Ghi tên thật/GitHub handle khi nhóm chốt danh sách.
 2. Tạo nhánh `feat/TV1-A03-auth` hoặc `fix/TV2-B05-ipc`; một PR giải quyết một đầu việc.

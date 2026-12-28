@@ -5,7 +5,7 @@
 Phân công đề xuất cho **3 sinh viên, 5 tuần, trung bình 27,2 giờ/người/tuần**. Chưa có tên và năng lực thực tế;
 thay TV1–TV3 bằng tên/MSSV/GitHub handle khi nhóm thống nhất. Lịch đã chốt: **26/10/2026–29/11/2026**, ngày địa phương UTC+7. Ngày kết thúc từng task là hạn hoàn thành trong ngày đó.
 Đã đối chiếu [PDF đề bài chính thức ngày 05/11/2026](DoAn_UD_QL_SD_PC_TreEm.pdf), ma trận truy vết và 9 ảnh prototype. PDF quy định thời lượng 6 tuần; deadline nội bộ 5 tuần 26/10–29/11 vẫn giữ theo lựa chọn trước của người dùng để hoàn thành sớm.
-Mỗi dòng là một task có thể chuyển thành GitHub issue. Đây là lịch và ước lượng ban đầu; tiến độ Backend, Windows Agent và Dashboard/Tray hiện được tổng hợp trong [PROGRESS.md](PROGRESS.md), gồm cả các đợt tích hợp sau mốc 29/11. Hướng dẫn chuẩn bị cho cả ba thành viên ở [KHOI_DONG_NHOM.md](KHOI_DONG_NHOM.md).
+Mỗi dòng là một task có thể chuyển thành GitHub issue. Đây là lịch và ước lượng ban đầu; tiến độ Backend, Windows Agent và Dashboard/Tray hiện được tổng hợp trong [PROGRESS.md](PROGRESS.md), gồm cả các đợt tích hợp sau mốc 29/11.
 Ước lượng bao gồm học, code, test và tài liệu; không phải cam kết. Quỹ cũ vẫn là 136 giờ/người (408 giờ nhóm), nhưng PDF đã đưa WebSocket, SafeSearch, security và M1–M6 thành bắt buộc nên nhóm phải re-estimate; không được ngầm coi các yêu cầu mới là đã nằm trọn trong số giờ cũ.
 
 | Thành viên | Vai trò chính | Sở hữu file | Người review chính |
@@ -91,7 +91,6 @@ nhóm có 225–300 giờ trong 5 tuần và phải chốt giảm phạm vi; l�
 Không bỏ ownership/CSRF, offline dedup, SID/session hoặc DNS rollback để bù tiến độ.
 Không được cắt WebSocket, SafeSearch, bảng phân loại ≥200 mục, policy integrity, retention 90 ngày hoặc tài liệu M1–M6 vì đây là yêu cầu bắt buộc. Có thể hoãn 2FA, PDF/CSV export, template tuổi, proxy HTTP(S)/WFP và installer đẹp.
 
-Xem [lịch gửi nhóm và cách nhập Calendar](calendar/README.md).
 
 ## Hợp đồng bàn giao bắt buộc
 

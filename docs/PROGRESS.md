@@ -288,7 +288,7 @@ Lượt sửa 15/12 dựa trên ghi chú kiểm thử máy thật ngày 14/12 đ
 
 4. **Hoàn thiện tài liệu C10 & review chéo:**
    - Tạo `docs/BaoCao.docx` (báo cáo tổng hợp đồ án, phân công & tỷ trọng, kết quả kiểm thử thật và giới hạn trung thực), `demo/README.md` (kịch bản & shot list quay video 5–7 phút), `docs/evidence/C05-tray-tests.md`.
-   - Cập nhật `README.md` (hướng dẫn cài & chạy máy sạch ≤15 phút), `dashboard/README.md`, `agent/tray/README.md`, `dashboard/e2e/README.md`, `docs/evidence/C01`, `C02`, `C09`, `docs/PRIVACY.md`, `docs/THREATMODEL.md`, `docs/DECISIONS.md`, `docs/adr/ADR-0001` & `ADR-0002` (ghi nhận review TV3), `docs/REQUIREMENTS_TRACEABILITY.md`, `docs/AI_USAGE.md`.
+   - Cập nhật `README.md` (hướng dẫn cài & chạy máy sạch ≤15 phút), `dashboard/README.md`, `agent/tray/README.md`, `dashboard/e2e/README.md`, [C01](evidence/C01-ui-ux-plan.md), [C02](evidence/C02-dashboard-build.md), [C09](evidence/C09-e2e-results.md), `docs/PRIVACY.md`, `docs/THREATMODEL.md`, `docs/DECISIONS.md`, [ADR-0001](adr/ADR-0001-degraded-telemetry-accounting.md) và [ADR-0002](adr/ADR-0002-disconnect-is-not-lock.md) (ghi nhận review TV3), `docs/REQUIREMENTS_TRACEABILITY.md`, `docs/AI_USAGE.md`.
 
 ### Kết quả kiểm chứng toàn diện 2026-12-03
 
