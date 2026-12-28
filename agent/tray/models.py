@@ -24,6 +24,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from agent.sync.storage import decode_storage_text, encode_storage_text
+from contracts.storage_encryption import StorageCipher
+
 ALLOWED_REQUEST_TYPES = {"time_extension", "app_exception", "false_positive"}
 
 LEGACY_REQUEST_TYPE_MAP = {
@@ -98,9 +101,10 @@ def explain_reason_code(
 class OfflineRequestStore:
     """Hàng đợi SQLite cục bộ giúp yêu cầu offline của trẻ không bị mất khi restart."""
 
-    def __init__(self, db_path: Path) -> None:
+    def __init__(self, db_path: Path, cipher: StorageCipher) -> None:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.cipher = cipher
         self._conn = sqlite3.connect(self.db_path)
         self._conn.execute(
             """
@@ -127,8 +131,14 @@ class OfflineRequestStore:
                 (
                     entry["request_id"],
                     entry["type"],
-                    entry["note"],
-                    json.dumps(entry.get("payload", {}), sort_keys=True, separators=(",", ":")),
+                    encode_storage_text(
+                        entry["note"], self.cipher, context="agent.tray_offline_requests.reason"
+                    ),
+                    encode_storage_text(
+                        json.dumps(entry.get("payload", {}), sort_keys=True, separators=(",", ":")),
+                        self.cipher,
+                        context="agent.tray_offline_requests.payload_json",
+                    ),
                     entry["queued_at"],
                 ),
             )
@@ -145,8 +155,14 @@ class OfflineRequestStore:
             {
                 "request_id": row[0],
                 "type": row[1],
-                "note": row[2],
-                "payload": json.loads(row[3]),
+                "note": decode_storage_text(
+                    row[2], self.cipher, context="agent.tray_offline_requests.reason"
+                ),
+                "payload": json.loads(
+                    decode_storage_text(
+                        row[3], self.cipher, context="agent.tray_offline_requests.payload_json"
+                    )
+                ),
                 "queued_at": row[4],
             }
             for row in rows
@@ -209,13 +225,16 @@ class TrayState:
 
     # Tùy chọn lưu hàng đợi offline bền vững bằng SQLite
     queue_db_path: Optional[Path] = None
+    queue_cipher: Optional[StorageCipher] = field(default=None, repr=False, compare=False)
     _store: Optional[OfflineRequestStore] = field(default=None, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if self.online and self.connectivity == "offline":
             self.connectivity = "online"
         if self.queue_db_path is not None:
-            self._store = OfflineRequestStore(Path(self.queue_db_path))
+            if self.queue_cipher is None:
+                raise ValueError("A DPAPI-backed storage cipher is required for the offline request queue")
+            self._store = OfflineRequestStore(Path(self.queue_db_path), self.queue_cipher)
             self.offline_requests = self._store.load_all()
 
     @property

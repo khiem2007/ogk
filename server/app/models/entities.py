@@ -1,21 +1,31 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, String, Text, UniqueConstraint, event
 from sqlalchemy.orm import Mapped, mapped_column
 
 from server.app.db.base import Base
+from server.app.db.encrypted import EncryptedText
+from server.app.auth.lookup import (
+    device_sid_index,
+    enrollment_ip_index,
+    login_email_index,
+    login_ip_index,
+    user_email_index,
+)
 
 
 class User(Base):
     __tablename__ = "users"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    email: Mapped[str] = mapped_column(EncryptedText("users.email"), nullable=False)
+    email_index: Mapped[str | None] = mapped_column(String(160))
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(32), nullable=False, default="parent")
     child_id: Mapped[str | None] = mapped_column(ForeignKey("children.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(nullable=False)
     __table_args__ = (
         CheckConstraint("role IN ('parent','child-view','admin')", name="ck_users_role"),
+        Index("uq_users_email_index", "email_index", unique=True),
     )
 
 
@@ -36,13 +46,16 @@ class AuthSession(Base):
 class LoginAttempt(Base):
     __tablename__ = "login_attempts"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    email: Mapped[str] = mapped_column(String(255), primary_key=False, nullable=False)
-    ip_address: Mapped[str] = mapped_column(String(45), nullable=False)
+    email: Mapped[str] = mapped_column(EncryptedText("login_attempts.email"), nullable=False)
+    email_index: Mapped[str | None] = mapped_column(String(160))
+    ip_address: Mapped[str] = mapped_column(EncryptedText("login_attempts.ip_address"), nullable=False)
+    ip_address_index: Mapped[str | None] = mapped_column(String(160))
     failed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     locked_until: Mapped[datetime | None]
     updated_at: Mapped[datetime] = mapped_column(nullable=False)
     __table_args__ = (
         UniqueConstraint("email", "ip_address", name="uq_login_attempt_email_ip"),
+        Index("uq_login_attempt_email_ip_index", "email_index", "ip_address_index", unique=True),
     )
 
 
@@ -50,7 +63,7 @@ class Child(Base):
     __tablename__ = "children"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    display_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    display_name: Mapped[str] = mapped_column(EncryptedText("children.display_name"), nullable=False)
     age_band: Mapped[str | None] = mapped_column(String(32))
     timezone: Mapped[str] = mapped_column(String(64), nullable=False)
 
@@ -59,13 +72,17 @@ class Device(Base):
     __tablename__ = "devices"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     child_id: Mapped[str] = mapped_column(ForeignKey("children.id", ondelete="CASCADE"), nullable=False)
-    windows_sid: Mapped[str | None] = mapped_column(String(255), unique=True)
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    windows_sid: Mapped[str | None] = mapped_column(EncryptedText("devices.windows_sid"))
+    windows_sid_index: Mapped[str | None] = mapped_column(String(160))
+    name: Mapped[str] = mapped_column(EncryptedText("devices.name"), nullable=False)
     token_hash: Mapped[str | None] = mapped_column(String(255))
     last_seen_at: Mapped[datetime | None]
     applied_policy_version: Mapped[int | None] = mapped_column(Integer)
     revoked_at: Mapped[datetime | None]
-    __table_args__ = (Index("ix_devices_child_id", "child_id"),)
+    __table_args__ = (
+        Index("ix_devices_child_id", "child_id"),
+        Index("uq_devices_windows_sid_index", "windows_sid_index", unique=True),
+    )
 
 
 class DeviceAuthCredential(Base):
@@ -110,7 +127,8 @@ class EnrollmentCode(Base):
 
 class EnrollmentAttempt(Base):
     __tablename__ = "enrollment_attempts"
-    ip_address: Mapped[str] = mapped_column(String(45), primary_key=True)
+    ip_address: Mapped[str] = mapped_column(EncryptedText("enrollment_attempts.ip_address"), nullable=False)
+    ip_address_index: Mapped[str] = mapped_column(String(160), primary_key=True)
     failed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     window_started_at: Mapped[datetime] = mapped_column(nullable=False)
     locked_until: Mapped[datetime | None]
@@ -121,7 +139,7 @@ class Policy(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     device_id: Mapped[str] = mapped_column(ForeignKey("devices.id", ondelete="CASCADE"), nullable=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False)
-    document_json: Mapped[str] = mapped_column(Text, nullable=False)
+    document_json: Mapped[str] = mapped_column(EncryptedText("policies.document_json"), nullable=False)
     created_by: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(nullable=False)
     __table_args__ = (UniqueConstraint("device_id", "version", name="uq_policies_device_version"),)
@@ -131,9 +149,9 @@ class AppCatalog(Base):
     __tablename__ = "app_catalog"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    display_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    normalized_exe_name: Mapped[str | None] = mapped_column(String(255))
-    normalized_path: Mapped[str | None] = mapped_column(Text)
+    display_name: Mapped[str] = mapped_column(EncryptedText("app_catalog.display_name"), nullable=False)
+    normalized_exe_name: Mapped[str | None] = mapped_column(EncryptedText("app_catalog.normalized_exe_name"))
+    normalized_path: Mapped[str | None] = mapped_column(EncryptedText("app_catalog.normalized_path"))
     category: Mapped[str | None] = mapped_column(String(64))
 
 
@@ -164,7 +182,7 @@ class DeviceEvent(Base):
     event_type: Mapped[str] = mapped_column(String(64), nullable=False)
     observed_at: Mapped[datetime] = mapped_column(nullable=False)
     reason_code: Mapped[str | None] = mapped_column(String(64))
-    payload_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    payload_json: Mapped[str] = mapped_column(EncryptedText("device_events.payload_json"), nullable=False, default="{}")
     __table_args__ = (
         UniqueConstraint("device_id", "event_id", name="uq_events_device_event"),
         Index("ix_events_device_time", "device_id", "observed_at"),
@@ -176,8 +194,8 @@ class Request(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     device_id: Mapped[str] = mapped_column(ForeignKey("devices.id", ondelete="CASCADE"), nullable=False)
     request_type: Mapped[str] = mapped_column(String(64), nullable=False)
-    payload_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
-    reason: Mapped[str | None] = mapped_column(Text)
+    payload_json: Mapped[str] = mapped_column(EncryptedText("requests.payload_json"), nullable=False, default="{}")
+    reason: Mapped[str | None] = mapped_column(EncryptedText("requests.reason"))
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
     decided_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(nullable=False)
@@ -193,7 +211,7 @@ class Grant(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     request_id: Mapped[str | None] = mapped_column(ForeignKey("requests.id", ondelete="CASCADE"), unique=True)
     device_id: Mapped[str] = mapped_column(ForeignKey("devices.id", ondelete="CASCADE"), nullable=False)
-    scope_json: Mapped[str] = mapped_column(Text, nullable=False)
+    scope_json: Mapped[str] = mapped_column(EncryptedText("grants.scope_json"), nullable=False)
     valid_from: Mapped[datetime] = mapped_column(nullable=False)
     valid_until: Mapped[datetime] = mapped_column(nullable=False)
     amount_seconds: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -205,14 +223,14 @@ class Command(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     device_id: Mapped[str] = mapped_column(ForeignKey("devices.id", ondelete="CASCADE"), nullable=False)
     type: Mapped[str] = mapped_column(String(64), nullable=False)
-    payload_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    payload_json: Mapped[str] = mapped_column(EncryptedText("commands.payload_json"), nullable=False, default="{}")
     issued_at: Mapped[datetime] = mapped_column(nullable=False)
     expires_at: Mapped[datetime] = mapped_column(nullable=False)
     delivered_at: Mapped[datetime | None]
     resolved_at: Mapped[datetime | None]
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="queued")
     dedup_key: Mapped[str] = mapped_column(String(36), nullable=False)
-    result_json: Mapped[str | None] = mapped_column(Text)
+    result_json: Mapped[str | None] = mapped_column(EncryptedText("commands.result_json"))
     __table_args__ = (
         UniqueConstraint("device_id", "dedup_key", name="uq_commands_device_dedup"),
         CheckConstraint("status IN ('queued','delivered','executed','failed','expired')", name="ck_commands_status"),
@@ -227,8 +245,8 @@ class AuditLog(Base):
     action: Mapped[str] = mapped_column(String(64), nullable=False)
     resource_type: Mapped[str] = mapped_column(String(64), nullable=False)
     resource_id: Mapped[str] = mapped_column(String(36), nullable=False)
-    before_json: Mapped[str | None] = mapped_column(Text)
-    after_json: Mapped[str | None] = mapped_column(Text)
+    before_json: Mapped[str | None] = mapped_column(EncryptedText("audit_logs.before_json"))
+    after_json: Mapped[str | None] = mapped_column(EncryptedText("audit_logs.after_json"))
     created_at: Mapped[datetime] = mapped_column(nullable=False)
     __table_args__ = (
         Index("ix_audit_actor_time", "actor_user_id", "created_at"),
@@ -242,3 +260,28 @@ class TransparencyRecord(Base):
     child_id: Mapped[str] = mapped_column(ForeignKey("children.id", ondelete="CASCADE"), nullable=False)
     explanation_version: Mapped[str] = mapped_column(String(36), nullable=False)
     acknowledged_at: Mapped[datetime] = mapped_column(nullable=False)
+
+
+@event.listens_for(User, "before_insert")
+@event.listens_for(User, "before_update")
+def _set_user_email_index(mapper, connection, target: User) -> None:
+    target.email_index = user_email_index(target.email)
+
+
+@event.listens_for(LoginAttempt, "before_insert")
+@event.listens_for(LoginAttempt, "before_update")
+def _set_login_attempt_indexes(mapper, connection, target: LoginAttempt) -> None:
+    target.email_index = login_email_index(target.email)
+    target.ip_address_index = login_ip_index(target.ip_address)
+
+
+@event.listens_for(Device, "before_insert")
+@event.listens_for(Device, "before_update")
+def _set_device_sid_index(mapper, connection, target: Device) -> None:
+    target.windows_sid_index = device_sid_index(target.windows_sid) if target.windows_sid else None
+
+
+@event.listens_for(EnrollmentAttempt, "before_insert")
+@event.listens_for(EnrollmentAttempt, "before_update")
+def _set_enrollment_ip_index(mapper, connection, target: EnrollmentAttempt) -> None:
+    target.ip_address_index = enrollment_ip_index(target.ip_address)

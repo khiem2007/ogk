@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from server.app.auth.agent import get_current_device
 from server.app.auth.dependencies import get_current_user, require_csrf
+from server.app.auth.lookup import device_sid_index, enrollment_ip_index
 from server.app.auth.security import (
     enrollment_code_hash,
     hash_device_token,
@@ -135,7 +136,9 @@ def _check_enrollment_throttle(
     now,
 ) -> EnrollmentAttempt | None:
     """Từ chối IP còn trong thời gian khóa hoặc đặt lại bộ đếm khi cửa sổ thử sai đã hết."""
-    attempt = db.get(EnrollmentAttempt, ip_address)
+    attempt = db.query(EnrollmentAttempt).filter(
+        EnrollmentAttempt.ip_address_index == enrollment_ip_index(ip_address)
+    ).first()
     if attempt and attempt.locked_until and attempt.locked_until > now:
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="ENROLLMENT_RATE_LIMITED")
     if attempt and attempt.window_started_at + ATTEMPT_WINDOW <= now:
@@ -263,7 +266,13 @@ def enroll_device(
     if not name:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="DEVICE_NAME_REQUIRED")
 
-    existing = db.query(Device).filter(Device.windows_sid == payload.windows_sid).first() if payload.windows_sid is not None else None
+    existing = (
+        db.query(Device).filter(
+            Device.windows_sid_index == device_sid_index(payload.windows_sid)
+        ).first()
+        if payload.windows_sid is not None
+        else None
+    )
     if existing is not None and existing.child_id != child.id:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="WINDOWS_SID_ALREADY_ENROLLED")
 

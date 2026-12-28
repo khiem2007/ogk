@@ -1,4 +1,5 @@
 import base64
+import json
 
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -20,11 +21,19 @@ def _production_config() -> dict[str, str]:
         "OGK_ENROLLMENT_PEPPER": "p" * 32,
         "OGK_POLICY_SIGNING_KEY_ID": "prod-key",
         "OGK_POLICY_SIGNING_PRIVATE_KEY": base64.b64encode(private_key).decode("ascii"),
+        "OGK_DATA_ENCRYPTION_KEYS": json.dumps(
+            {"prod-key-1": base64.b64encode(bytes(range(32))).decode("ascii")}
+        ),
+        "OGK_ACTIVE_DATA_ENCRYPTION_KEY_ID": "prod-key-1",
+        "OGK_LOOKUP_HMAC_KEY": base64.b64encode(bytes(range(32, 64))).decode("ascii"),
+        "OGK_LOOKUP_HMAC_KEY_ID": "lookup-1",
     }
 
 
 def test_development_config_does_not_require_production_secrets() -> None:
-    validate_runtime_config({"OGK_ENV": "development"})
+    config = _production_config()
+    config["OGK_ENV"] = "development"
+    validate_runtime_config(config)
 
 
 def test_production_config_requires_all_secrets() -> None:

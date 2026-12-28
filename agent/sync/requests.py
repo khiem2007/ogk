@@ -13,7 +13,9 @@ from typing import Any
 from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 
+from contracts.storage_encryption import StorageCipher
 from agent.sync.outbox import EventTransport
+from agent.sync.storage import decode_storage_text, encode_storage_text
 
 
 @lru_cache(maxsize=1)
@@ -26,7 +28,8 @@ def _validator() -> Draft202012Validator:
 
 
 class RequestOutbox:
-    def __init__(self, database: Path) -> None:
+    def __init__(self, database: Path, cipher: StorageCipher | None = None) -> None:
+        self.cipher = cipher
         self.connection = sqlite3.connect(database)
         self.connection.execute("CREATE TABLE IF NOT EXISTS requests (request_id TEXT PRIMARY KEY, body TEXT NOT NULL)")
         self.connection.commit()
@@ -40,16 +43,23 @@ class RequestOutbox:
             raise ValueError("request ID must be canonical")
         current = self.connection.execute("SELECT body FROM requests WHERE request_id=?", (request_id,)).fetchone()
         if current is not None:
-            if json.loads(current[0]) != dict(request):
+            stored = decode_storage_text(current[0], self.cipher, context="agent.requests.body")
+            if json.loads(stored) != dict(request):
                 raise ValueError("conflicting replay of request ID")
             return
         body = json.dumps(dict(request), sort_keys=True, separators=(",", ":"), allow_nan=False)
         with self.connection:
-            self.connection.execute("INSERT INTO requests(request_id, body) VALUES (?, ?)", (request_id, body))
+            self.connection.execute(
+                "INSERT INTO requests(request_id, body) VALUES (?, ?)",
+                (request_id, encode_storage_text(body, self.cipher, context="agent.requests.body")),
+            )
 
     def pending(self) -> list[dict[str, Any]]:
         rows = self.connection.execute("SELECT body FROM requests ORDER BY rowid").fetchall()
-        return [json.loads(row[0]) for row in rows]
+        return [
+            json.loads(decode_storage_text(row[0], self.cipher, context="agent.requests.body"))
+            for row in rows
+        ]
 
     def flush(self, transport: EventTransport, access_token: str) -> int:
         acknowledged = 0

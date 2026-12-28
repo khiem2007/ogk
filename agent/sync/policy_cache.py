@@ -10,12 +10,21 @@ from typing import Any
 
 from agent.core.policy_integrity import verify_policy_snapshot
 from agent.sync.outbox import EventTransport
+from agent.sync.storage import decode_storage_text, encode_storage_text
+from contracts.storage_encryption import StorageCipher
 
 
 class SignedPolicyCache:
-    def __init__(self, database: Path, device_id: str, trusted_keys: Mapping[str, bytes]) -> None:
+    def __init__(
+        self,
+        database: Path,
+        device_id: str,
+        trusted_keys: Mapping[str, bytes],
+        cipher: StorageCipher | None = None,
+    ) -> None:
         self.device_id = device_id
         self.trusted_keys = trusted_keys
+        self.cipher = cipher
         self.connection = sqlite3.connect(database)
         self.connection.execute(
             "CREATE TABLE IF NOT EXISTS policy_cache (slot INTEGER PRIMARY KEY CHECK(slot=1), version INTEGER NOT NULL, body TEXT NOT NULL)"
@@ -31,7 +40,8 @@ class SignedPolicyCache:
         row = self.connection.execute("SELECT version, body FROM policy_cache WHERE slot=1").fetchone()
         if row is None:
             return None
-        snapshot = json.loads(row[1])
+        body = decode_storage_text(row[1], self.cipher, context="agent.policy_cache.body")
+        snapshot = json.loads(body)
         verified = verify_policy_snapshot(
             snapshot,
             self.trusted_keys,
@@ -57,7 +67,10 @@ class SignedPolicyCache:
             self.connection.execute(
                 "INSERT INTO policy_cache(slot, version, body) VALUES (1, ?, ?) "
                 "ON CONFLICT(slot) DO UPDATE SET version=excluded.version, body=excluded.body",
-                (verified["policy_version"], serialized),
+                (
+                    verified["policy_version"],
+                    encode_storage_text(serialized, self.cipher, context="agent.policy_cache.body"),
+                ),
             )
         return verified
 

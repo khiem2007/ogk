@@ -1,4 +1,7 @@
 from collections.abc import Iterator
+import base64
+import json
+import os
 from pathlib import Path
 
 import pytest
@@ -8,6 +11,18 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from server.app.db.session import create_app_engine
+
+
+os.environ.setdefault(
+    "OGK_DATA_ENCRYPTION_KEYS",
+    json.dumps({"test-key": base64.b64encode(bytes(range(32))).decode("ascii")}),
+)
+os.environ.setdefault("OGK_ACTIVE_DATA_ENCRYPTION_KEY_ID", "test-key")
+os.environ.setdefault(
+    "OGK_LOOKUP_HMAC_KEY",
+    base64.b64encode(bytes(range(32, 64))).decode("ascii"),
+)
+os.environ.setdefault("OGK_LOOKUP_HMAC_KEY_ID", "test-lookup")
 
 
 @pytest.fixture

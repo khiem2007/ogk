@@ -42,11 +42,13 @@ class Credentials:
 
 
 class DPAPI:
+    def __init__(self, *, machine_scope=True):
+        self.machine_scope=machine_scope
+
     def protect(self,data):
         import win32crypt
-        # Machine scope permits the elevated enrollment CLI and LocalSystem
-        # service to share this file; its directory must have SYSTEM/Admin ACLs.
-        return win32crypt.CryptProtectData(data,None,None,None,None,5)
+        flags=1|(4 if self.machine_scope else 0)
+        return win32crypt.CryptProtectData(data,None,None,None,None,flags)
 
     def unprotect(self,data):
         import win32crypt

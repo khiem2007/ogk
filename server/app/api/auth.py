@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from server.app.auth.dependencies import get_current_user, require_csrf
+from server.app.auth.lookup import login_email_index, login_ip_index, user_email_index
 from server.app.auth.security import (
     hash_csrf_token,
     new_csrf_token,
@@ -59,19 +60,22 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
     """Xác thực email/mật khẩu, ghi session vào DB rồi mới phát cookie phiên và CSRF cho trình duyệt."""
     email = payload.email.strip().lower()
     ip_address = _client_ip(request)
+    user_email_key = user_email_index(email)
+    attempt_email_key = login_email_index(email)
+    attempt_ip_key = login_ip_index(ip_address)
 
     if not validate_password_length(payload.password):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="PASSWORD_TOO_SHORT")
 
     attempt = db.query(LoginAttempt).filter(
-        LoginAttempt.email == email,
-        LoginAttempt.ip_address == ip_address,
+        LoginAttempt.email_index == attempt_email_key,
+        LoginAttempt.ip_address_index == attempt_ip_key,
     ).first()
     now = utc_now()
     if attempt and attempt.locked_until and attempt.locked_until > now:
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="LOGIN_LOCKED")
 
-    user = db.query(User).filter(User.email == email).first()
+    user = db.query(User).filter(User.email_index == user_email_key).first()
     valid = bool(user and verify_password(user.password_hash, payload.password))
 
     if not valid:

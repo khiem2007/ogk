@@ -2,6 +2,8 @@ import os
 from collections.abc import Mapping
 from pathlib import Path
 
+from contracts.storage_encryption import StorageCipher
+
 
 DEFAULT_DATABASE_URL = "sqlite:///./runtime/ogk.db"
 
@@ -18,6 +20,7 @@ def validate_runtime_config(environ: Mapping[str, str] | None = None) -> None:
     if environment not in {"development", "test", "production", "prod"}:
         raise ValueError("OGK_ENV must be development, test, or production")
     if environment not in {"production", "prod"}:
+        StorageCipher.from_environment(config)
         return
 
     required = (
@@ -25,6 +28,10 @@ def validate_runtime_config(environ: Mapping[str, str] | None = None) -> None:
         "OGK_ENROLLMENT_PEPPER",
         "OGK_POLICY_SIGNING_KEY_ID",
         "OGK_POLICY_SIGNING_PRIVATE_KEY",
+        "OGK_DATA_ENCRYPTION_KEYS",
+        "OGK_ACTIVE_DATA_ENCRYPTION_KEY_ID",
+        "OGK_LOOKUP_HMAC_KEY",
+        "OGK_LOOKUP_HMAC_KEY_ID",
     )
     missing = [name for name in required if not config.get(name, "").strip()]
     if missing:
@@ -35,6 +42,8 @@ def validate_runtime_config(environ: Mapping[str, str] | None = None) -> None:
         raise ValueError("Production OGK_DATABASE_URL must be a file-backed SQLite URL")
     if len(config["OGK_ENROLLMENT_PEPPER"].encode("utf-8")) < 32:
         raise ValueError("Production OGK_ENROLLMENT_PEPPER must contain at least 32 bytes")
+
+    StorageCipher.from_environment(config)
 
     from contracts.policy_signing import decode_private_key, validate_policy_key_id
 

@@ -24,11 +24,27 @@ python -m pip install -r requirements-dev.txt
 - Mỗi connection SQLite bật `PRAGMA foreign_keys=ON`, `PRAGMA journal_mode=WAL` và `PRAGMA busy_timeout=5000`.
 - Alembic là nguồn tạo schema. Không chạy `Base.metadata.create_all()` ngoài migration/test.
 - Enrollment API yêu cầu `OGK_ENROLLMENT_PEPPER` ổn định, bí mật, tối thiểu 32 bytes. Tạo một giá trị riêng cho môi trường bằng `python -c "import secrets; print(secrets.token_urlsafe(32))"` và lưu trong secret manager/environment, không commit vào file.
+- Mọi môi trường cũng cần `OGK_DATA_ENCRYPTION_KEYS` (JSON key ID → base64 AES key 32 bytes), `OGK_ACTIVE_DATA_ENCRYPTION_KEY_ID`, `OGK_LOOKUP_HMAC_KEY` (base64 32 bytes) và `OGK_LOOKUP_HMAC_KEY_ID`. Giữ data key cũ trong key ring đến khi không còn ciphertext dùng key ID đó; giữ lookup key ổn định để chỉ mục đăng nhập tiếp tục khớp. Blind index che email/SID/IP nhưng vẫn cho biết các bản ghi có cùng giá trị.
+
+Tạo vật liệu khóa mới tại terminal an toàn, chuyển từng dòng vào secret manager/environment, rồi xóa khỏi clipboard/output history theo chính sách vận hành:
+
+```powershell
+python -c "import base64,json,secrets; kid='ogk-data-v1'; print('OGK_DATA_ENCRYPTION_KEYS='+json.dumps({kid:base64.b64encode(secrets.token_bytes(32)).decode()},separators=(',',':'))); print('OGK_ACTIVE_DATA_ENCRYPTION_KEY_ID='+kid); print('OGK_LOOKUP_HMAC_KEY='+base64.b64encode(secrets.token_bytes(32)).decode()); print('OGK_LOOKUP_HMAC_KEY_ID=ogk-lookup-v1')"
+```
 
 ```powershell
 python -m alembic -c server/alembic.ini upgrade head
 python -m uvicorn server.app.main:app --host 127.0.0.1 --port 8000
 ```
+
+Với database đã có dữ liệu từ bản cũ, dừng API, nâng schema trước rồi chạy migration dữ liệu có backup bắt buộc. Không khởi động API production cho tới khi migration kết thúc thành công; startup sẽ từ chối schema chưa mã hóa:
+
+```powershell
+python -m alembic -c server/alembic.ini upgrade head
+python -m server.app.db.encrypt --database runtime/ogk.db --backup runtime/backups/ogk-pre-aes.sqlite3 --confirm
+```
+
+Giữ backup trên volume được mã hóa và hạn chế quyền đọc; backup pre-migration chứa plaintext cũ. Khóa AES-GCM và lookup HMAC không được lưu cùng file database hoặc commit vào repository.
 
 ## Kiểm thử
 

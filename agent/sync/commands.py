@@ -14,6 +14,8 @@ from typing import Any, Protocol
 from agent.core.clock import Clock
 from agent.core.server_time import ServerTimeGuard
 from agent.sync.outbox import EventTransport
+from agent.sync.storage import decode_storage_text, encode_storage_text
+from contracts.storage_encryption import StorageCipher
 
 
 @dataclass(frozen=True)
@@ -81,9 +83,17 @@ def _validate_command(command: Mapping[str, Any]) -> tuple[str, datetime]:
 
 
 class CommandInbox:
-    def __init__(self, database: Path, clock: Clock, *, time_guard: ServerTimeGuard | None = None) -> None:
+    def __init__(
+        self,
+        database: Path,
+        clock: Clock,
+        *,
+        time_guard: ServerTimeGuard | None = None,
+        cipher: StorageCipher | None = None,
+    ) -> None:
         self.clock = clock
         self.time_guard = time_guard
+        self.cipher = cipher
         self.connection = sqlite3.connect(database)
         self.connection.execute(
             "CREATE TABLE IF NOT EXISTS commands (command_id TEXT PRIMARY KEY, body TEXT NOT NULL, result TEXT)"
@@ -95,7 +105,8 @@ class CommandInbox:
         body = json.dumps(dict(command), sort_keys=True, separators=(",", ":"), allow_nan=False)
         existing = self.connection.execute("SELECT body FROM commands WHERE command_id=?", (command_id,)).fetchone()
         if existing is not None:
-            original = json.loads(existing[0])
+            stored = decode_storage_text(existing[0], self.cipher, context="agent.commands.body")
+            original = json.loads(stored)
             # The server may change queued -> delivered, but not command intent.
             original.pop("status")
             current = dict(command)
@@ -104,7 +115,10 @@ class CommandInbox:
                 raise ValueError("conflicting replay of command ID")
             return
         with self.connection:
-            self.connection.execute("INSERT INTO commands(command_id, body) VALUES (?, ?)", (command_id, body))
+            self.connection.execute(
+                "INSERT INTO commands(command_id, body) VALUES (?, ?)",
+                (command_id, encode_storage_text(body, self.cipher, context="agent.commands.body")),
+            )
 
     def poll(self, transport: EventTransport, access_token: str) -> int:
         status, _, body = transport.request(
@@ -128,7 +142,8 @@ class CommandInbox:
             raise RuntimeError("clock skew prevents command execution")
         rows = self.connection.execute("SELECT command_id, body FROM commands WHERE result IS NULL ORDER BY rowid").fetchall()
         processed = 0
-        for command_id, body in rows:
+        for command_id, stored_body in rows:
+            body = decode_storage_text(stored_body, self.cipher, context="agent.commands.body")
             command = json.loads(body)
             _, expires = _validate_command(command)
             now = self.clock.now_utc().astimezone(timezone.utc)

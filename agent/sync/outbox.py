@@ -13,6 +13,9 @@ from typing import Any, Protocol
 from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 
+from contracts.storage_encryption import StorageCipher
+from agent.sync.storage import decode_storage_text, encode_storage_text
+
 
 @lru_cache(maxsize=1)
 def _validator() -> Draft202012Validator:
@@ -28,7 +31,8 @@ class EventTransport(Protocol):
 
 
 class EventOutbox:
-    def __init__(self, database: Path) -> None:
+    def __init__(self, database: Path, cipher: StorageCipher | None = None) -> None:
+        self.cipher = cipher
         self.connection = sqlite3.connect(database)
         self.connection.execute(
             "CREATE TABLE IF NOT EXISTS events (event_id TEXT PRIMARY KEY, body TEXT NOT NULL)"
@@ -45,13 +49,14 @@ class EventOutbox:
         serialized = json.dumps(dict(event), separators=(",", ":"), allow_nan=False)
         existing = self.connection.execute("SELECT body FROM events WHERE event_id=?", (event_id,)).fetchone()
         if existing is not None:
-            if json.loads(existing[0]) != dict(event):
+            stored = decode_storage_text(existing[0], self.cipher, context="agent.events.body")
+            if json.loads(stored) != dict(event):
                 raise ValueError("conflicting replay of event ID")
             return
         with self.connection:
             self.connection.execute(
                 "INSERT INTO events(event_id, body) VALUES (?, ?)",
-                (event_id, serialized),
+                (event_id, encode_storage_text(serialized, self.cipher, context="agent.events.body")),
             )
 
     def pending(self, limit: int = 100) -> list[dict[str, Any]]:
@@ -60,7 +65,10 @@ class EventOutbox:
         rows = self.connection.execute(
             "SELECT body FROM events ORDER BY rowid LIMIT ?", (limit,)
         ).fetchall()
-        return [json.loads(row[0]) for row in rows]
+        return [
+            json.loads(decode_storage_text(row[0], self.cipher, context="agent.events.body"))
+            for row in rows
+        ]
 
     def flush(self, transport: EventTransport, access_token: str) -> int:
         events = self.pending()

@@ -20,6 +20,8 @@ from agent.windows.process_rules import AppBlockRule, ProcessIdentity, ProcessHa
 from agent.windows.process_executor import WindowsProcessExecutor
 from agent.windows.diagnostics import timed
 from agent.windows import wts
+from agent.sync.storage_keys import StorageKeyStore
+from agent.sync.storage_migration import validate_state_storage
 
 
 class RestartBudget:
@@ -109,11 +111,21 @@ class Runtime:
             os.environ['OGK_TIMING_TRACE']='1'
         self.root=Path(__file__).resolve().parents[2]
         self.state=Path(config_path).parent
+        self.storage_cipher=StorageKeyStore(
+            self.state/'storage-key.dpapi',
+            machine_scope=True,
+        ).load_or_create()
+        validate_state_storage(self.state,self.storage_cipher)
         self.stop=stop
         self.broker=Broker(self.config['child_sid'])
         self.broker.status['service_pid']=os.getpid()
         self.pipe=PipeServer(self.broker)
-        self.counter=UsageCounter(self.state/'usage.sqlite',SystemClock(),self.config.get('timezone','Asia/Bangkok'))
+        self.counter=UsageCounter(
+            self.state/'usage.sqlite',
+            SystemClock(),
+            self.config.get('timezone','Asia/Bangkok'),
+            cipher=self.storage_cipher,
+        )
         self.rules=tuple(AppBlockRule(**rule) for rule in self.config.get('app_rules',[]))
         self.process_hash_cache=ProcessHashCache()
         self.budget=RestartBudget()
@@ -128,7 +140,14 @@ class Runtime:
         self.recent_domain_notices=OrderedDict()
         if self.config.get('server'):
             from agent.windows.coordinator import Coordinator
-            self.coordinator=Coordinator(self.config,self.state,self.counter,self.broker,self.stop)
+            self.coordinator=Coordinator(
+                self.config,
+                self.state,
+                self.counter,
+                self.broker,
+                self.stop,
+                self.storage_cipher,
+            )
             from agent.windows.session_control import WindowsSessionControl
             self.coordinator.session_control=WindowsSessionControl(self.config['child_sid'])
             self.coordinator.delete_hook=self.delete_child_cache

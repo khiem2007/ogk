@@ -49,6 +49,12 @@ settings = {
     'OGK_ENROLLMENT_PEPPER': secrets.token_urlsafe(48),
     'OGK_POLICY_SIGNING_KEY_ID': 'project-lab',
     'OGK_POLICY_SIGNING_PRIVATE_KEY': base64.b64encode(signer.private_bytes_raw()).decode(),
+    'OGK_DATA_ENCRYPTION_KEYS': json.dumps({
+        'project-lab-data-v1': base64.b64encode(secrets.token_bytes(32)).decode(),
+    }, separators=(',', ':')),
+    'OGK_ACTIVE_DATA_ENCRYPTION_KEY_ID': 'project-lab-data-v1',
+    'OGK_LOOKUP_HMAC_KEY': base64.b64encode(secrets.token_bytes(32)).decode(),
+    'OGK_LOOKUP_HMAC_KEY_ID': 'project-lab-lookup-v1',
 }
 (lab/'server.env.json').write_text(json.dumps(settings, indent=2), encoding='utf-8')
 os.environ.update(settings)

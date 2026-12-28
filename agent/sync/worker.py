@@ -21,6 +21,7 @@ from agent.sync.cycle import AgentSyncCycle
 from agent.sync.outbox import EventOutbox
 from agent.sync.policy_cache import SignedPolicyCache
 from agent.sync.requests import RequestOutbox
+from contracts.storage_encryption import StorageCipher
 
 
 class SyncBridge:
@@ -40,10 +41,11 @@ class SyncBridge:
         self.wake=threading.Event()
         self.time_guard=ServerTimeGuard(SystemClock())
         self.effects_path=None
+        self.effects_cipher=None
 
     def recover(self,command):
         from agent.sync.effects import CommandEffects
-        return CommandEffects.recovered(self.effects_path,command) if self.effects_path else None
+        return CommandEffects.recovered(self.effects_path,command,self.effects_cipher) if self.effects_path else None
 
     def execute(self,command):
         if self.deleted:
@@ -59,8 +61,9 @@ class SyncBridge:
 
 
 class SyncWorker:
-    def __init__(self,config,state: Path,bridge: SyncBridge,stop):
+    def __init__(self,config,state: Path,bridge: SyncBridge,stop,storage_cipher: StorageCipher | None = None):
         self.config,self.state,self.bridge,self.stop=config,state,bridge,stop
+        self.storage_cipher=storage_cipher
         self.transport=PinnedHTTPSClient(config['url'],config['pins'],ca_bundle=config.get('ca_bundle'),timeout=3)
         self.identity=DeviceIdentity(self.transport,CredentialVault(state/'credentials.dpapi'))
         self.thread=threading.Thread(target=self.run,name='ogk-sync',daemon=True)
@@ -105,7 +108,12 @@ class SyncWorker:
     def command_loop(self):
         # This thread exclusively owns the durable inbox. An event upload,
         # policy fetch or grants request must not delay urgent delivery/ACK.
-        inbox=CommandInbox(self.state/'commands.sqlite',SystemClock(),time_guard=self.bridge.time_guard)
+        inbox=CommandInbox(
+            self.state/'commands.sqlite',
+            SystemClock(),
+            time_guard=self.bridge.time_guard,
+            cipher=self.storage_cipher,
+        )
         failures=0
         try:
             while not self.stop.is_set():
@@ -143,9 +151,9 @@ class SyncWorker:
             with self.bridge.lock:
                 self.bridge.device_id=credentials.device_id
             keys={key:base64.b64decode(value,validate=True) for key,value in self.config['policy_keys'].items()}
-            cache=SignedPolicyCache(self.state/'policy.sqlite',credentials.device_id,keys)
-            outbox=EventOutbox(self.state/'events.sqlite')
-            requests=RequestOutbox(self.state/'requests.sqlite')
+            cache=SignedPolicyCache(self.state/'policy.sqlite',credentials.device_id,keys,self.storage_cipher)
+            outbox=EventOutbox(self.state/'events.sqlite',self.storage_cipher)
+            requests=RequestOutbox(self.state/'requests.sqlite',self.storage_cipher)
             resources=[cache,outbox,requests]
             cached=cache.load()
             with self.bridge.lock:

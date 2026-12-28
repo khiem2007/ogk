@@ -165,3 +165,17 @@ def test_retention_removes_app_identity_after_last_usage_expires(reports_api):
         counts = run_retention(db)
         assert counts["app_catalog"] == 1
         assert db.get(AppCatalog, app_id) is None
+
+
+def test_retention_job_uses_application_session_factory(monkeypatch, migrated_sqlite):
+    from server.app.services import retention_scheduler
+
+    _, sessions = migrated_sqlite
+    monkeypatch.setattr(retention_scheduler, "SessionLocal", sessions)
+    monkeypatch.setattr(
+        retention_scheduler,
+        "run_retention",
+        lambda db: {"usage_intervals": 2},
+    )
+
+    assert retention_scheduler.run_retention_job() == {"usage_intervals": 2}

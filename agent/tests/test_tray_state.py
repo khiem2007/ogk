@@ -16,11 +16,22 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
+from contracts.storage_encryption import StorageCipher
 
 # Đảm bảo import từ root project
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+
+def _storage_cipher() -> StorageCipher:
+    return StorageCipher(
+        {"test": bytes(range(32))},
+        "test",
+        bytes(range(32, 64)),
+        "test-lookup",
+    )
+
 
 from agent.tray.ipc_client import (
     DEFAULT_WINDOWS_PIPE,
@@ -125,7 +136,7 @@ class TestTrayState:
     def test_sqlite_offline_queue_survives_restart(self, tmp_path: Path):
         """Yêu cầu offline lưu SQLite không bị mất khi Tray khởi động lại."""
         db_file = tmp_path / "tray_queue.sqlite"
-        s1 = TrayState(queue_db_path=db_file)
+        s1 = TrayState(queue_db_path=db_file, queue_cipher=_storage_cipher())
         added = s1.add_offline_request(
             "time_extension",
             "Cần thêm 15 phút làm bài",
@@ -134,7 +145,7 @@ class TestTrayState:
         )
         s1.close()
 
-        s2 = TrayState(queue_db_path=db_file)
+        s2 = TrayState(queue_db_path=db_file, queue_cipher=_storage_cipher())
         try:
             assert s2.pending_count() == 1
             assert s2.offline_requests[0]["request_id"] == added["request_id"]
@@ -144,7 +155,7 @@ class TestTrayState:
         finally:
             s2.close()
 
-        s3 = TrayState(queue_db_path=db_file)
+        s3 = TrayState(queue_db_path=db_file, queue_cipher=_storage_cipher())
         try:
             assert s3.pending_count() == 0
         finally:

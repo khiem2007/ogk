@@ -8,12 +8,15 @@ from zoneinfo import ZoneInfo
 
 from agent.core.models import Grant
 from agent.sync.commands import ExecutionResult,_validate_command,_parse_time
+from agent.sync.storage import decode_storage_text,encode_storage_text
+from contracts.storage_encryption import StorageCipher
 
 
 class CommandEffects:
-    def __init__(self,path: Path,clock,timezone_name):
+    def __init__(self,path: Path,clock,timezone_name,cipher: StorageCipher | None = None):
         self.clock=clock
         self.zone=ZoneInfo(timezone_name)
+        self.cipher=cipher
         self.connection=sqlite3.connect(path)
         self.connection.executescript('''
             CREATE TABLE IF NOT EXISTS effects(command_id TEXT PRIMARY KEY,intent TEXT NOT NULL,result TEXT NOT NULL);
@@ -41,7 +44,7 @@ class CommandEffects:
             self.connection.execute("INSERT INTO local_state VALUES ('policy_version',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(str(version),))
 
     @staticmethod
-    def recovered(path,command):
+    def recovered(path,command,cipher: StorageCipher | None = None):
         if not Path(path).exists():
             return None
         _validate_command(command)
@@ -50,7 +53,8 @@ class CommandEffects:
         with sqlite3.connect(path) as connection:
             row=connection.execute('SELECT intent,result FROM effects WHERE command_id=?',(command['command_id'],)).fetchone()
         if row:
-            if row[0]!=json.dumps(intent,sort_keys=True):
+            stored=decode_storage_text(row[0],cipher,context='agent.effects.intent')
+            if stored!=json.dumps(intent,sort_keys=True):
                 raise ValueError('Conflicting command effect replay')
             return ExecutionResult(**json.loads(row[1]))
         return None
@@ -80,9 +84,9 @@ class CommandEffects:
                 raise ValueError('Grant scope invalid')
             body=json.dumps(value,sort_keys=True)
             previous=self.connection.execute('SELECT body FROM server_grants WHERE grant_id=?',(identifier,)).fetchone()
-            if previous and previous[0]!=body:
+            if previous and decode_storage_text(previous[0],self.cipher,context='agent.server_grants.body')!=body:
                 raise ValueError('Grant replay changed its expiry or scope')
-            prepared.append((identifier,body))
+            prepared.append((identifier,encode_storage_text(body,self.cipher,context='agent.server_grants.body')))
         with self.connection:
             self.connection.execute('DELETE FROM server_grants')
             self.connection.executemany('INSERT INTO server_grants VALUES (?,?)',prepared)
@@ -94,7 +98,8 @@ class CommandEffects:
         serialized=json.dumps(intent,sort_keys=True)
         row=self.connection.execute('SELECT intent,result FROM effects WHERE command_id=?',(identifier,)).fetchone()
         if row:
-            if row[0]!=serialized:
+            stored=decode_storage_text(row[0],self.cipher,context='agent.effects.intent')
+            if stored!=serialized:
                 raise ValueError('Conflicting command effect replay')
             return ExecutionResult(**json.loads(row[1]))
         now=self.clock.now_utc().astimezone(timezone.utc)
@@ -116,25 +121,38 @@ class CommandEffects:
                 end=min(now+timedelta(seconds=900),midnight) if kind=='TEMPORARY_TIME_EXEMPTION' else midnight
                 grant={'grant_id':command['payload']['grant_id'],'scope':'TIME_EXEMPTION',
                        'valid_from':now.isoformat(),'expires_at':end.isoformat()}
-                self.connection.execute('INSERT OR IGNORE INTO local_grants VALUES (?,?)',(grant['grant_id'],json.dumps(grant)))
+                body=json.dumps(grant)
+                self.connection.execute(
+                    'INSERT OR IGNORE INTO local_grants VALUES (?,?)',
+                    (grant['grant_id'],encode_storage_text(body,self.cipher,context='agent.local_grants.body')),
+                )
             if kind=='DELETE_ALL_DATA':
                 self.connection.execute('DELETE FROM local_grants')
                 self.connection.execute('DELETE FROM server_grants')
                 self.connection.execute('DELETE FROM local_state')
                 self.connection.execute("INSERT INTO local_state VALUES ('deleted','true')")
             result=ExecutionResult('executed',('SESSION_LOCKED' if session_locked else 'SESSION_DISCONNECTED') if kind=='LOCK_SESSION' else 'APPLIED')
-            self.connection.execute('INSERT INTO effects VALUES (?,?,?)',(identifier,serialized,json.dumps(result.__dict__)))
+            self.connection.execute(
+                'INSERT INTO effects VALUES (?,?,?)',
+                (
+                    identifier,
+                    encode_storage_text(serialized,self.cipher,context='agent.effects.intent'),
+                    json.dumps(result.__dict__),
+                ),
+            )
         return result
 
     def grants(self):
         result=[]
         now=self.clock.now_utc()
         for (body,) in self.connection.execute('SELECT body FROM local_grants'):
+            body=decode_storage_text(body,self.cipher,context='agent.local_grants.body')
             value=json.loads(body)
             start,end=_parse_time(value['valid_from']),_parse_time(value['expires_at'])
             if start<=now<end:
                 result.append(Grant(value['grant_id'],value['scope'],start,end))
         for (body,) in self.connection.execute('SELECT body FROM server_grants'):
+            body=decode_storage_text(body,self.cipher,context='agent.server_grants.body')
             value=json.loads(body)
             start,end=_parse_time(value['valid_from']),_parse_time(value['valid_until'])
             scope=value['scope']

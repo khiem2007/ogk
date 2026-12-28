@@ -10,6 +10,8 @@ from zoneinfo import ZoneInfo
 
 from agent.core.clock import Clock
 from agent.core.server_time import ServerTimeGuard
+from agent.sync.storage import encode_storage_text
+from contracts.storage_encryption import StorageCipher
 
 
 @dataclass(frozen=True)
@@ -24,7 +26,7 @@ class Sample:
 class UsageCounter:
     """Persist whole measured seconds; never infer usage across restart or sleep."""
 
-    def __init__(self, database: Path, clock: Clock, timezone_name: str, *, max_sample_gap: float = 30, idle_threshold_seconds: float = 300, server_time_guard: ServerTimeGuard | None = None) -> None:
+    def __init__(self, database: Path, clock: Clock, timezone_name: str, *, max_sample_gap: float = 30, idle_threshold_seconds: float = 300, server_time_guard: ServerTimeGuard | None = None, cipher: StorageCipher | None = None) -> None:
         if max_sample_gap <= 0:
             raise ValueError("max_sample_gap must be positive")
         if idle_threshold_seconds <= 0:
@@ -34,8 +36,9 @@ class UsageCounter:
         self.max_sample_gap = max_sample_gap
         self.idle_threshold_seconds = idle_threshold_seconds
         self.server_time_guard = server_time_guard
+        self.cipher = cipher
         self.connection = sqlite3.connect(database)
-        self.connection.execute("CREATE TABLE IF NOT EXISTS usage (day TEXT NOT NULL, app_id TEXT NOT NULL, seconds INTEGER NOT NULL, PRIMARY KEY(day, app_id))")
+        self.connection.execute("CREATE TABLE IF NOT EXISTS usage (day TEXT NOT NULL, app_key TEXT NOT NULL, app_id TEXT NOT NULL, seconds INTEGER NOT NULL, PRIMARY KEY(day, app_key))")
         self.connection.execute("CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         self.connection.commit()
         stored = self.connection.execute("SELECT value FROM state WHERE key='wall_high_water'").fetchone()
@@ -52,10 +55,21 @@ class UsageCounter:
         if not seconds:
             return
         for app in (("", app_id) if app_id else ("",)):
+            app_value = app or ""
+            app_key = (
+                self.cipher.blind_index(app_value, context="agent.usage.app_id")
+                if self.cipher is not None
+                else app_value
+            )
+            stored_app = encode_storage_text(
+                app_value,
+                self.cipher,
+                context="agent.usage.app_id",
+            )
             self.connection.execute(
-                "INSERT INTO usage(day, app_id, seconds) VALUES (?, ?, ?) "
-                "ON CONFLICT(day, app_id) DO UPDATE SET seconds=seconds+excluded.seconds",
-                (day, app, seconds),
+                "INSERT INTO usage(day, app_key, app_id, seconds) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT(day, app_key) DO UPDATE SET seconds=seconds+excluded.seconds",
+                (day, app_key, stored_app, seconds),
             )
 
     def observe(self, sample: Sample) -> int:
@@ -117,7 +131,13 @@ class UsageCounter:
         return credited
 
     def seconds(self, day: str, app_id: str | None = None) -> int:
-        row = self.connection.execute("SELECT seconds FROM usage WHERE day=? AND app_id=?", (day, app_id or "")).fetchone()
+        app_value = app_id or ""
+        app_key = (
+            self.cipher.blind_index(app_value, context="agent.usage.app_id")
+            if self.cipher is not None
+            else app_value
+        )
+        row = self.connection.execute("SELECT seconds FROM usage WHERE day=? AND app_key=?", (day, app_key)).fetchone()
         return row[0] if row else 0
 
     def close(self) -> None:

@@ -36,6 +36,8 @@ Mức ảnh hưởng là đánh giá định tính nếu sự cố xảy ra. M�
 
 EoP là leo thang đặc quyền. TM11 gom các cách thay đổi đường phân giải hoặc vượt ranh giới tài khoản. TM12 mô tả hậu quả mất quyền truy cập do cấu hình sai.
 
+Mã hóa này bảo vệ dữ liệu DB/SQLite bị đọc ngoại tuyến khi key được bảo vệ độc lập; không bảo vệ dữ liệu đã giải mã trong tiến trình đang chạy, không thay TLS/authorization, và không tự mã hóa backup pre-migration. Mất key làm mất khả năng giải mã; không xóa/đổi key thủ công nếu chưa có quy trình re-encryption đã kiểm thử.
+
 ## Checklist ASVS rút gọn
 
 Dấu tích chỉ áp dụng cho phạm vi có bằng chứng bên dưới. Ô trống nghĩa là còn thiếu một phần kiểm soát hoặc bằng chứng. Đây là bảng tự đánh giá theo yêu cầu F5.
@@ -56,7 +58,7 @@ Dấu tích chỉ áp dụng cho phạm vi có bằng chứng bên dưới. Ô t
 - [x] Kiểm tra chữ ký Ed25519 trước khi áp dụng chính sách. Kiểm thử gửi lại sự kiện, lệnh và xác nhận.
 - [x] Kiểm tra giới hạn 100 sự kiện mỗi lô và 4096 byte cho thông điệp IPC trong các ca đã thử.
 - [x] Máy chủ lưu giá trị kiểm chứng mã ghép và bản băm token. Đã quan sát Agent sử dụng DPAPI trong VM ngày 07/12.
-- [ ] Xác minh AES-GCM cho từng trường nhạy cảm cần mã hóa và nguồn khóa từ môi trường hoặc DPAPI. Băm token không chứng minh đã mã hóa các trường khác.
+- [x] Các trường nội dung/PII ở server và SQLite Agent dùng AES-GCM với key ID, xác thực AAD và migration backup-first; khóa server ở environment, khóa Windows ở DPAPI. Email/SID/IP dùng HMAC blind index để tra cứu, nên equality vẫn lộ. Production key provisioning, ACL/DPAPI Windows thực tế và backup volume vẫn cần nghiệm thu.
 - [ ] Xác nhận nhật ký lưu đầy đủ người thao tác, thời điểm, IP nguồn và giá trị trước, sau. Mô hình AuditLog chưa có cột IP riêng.
 - [ ] Nghiệm thu Compose/Nginx thực tế, gồm TLS, quyền đọc khóa, IP chuyển tiếp và kiểm tra nhật ký không chứa bí mật.
 

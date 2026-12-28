@@ -136,6 +136,8 @@ def _run():
     from PySide6.QtWidgets import QSystemTrayIcon
     from agent.tray.app import OgkTrayApp
     from agent.tray.models import TrayState
+    from agent.sync.credentials import DPAPI
+    from agent.sync.storage_keys import StorageKeyStore
     ipc=HelperIPC()
     class B05Tray(OgkTrayApp):
         last_block = 0
@@ -197,7 +199,12 @@ def _run():
 
     queue_path=Path(os.environ['LOCALAPPDATA'])/'OpenGuardKidsB05'/'requests.sqlite'
     queue_path.parent.mkdir(parents=True,exist_ok=True)
-    app=B05Tray(ipc=ipc,state=TrayState(queue_db_path=queue_path))
+    queue_cipher=StorageKeyStore(
+        queue_path.with_suffix('.storage-key.dpapi'),
+        machine_scope=False,
+        protector=DPAPI(machine_scope=False),
+    ).load_or_create()
+    app=B05Tray(ipc=ipc,state=TrayState(queue_db_path=queue_path,queue_cipher=queue_cipher))
     notifications=register_notifications(app,ipc.signals)
     ipc.session_probe.start()
     timer=QTimer(app)

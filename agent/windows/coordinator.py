@@ -21,18 +21,26 @@ from agent.sync.outbox import EventOutbox
 from agent.sync.requests import RequestOutbox
 from agent.sync.worker import SyncBridge,SyncWorker
 from agent.windows.process_rules import AppBlockRule
+from contracts.storage_encryption import StorageCipher
 
 
 class Coordinator:
-    def __init__(self,config,state,counter,broker,stop):
+    def __init__(self,config,state,counter,broker,stop,storage_cipher: StorageCipher | None = None):
         self.config,self.state,self.counter,self.broker=config,state,counter,broker
+        self.storage_cipher=storage_cipher
         self.clock=SystemClock()
         self.bridge=SyncBridge()
-        self.effects=CommandEffects(state/'effects.sqlite',self.clock,config.get('timezone','Asia/Bangkok'))
+        self.effects=CommandEffects(
+            state/'effects.sqlite',
+            self.clock,
+            config.get('timezone','Asia/Bangkok'),
+            storage_cipher,
+        )
         self.bridge.effects_path=state/'effects.sqlite'
+        self.bridge.effects_cipher=storage_cipher
         self.bridge.deleted=self.effects.deleted
         self.bridge.delete_acknowledged=self.effects.deleted and not (state/'credentials.dpapi').exists()
-        self.worker=SyncWorker(config['server'],state,self.bridge,stop)
+        self.worker=SyncWorker(config['server'],state,self.bridge,stop,storage_cipher)
         self.grace=GraceController(self.clock)
         self.policy=None
         self.pending_lock=None
@@ -45,7 +53,7 @@ class Coordinator:
         self.policy_disconnect_requested=False
         self.boot=str(uuid4())
         self.sequence=0
-        self.events=EventOutbox(state/'events.sqlite')
+        self.events=EventOutbox(state/'events.sqlite',storage_cipher)
         self.last_gap=None
         self.last_clock_event=0
         self.delete_hook=None
@@ -80,7 +88,7 @@ class Coordinator:
         request={'schema_version':1,'request_id':payload['request_id'],'request_type':kind,
             'created_at':self.clock.now_utc().isoformat(),'reason':payload['reason'],'payload':data}
         # This callback runs on the pipe thread: use its own SQLite connection.
-        store=RequestOutbox(self.state/'requests.sqlite')
+        store=RequestOutbox(self.state/'requests.sqlite',self.storage_cipher)
         try:
             previous=store.connection.execute('SELECT body FROM requests WHERE request_id=?',(request['request_id'],)).fetchone()
             if previous:

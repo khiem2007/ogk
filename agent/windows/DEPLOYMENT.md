@@ -2,6 +2,8 @@
 
 **Cập nhật 15/12/2026.** Tài liệu này bao phủ Backend/SQLite/API/DNS resolver (TV1), Windows Agent/sync/DNS adapter (TV2), Dashboard/Tray (TV3). Giữ đường dẫn cũ để các liên kết hiện có tiếp tục hoạt động. Dùng PowerShell; các lệnh bắt đầu ở thư mục gốc repository, trừ khi ghi khác.
 
+Server cần AES-GCM key ring và lookup HMAC secrets; Agent tạo DPAPI-protected machine key cho Service và user-scope key cho Tray. Khi nâng cấp cài đặt đã có dữ liệu, dừng app/service/Tray và chạy migration có backup trước khi khởi động bản mới. Xem [hướng dẫn mã hóa/migration SQLite](../sync/README.md) và [cấu hình server](../../server/README.md).
+
 Đây là **hướng dẫn chạy và tiêu chí kiểm tra**, không phải xác nhận hệ thống đã ổn định. Evidence gần nhất 08/12 ghi 278 regression tests đạt nhưng campaign dài thất bại khi mất NIC (`Missing service telemetry`), helper thay PID và VM có UTC/QPC lệch đáng kể. Usage một giờ/M5, native grace/fallback, S3 và reboot không giám sát chưa chốt. Xem [checklist Windows](CHECKLIST.md), [tiến độ](../../docs/PROGRESS.md), [chẩn đoán clock/profile](../../docs/evidence/TV2-clock-and-profile-findings-2026-12-08.md).
 
 Đọc theo thứ tự: phần mềm (2) → Demo (3) → backend/tài khoản/HTTPS (4) → Agent/policy/DNS (5) → vận hành/khôi phục (6) → test tự động (7) → 32 ca nghiệm thu (8) → ổn định (9). Mục 10 trình bày triển khai server bằng Docker; phần cuối giữ hướng dẫn chi tiết cho Agent và bộ script kiểm thử Windows.

@@ -9,7 +9,8 @@ Compose runs one FastAPI worker with SQLite on a persistent volume behind Nginx.
 1. Copy `.env.example` to `.env` in this directory and set unique production values. Keep `.env` and all key/certificate files out of source control.
    - Generate an enrollment pepper with `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
    - Generate the Ed25519 seed with `python -c "import base64, secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"`. Set a stable `OGK_POLICY_SIGNING_KEY_ID`; provision the corresponding public key to agents using `OGK_POLICY_VERIFY_PUBLIC_KEYS`.
-   - `OGK_POLICY_SIGNING_PRIVATE_KEY` is a base64-encoded 32-byte seed. Production startup rejects missing or malformed database, pepper, or signing-key settings.
+   - Generate the AES-GCM key ring and separate blind-index key with `python -c "import base64,json,secrets; kid='ogk-data-v1'; print('OGK_DATA_ENCRYPTION_KEYS='+json.dumps({kid:base64.b64encode(secrets.token_bytes(32)).decode()},separators=(',',':'))); print('OGK_ACTIVE_DATA_ENCRYPTION_KEY_ID='+kid); print('OGK_LOOKUP_HMAC_KEY='+base64.b64encode(secrets.token_bytes(32)).decode()); print('OGK_LOOKUP_HMAC_KEY_ID=ogk-lookup-v1')"`. Store output only in the secret manager/environment; the lookup key ID and HMAC key must remain stable for existing indexes.
+   - `OGK_POLICY_SIGNING_PRIVATE_KEY`, AES data keys, and lookup HMAC key are base64-encoded 32-byte values (the data-key setting is a JSON key ring). Production startup rejects missing or malformed values.
 2. Obtain a trusted certificate and private key for the deployment hostname. Place `fullchain.pem` and `privkey.pem` in `deploy/certs/`; Compose mounts this directory read-only. Do not use a test/fixture key for deployment.
 3. From the repository root, build and start:
 
@@ -26,6 +27,17 @@ Compose runs one FastAPI worker with SQLite on a persistent volume behind Nginx.
    ```
 
 The database volume is mounted at `/data/ogk.db`; migrations run at app startup before Uvicorn starts. Keep one worker while using SQLite. The app is not directly published, and the proxy has no plaintext HTTP listener.
+
+For an existing pre-encryption database, do not let the app start against legacy rows. Stop it, apply the schema revision in a one-off container, run the backup-first data migration, then start the app:
+
+```powershell
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml stop app proxy
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml run --rm --no-deps app python -m alembic -c server/alembic.ini upgrade head
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml run --rm --no-deps app python -m server.app.db.encrypt --database /data/ogk.db --backup /backups/ogk-pre-aes.sqlite3 --confirm
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d app proxy
+```
+
+The migration backup contains the legacy plaintext values. Keep `/backups` on an encrypted, access-restricted volume and preserve the matching AES key material separately from the database.
 
 ## Agent TLS pinning
 
