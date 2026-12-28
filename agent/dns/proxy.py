@@ -72,13 +72,14 @@ class DNSResponseCache:
             response.header.id = int.from_bytes(query[:2], "big")
             elapsed = int(now - entry.stored_at)
             for record in (*response.rr, *response.auth, *response.ar):
-                record.ttl = max(0, record.ttl - elapsed)
+                if record.rtype != QTYPE.OPT:
+                    record.ttl = max(0, record.ttl - elapsed)
             return response.pack()
 
     def put(self, query: bytes, protocol: str, response_data: bytes) -> None:
         """Chỉ lưu câu trả lời thành công và giới hạn thời gian lưu theo TTL của bản ghi."""
         response = DNSRecord.parse(response_data)
-        if response.header.rcode != RCODE.NOERROR or not response.rr:
+        if response.header.tc or response.header.rcode != RCODE.NOERROR or not response.rr:
             return
         record_ttls = [
             record.ttl
@@ -273,12 +274,12 @@ class DNSProxy:
                 query_data, protocol == "tcp", self.timeout
             )
             response = DNSRecord.parse(response_data)
-            if response.header.id != request.header.id or not response.header.qr:
+            if response.header.id != request.header.id or not response.header.qr or response.questions != request.questions:
                 raise DNSError("upstream returned a mismatched DNS response")
             if protocol == "udp" and response.header.tc:
                 response_data = self._upstream_resolver(query_data, True, self.timeout)
                 response = DNSRecord.parse(response_data)
-                if response.header.id != request.header.id or not response.header.qr:
+                if response.header.id != request.header.id or not response.header.qr or response.questions != request.questions:
                     raise DNSError("TCP retry returned a mismatched DNS response")
         except (OSError, DNSError, ValueError) as error:
             LOGGER.warning("DNS upstream request failed (%s)", type(error).__name__)

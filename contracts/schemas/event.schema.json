@@ -136,6 +136,10 @@
                                     "DOMAIN_BLOCKED"
                                 ]
                             },
+                            "domain": {
+                                "type": "string",
+                                "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+                            },
                             "subject_type": {
                                 "type": "string",
                                 "enum": [

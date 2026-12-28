@@ -2,8 +2,10 @@ param(
     [Parameter(Mandatory)] [string]$AgentDirectory,
     [Parameter(Mandatory)] [string]$ChildAccount,
     [Parameter(Mandatory)] [string]$NetworkConfig,
-    [switch]$AutoDetectDns
+    [switch]$AutoDetectDns,
+    [string]$DnsUpstream
 )
+if ($DnsUpstream -and !$AutoDetectDns) { throw 'Use -DnsUpstream together with -AutoDetectDns.' }
 $ErrorActionPreference='Stop'
 $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run elevated in the Windows lab.' }
@@ -17,8 +19,9 @@ if (-not $sid.StartsWith('S-1-5-21-')) { throw 'A standard Child user is require
 if (@(Get-LocalGroupMember -SID 'S-1-5-32-544' | Where-Object { $_.SID.Value -eq $sid }).Count) { throw 'Child cannot be an administrator.' }
 $network=Get-Content -LiteralPath $NetworkConfig -Raw | ConvertFrom-Json
 if (-not $network.server.url -or -not $network.server.pins -or -not $network.server.policy_keys) { throw 'HTTPS origin, pins and policy verification keys are required.' }
+if ($null -eq $network.dns) { $network | Add-Member -NotePropertyName dns -NotePropertyValue @{enabled=$false} -Force }
 if ($AutoDetectDns) {
-    $detectedDns = & (Join-Path $PSScriptRoot 'detect_dns.ps1')
+    $detectedDns = & (Join-Path $PSScriptRoot 'detect_dns.ps1') -DnsUpstream $DnsUpstream
     $network | Add-Member -NotePropertyName dns -NotePropertyValue $detectedDns -Force
     Write-Output ('DNS adapter: '+$detectedDns.adapter_guids[0]+'; upstream: '+$detectedDns.upstream)
 }

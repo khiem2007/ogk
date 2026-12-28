@@ -78,7 +78,8 @@ def evaluate(
 
     # Enforce the daily usage limit.
     extra = sum(g.amount_seconds or 0 for g in grants if g.scope == "EXTRA_TIME")
-    remaining = None if policy.daily_quota_seconds is None else max(0, policy.daily_quota_seconds + extra - daily_used_seconds)
+    quota = policy.quota_for_weekday(local.weekday())
+    remaining = None if quota is None else max(0, quota + extra - daily_used_seconds)
     if remaining == 0 and not time_exemption:
         return Decision(False, ReasonCode.DAILY_QUOTA_EXCEEDED, rule_id="daily-quota", remaining_seconds=0, next_transition_at=midnight)
 

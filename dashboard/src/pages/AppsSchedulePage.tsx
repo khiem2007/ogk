@@ -570,6 +570,7 @@ export function AppsSchedulePage({
                 {
                   expected_version: baseVersion,
                   total_daily_minutes: Math.round(draft.quotas.total_daily_seconds / 60),
+                  weekend_daily_minutes: Math.round(draft.quotas.weekend_daily_seconds / 60),
                   schedule_slots_count: draft.schedule.length,
                   blocked_apps: draft.apps
                     .filter((a) => a.decision === 'block')

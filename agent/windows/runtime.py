@@ -16,7 +16,7 @@ from agent.core.clock import SystemClock
 from agent.core.counter import Sample, UsageCounter
 from agent.windows.broker import Broker
 from agent.windows.pipe import PipeServer, identity
-from agent.windows.process_rules import AppBlockRule, ProcessIdentity, ProcessHashCache
+from agent.windows.process_rules import AppBlockRule, ProcessIdentity, ProcessHashCache, matching_rule
 from agent.windows.process_executor import WindowsProcessExecutor
 from agent.windows.diagnostics import timed
 from agent.windows import wts
@@ -172,6 +172,11 @@ class Runtime:
                 self.broker.status.update(last_block_reason='DOMAIN_BLOCKED',rule_owner='Phụ huynh',
                     target=domain,block_sequence=self.broker.status.get('block_sequence',0)+1)
 
+            # One report per displayed notice, outside the broker lock and
+            # on the service thread that owns the SQLite event queue.
+            if self.coordinator:
+                self.coordinator.record_block('domain', domain)
+
     def delete_child_cache(self):
         import winreg,shutil
         self.close_helper()
@@ -243,6 +248,10 @@ class Runtime:
                     with self.broker.lock:
                         self.broker.status.update(reason_code='APP_BLOCKED',last_block_reason='APP_BLOCKED',rule_owner='Phụ huynh',
                             target=path.name,block_sequence=self.broker.status.get('block_sequence',0)+1)
+                    if self.coordinator and self.coordinator.policy:
+                        rule = matching_rule(observed, self.rules, child_sid=sid, child_session_id=session)
+                        if rule:
+                            self.coordinator.record_block('app', rule.rule_id)
             except (psutil.Error,OSError,pywintypes.error):
                 continue
 
@@ -258,7 +267,7 @@ class Runtime:
         finally:
             token.Close()
         self.pipe.start()
-        if self.config.get('dns',{}).get('enabled'):
+        if (self.config.get('dns') or {}).get('enabled'):
             from agent.windows.dns_lifecycle import DNSLifecycle
             self.dns=DNSLifecycle(self.config['dns'],self.state/'dns-backups',
                 lambda:self.coordinator.policy if self.coordinator else None,self.domain_blocked,
@@ -283,7 +292,7 @@ class Runtime:
                     raise RuntimeError(self.pipe.error)
                 if self.dns is not None and self.dns.active and not self.dns.healthy():
                     logging.error('dns_listener_failed_restoring_adapters')
-                    self.dns.shutdown()
+                    self.dns.close()
                 if self.coordinator and self.coordinator.effects.deleted:
                     self.close_helper()
                     with self.broker.lock:

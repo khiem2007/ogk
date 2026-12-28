@@ -121,14 +121,17 @@ def test_policy_update_signs_snapshot_and_rejects_stale_version(
     policy_api: tuple[TestClient, sessionmaker[Session], bytes],
 ) -> None:
     client, TestSession, public_key = policy_api
+    document = policy_payload()
+    document["quotas"]["weekend_daily_seconds"] = 0
     update = client.put(
         f"/api/v1/devices/{DEVICE_ID}/policy",
         headers={"If-Match": '"0"'},
-        json={"policy": policy_payload()},
+        json={"policy": document},
     )
 
     assert update.status_code == 200
     snapshot = update.json()
+    assert snapshot["policy"]["quotas"]["weekend_daily_seconds"] == 0
     assert snapshot["policy_version"] == 1
     assert update.headers["ETag"] == '"1"'
     assert verify_policy_snapshot(

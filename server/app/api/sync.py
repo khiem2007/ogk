@@ -6,7 +6,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
-from contracts.telemetry import executable_basename
+from contracts.telemetry import executable_basename, report_domain
 
 from server.app.auth.agent import get_current_device
 from server.app.auth.security import utc_now
@@ -96,12 +96,16 @@ def _validate_payload(event: EventEnvelope) -> dict[str, Any]:
 
         if event.event_type in {"app.blocked", "domain.blocked"}:
             required = {"rule_id", "reason_code", "subject_type"}
-            if set(payload) - {"rule_id", "reason_code", "subject_type", "category"}:
+            allowed = required | {"category"}
+            if event.event_type == "domain.blocked" and "domain" in payload:
+                payload["domain"] = report_domain(payload["domain"])
+                allowed.add("domain")
+            if set(payload) - allowed:
                 raise ValueError
             if not required.issubset(payload):
                 raise ValueError
             payload["rule_id"] = _parse_uuid(str(payload["rule_id"]), "rule_id")
-            if payload["subject_type"] not in {"app", "domain"}:
+            if payload["subject_type"] != event.event_type.split(".")[0]:
                 raise ValueError
             expected_reason = "APP_BLOCKED" if event.event_type == "app.blocked" else "DOMAIN_BLOCKED"
             if payload["reason_code"] != expected_reason:

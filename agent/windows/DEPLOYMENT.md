@@ -211,6 +211,8 @@ Get-FileHash -LiteralPath '.\runtime\lab-dist\OGKDemo\OGKDemo.exe' -Algorithm SH
 
 ### 5.6. Bật và thử DNS sau khi luồng cơ bản đạt — Parent Admin
 
+Trước khi cài mới, chạy `./scripts/detect_dns.ps1`. Nếu DNS hiện tại chỉ trỏ về loopback, dùng `-EnableDns -DnsUpstream $ipDnsLab` với trình cài nhanh và IP của máy phân giải DNS trong lab. Xem [quy trình kiểm tra DNS](../../docs/RaSoat_2026-12-28.md) để thử riêng trên cổng 53.
+
 Khi kiểm thử DNS trên máy lab, tạm tắt WARP/VPN và Secure DNS (DoH) trong Edge/Chrome, ghi lại cấu hình để bật lại sau. Proxy DNS cục bộ không chặn được đường đi qua VPN/DoH. Có thể xóa host cache ở `edge://net-internals/#dns` hoặc `chrome://net-internals/#dns`; làm lại khi kiểm tra Child → Parent → Child, SafeSearch và allowlist.
 
 Baseline để DNS disabled. Địa chỉ DNS của adapter vẫn áp toàn máy, nhưng proxy chỉ bật luật lọc khi có telemetry còn mới từ phiên Child đang active. Khi Parent dùng máy hoặc thiếu telemetry đáng tin cậy, proxy chuyển tiếp bình thường; chuyển trạng thái sẽ xóa cache DNS của Windows. Cache riêng của trình duyệt có thể cần xóa thêm. Ghi cấu hình trước và kiểm tra cổng:

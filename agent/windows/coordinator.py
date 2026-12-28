@@ -8,7 +8,7 @@ import sqlite3
 import time
 from uuid import uuid4,uuid5,NAMESPACE_DNS
 from zoneinfo import ZoneInfo
-from contracts.telemetry import executable_basename
+from contracts.telemetry import executable_basename, report_domain
 
 from agent.core.clock import SystemClock
 from agent.core.engine import evaluate
@@ -95,6 +95,23 @@ class Coordinator:
         observed=self.bridge.time_guard.estimated_server_time if self.bridge.time_guard.suspect else None
         self.events.enqueue({'schema_version':1,'event_id':str(uuid4()),'boot_id':self.boot,'sequence':self.sequence,
             'observed_at':(observed or self.clock.now_utc()).isoformat(),'event_type':kind,'payload':payload})
+
+    def record_block(self, subject, value):
+        if not self.policy or self.bridge.deleted or self.effects.deleted:
+            return
+        if subject == 'domain':
+            try:
+                domain = report_domain('.'.join(value.split('.')[-2:]))
+            except ValueError:
+                return
+            # Domain policy has no individual rule UUID. Scope the identifier
+            # to a version and the same reduced subject sent to the report.
+            rule = uuid5(NAMESPACE_DNS, f"ogk:{self.policy['policy_version']}:{domain}")
+            self.event('domain.blocked', {'subject_type':'domain', 'reason_code':'DOMAIN_BLOCKED',
+                                          'rule_id':str(rule), 'domain':domain})
+        elif subject == 'app':
+            self.event('app.blocked', {'subject_type':'app', 'reason_code':'APP_BLOCKED',
+                                       'rule_id':value})
 
     def observe_health(self,fresh):
         now=self.bridge.time_guard.estimated_server_time or self.clock.now_utc()
@@ -251,7 +268,9 @@ class Coordinator:
         grants=() if self.bridge.time_guard.suspect or self.counter.clock_rollback_detected else self.effects.grants()
         model=core_policy(self.policy,manual_lock=self.effects.manual_override,grants=grants)
         app=self.app(sample.get('foreground_executable') if sample else None)
-        day=now.astimezone(self.counter.zone).date().isoformat()
+        local_day=now.astimezone(self.counter.zone).date()
+        day=local_day.isoformat()
+        quota=model.quota_for_weekday(local_day.weekday())
         category=app.get('category') if app else None
         category_used=sum(self.counter.seconds(day,item['app_id']) for item in self.policy['policy'].get('apps',[]) if item.get('category')==category) if category else 0
         result=evaluate(model,now=now,daily_used_seconds=self.counter.seconds(day),category_used_seconds=category_used,
@@ -279,10 +298,10 @@ class Coordinator:
                     logging.warning('policy_disconnect_failed session=%d',session)
         with self.broker.lock:
             remaining=result.remaining_seconds
-            if remaining is None and model.daily_quota_seconds is not None:
-                remaining=max(0,model.daily_quota_seconds-self.counter.seconds(day))
-            self.broker.status.update(quota_seconds=model.daily_quota_seconds or 0,remaining_seconds=remaining,
-                quota_available=model.daily_quota_seconds is not None,reason_code=result.reason_code.value,
+            if remaining is None and quota is not None:
+                remaining=max(0,quota-self.counter.seconds(day))
+            self.broker.status.update(quota_seconds=quota or 0,remaining_seconds=remaining,
+                quota_available=quota is not None,reason_code=result.reason_code.value,
                 grace_remaining_seconds=step.grace_remaining_seconds,manual_lock=model.manual_lock,rule_owner='Phụ huynh')
             desired=None
             if self.pending_lock:

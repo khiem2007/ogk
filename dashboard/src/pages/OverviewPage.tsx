@@ -29,7 +29,11 @@ export function OverviewPage({
   onGoToRequests,
 }: OverviewPageProps) {
   const pendingCount = requests.filter((r) => r.status === 'pending').length;
-  const totalQuota = policySnapshot?.policy.quotas.total_daily_seconds;
+  // JS getDay(): 0=Sun..6=Sat -> convert to Python weekday 0=Mon..6=Sun
+  const jsDay = new Date(`${getLocalDateIso(child.timezone)}T00:00:00Z`).getUTCDay();
+  const todayWeekday = jsDay === 0 ? 6 : jsDay - 1;
+  const quotas = policySnapshot?.policy.quotas;
+  const totalQuota = todayWeekday >= 5 ? quotas?.weekend_daily_seconds ?? quotas?.total_daily_seconds : quotas?.total_daily_seconds;
   const entQuota = policySnapshot?.policy.quotas.category_daily_seconds.entertainment;
   const todayMeasured = dailyReport?.measured_total_seconds ?? 0;
   const entUsed = dailyReport?.category_breakdown?.find((item) => item.category === 'entertainment')?.seconds ?? 0;
@@ -42,9 +46,6 @@ export function OverviewPage({
     ...(report?.weekly_bars.map((b) => b.measured_seconds + b.estimated_degraded_seconds) ?? [3600]),
   );
 
-  // JS getDay(): 0=Sun..6=Sat -> convert to Python weekday 0=Mon..6=Sun
-  const jsDay = new Date(`${getLocalDateIso(child.timezone)}T00:00:00Z`).getUTCDay();
-  const todayWeekday = jsDay === 0 ? 6 : jsDay - 1;
   const todaySlots =
     policySnapshot?.policy.schedule.filter((s) => s.day_of_week === todayWeekday) ?? [];
 

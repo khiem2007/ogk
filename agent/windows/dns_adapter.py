@@ -91,6 +91,7 @@ def activate_loopback(driver: DNSDriver, adapter_guid: str, backup_path: Path) -
         driver.apply(original)
         if not same_configuration(driver.read(adapter_guid),original):
             raise RuntimeError("DNS rollback verification failed")
+        backup_path.unlink()
         raise
 
 

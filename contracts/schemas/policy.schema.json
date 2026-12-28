@@ -93,6 +93,11 @@
                             "minimum": 0,
                             "maximum": 86400
                         },
+                        "weekend_daily_seconds": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 86400
+                        },
                         "category_daily_seconds": {
                             "type": "object",
                             "propertyNames": {

@@ -150,7 +150,9 @@ describe('HttpOgkClient alignment with TV1 FastAPI backend (A03–A09)', () => {
     expect(Object.keys(serialized.quotas as Record<string, unknown>).sort()).toEqual([
       'category_daily_seconds',
       'total_daily_seconds',
+      'weekend_daily_seconds',
     ]);
+    expect(serialized.quotas).toMatchObject({ weekend_daily_seconds: snap.policy.quotas.weekend_daily_seconds });
     const domains = serialized.domains as Record<string, unknown>;
     expect('protected_allowlist' in domains).toBe(false);
     expect('safesearch_verified_by_dns' in domains).toBe(false);

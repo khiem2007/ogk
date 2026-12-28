@@ -11,7 +11,7 @@
 ```powershell
 cd dashboard
 
-# 1. Chạy toàn bộ 22 test cases chế độ Demo (Vite tự khởi động trên 127.0.0.1:5173)
+# 1. Chạy toàn bộ 24 test cases chế độ Demo (Vite tự khởi động trên 127.0.0.1:15173)
 npx playwright test --reporter=list
 
 # 2. Chạy E2E tích hợp với Backend FastAPI thật (cần FastAPI ở 127.0.0.1:8000)
@@ -25,9 +25,9 @@ npx playwright show-report
 ## Cấu hình
 
 Xem [`dashboard/playwright.config.ts`](../playwright.config.ts):
-- `baseURL`: `http://127.0.0.1:5173`
+- `baseURL`: `http://127.0.0.1:15173`
 - Browser: Firefox (headless)
-- Chế độ mặc định (`VITE_API_MODE=demo`): chạy 7 file (`01` → `07`, tổng 22 ca, **0 skipped**, không bỏ qua assertion)
+- Chế độ mặc định (`VITE_API_MODE=demo`): chạy 7 file (`01` → `07`, tổng 24 ca, **0 skipped**, không bỏ qua assertion)
 - Chế độ tích hợp (`VITE_API_MODE=api`): chạy `08-live-api.spec.ts` kiểm chứng toàn luồng thật với FastAPI + SQLite + Ed25519 + CSRF
 
 ## Danh sách Test Cases (24 Demo + 1 Live API)

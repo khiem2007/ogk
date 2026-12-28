@@ -146,8 +146,10 @@ def test_safesearch_disabled_forwards_ordinary_google_answer() -> None:
 def test_cache_respects_ttl_and_rewrites_query_id() -> None:
     now = [0.0]
     cache = DNSResponseCache(max_entries=1, max_ttl=30, clock=lambda: now[0])
+    from dnslib import EDNS0
     query = DNSRecord.question("cache.example.test", "A")
     response = query.reply()
+    response.add_ar(EDNS0(flags="do", udp_len=1232))
     response.add_answer(RR(query.q.qname, QTYPE.A, ttl=20, rdata=A("203.0.113.9")))
     cache.put(query.pack(), "udp", response.pack())
 
@@ -157,6 +159,7 @@ def test_cache_respects_ttl_and_rewrites_query_id() -> None:
     cached = DNSRecord.parse(cache.get(second_query.pack(), "udp"))
     assert cached.header.id == second_query.header.id
     assert cached.rr[0].ttl == 16
+    assert cached.ar[0].ttl == response.ar[0].ttl
 
     now[0] = 21
     assert cache.get(second_query.pack(), "udp") is None
@@ -310,3 +313,14 @@ def test_notification_failure_preserves_block_and_does_not_log_domain(caplog):
     denied=DNSRecord.parse(proxy.handle_wire(DNSRecord.question(domain).pack(),'udp'))
     assert denied.header.rcode==RCODE.NXDOMAIN
     assert domain not in caplog.text
+
+
+def test_unrelated_answer_with_same_transaction_id_is_rejected():
+    def unrelated(wire, tcp, timeout):
+        reply = DNSRecord.question("other.example.org").reply()
+        reply.header.id = DNSRecord.parse(wire).header.id
+        return reply.pack()
+
+    proxy = DNSProxy(upstream_host="192.0.2.53", upstream_resolver=unrelated)
+    result = proxy.handle_wire(DNSRecord.question("example.org").pack(), "udp")
+    assert DNSRecord.parse(result).header.rcode == RCODE.SERVFAIL

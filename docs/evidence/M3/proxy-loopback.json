@@ -1,0 +1,48 @@
+{
+  "utc": "2026-12-28T03:40:51.209258+00:00",
+  "os": "Windows-11-10.0.26100-SP0",
+  "python": "3.13.14",
+  "scope": "loopback only, static proxy mapping, no Windows Agent or VPN",
+  "results": [
+    {
+      "phase": "before",
+      "host": "blocked.example.test",
+      "ogk_dns": "NXDOMAIN",
+      "http": null
+    },
+    {
+      "phase": "before",
+      "host": "allowed.example.test",
+      "ogk_dns": "NOERROR",
+      "http": 200
+    },
+    {
+      "phase": "proxy",
+      "host": "blocked.example.test",
+      "ogk_dns": null,
+      "http": 200
+    },
+    {
+      "phase": "proxy",
+      "host": "allowed.example.test",
+      "ogk_dns": null,
+      "http": 200
+    },
+    {
+      "phase": "after",
+      "host": "blocked.example.test",
+      "ogk_dns": "NXDOMAIN",
+      "http": null
+    },
+    {
+      "phase": "after",
+      "host": "allowed.example.test",
+      "ogk_dns": "NOERROR",
+      "http": 200
+    }
+  ],
+  "upstream_calls": [
+    "allowed.example.test",
+    "allowed.example.test"
+  ]
+}

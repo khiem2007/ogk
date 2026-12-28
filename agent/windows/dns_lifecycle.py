@@ -93,7 +93,8 @@ class DNSLifecycle:
             try:
                 self.start()
             except Exception as exc:
-                logging.error('dns_start_failed kind=%s',type(exc).__name__)
+                logging.error('dns_start_failed kind=%s listeners=%d os_error=%s',
+                              type(exc).__name__,len(self.servers),getattr(exc,'winerror',None))
         self.start_thread=threading.Thread(target=start,name='ogk-dns-start',daemon=True)
         self.start_thread.start()
 
@@ -107,15 +108,24 @@ class DNSLifecycle:
         self.close()
 
     def start(self):
+        if self.servers:
+            self.close()
         self.recover()
+        self.policy_version=0
+        self.flushed_generation=-1
         proxy=DNSProxy(upstream_host=self.config['upstream'],policy=self.policy,on_block=self.notice)
         try:
             for address in ('127.0.0.1','::1'):
                 self.servers.append(self.stack.enter_context(DNSProxyServer(proxy,address,53)))
             for guid in self.adapters:
                 backup=self.state/(guid+'.json')
-                activate_loopback(self.driver,guid,backup)
-                self.changed.append((guid,backup))
+                try:
+                    activate_loopback(self.driver,guid,backup)
+                finally:
+                    # An apply error can leave DNS partially changed if the
+                    # driver's immediate rollback also failed.
+                    if backup.exists():
+                        self.changed.append((guid,backup))
             self.active=True
         except Exception:
             self.close()
@@ -123,6 +133,7 @@ class DNSLifecycle:
 
     def close(self):
         failure=None
+        pending=[]
         # Restore while the proxy still answers any outstanding loopback query.
         for guid,backup in reversed(self.changed):
             try:
@@ -131,7 +142,8 @@ class DNSLifecycle:
             except Exception as exc:
                 logging.error('dns_restore_failed adapter=%s kind=%s',guid,type(exc).__name__)
                 failure=exc
-        self.changed=[]
+                pending.append((guid,backup))
+        self.changed=list(reversed(pending))
         self.active=False
         if failure is None:
             self.stack.close()

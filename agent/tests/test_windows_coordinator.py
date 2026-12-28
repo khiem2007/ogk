@@ -230,3 +230,16 @@ def test_crash_after_disconnect_recovers_result_without_native_replay(coordinato
     coordinator.commands(None,None,0)
     assert result.result().result_code=='SESSION_DISCONNECTED'
     assert coordinator.effects.manual_lock
+
+
+def test_block_reports_minimize_domains_and_stop_after_deletion(coordinator):
+    app_id = coordinator.policy['policy']['apps'][0]['app_id']
+    coordinator.record_block('app', app_id)
+    coordinator.record_block('domain', 'private.sub.example.org')
+    coordinator.record_block('domain', 'localhost')
+    coordinator.bridge.deleted = True
+    coordinator.record_block('domain', 'deleted.test')
+    app, domain = coordinator.events.pending()
+    assert app['payload']['rule_id'] == app_id
+    assert domain['payload']['domain'] == 'example.org'
+    assert 'private' not in json.dumps(domain)

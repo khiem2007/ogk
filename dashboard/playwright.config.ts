@@ -21,7 +21,7 @@ export default defineConfig({
   reporter: [['html', { outputFolder: 'playwright-report' }], ['list']],
 
   use: {
-    baseURL: 'http://127.0.0.1:5173',
+    baseURL: 'http://127.0.0.1:15173',
     // Demo mode: không cần server backend thật
     // Dashboard tự động dùng DemoOgkClient khi VITE_API_MODE=demo
     screenshot: 'only-on-failure',
@@ -43,9 +43,9 @@ export default defineConfig({
 
   // Tự khởi động Vite dev server trước tests
   webServer: {
-    command: 'npm run dev',
-    url: 'http://127.0.0.1:5173',
-    reuseExistingServer: !process.env.CI,
+    command: 'npm run dev -- --port 15173 --strictPort',
+    url: 'http://127.0.0.1:15173',
+    reuseExistingServer: false,
     timeout: 30_000,
     env: {
       VITE_API_MODE: process.env.VITE_API_MODE || 'demo',

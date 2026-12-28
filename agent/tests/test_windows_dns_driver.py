@@ -26,3 +26,29 @@ def test_both_families_restore_their_own_source():
     assert "-AddressFamily IPv4 -ErrorAction Stop | Set-DnsClientServerAddress -ResetServerAddresses" in script
     assert "-AddressFamily IPv6 -ErrorAction Stop | Set-DnsClientServerAddress -ServerAddresses @('2001:4860:4860::8888')" in script
     assert "Clear-DnsClientCache" in script
+
+
+def test_windows_detection_skips_local_vpn_and_honors_override():
+    import os
+    import subprocess
+    if os.name != 'nt':
+        pytest.skip("Windows PowerShell")
+    script = r"""
+$ErrorActionPreference='Stop'
+function Get-NetIPConfiguration {
+    [pscustomobject]@{IPv4DefaultGateway=$true;NetAdapter=[pscustomobject]@{
+        HardwareInterface=$true;Status='Up';InterfaceIndex=1
+        InterfaceGuid='11111111-2222-3333-4444-555555555555'}}
+}
+function Get-DnsClientServerAddress {
+    [pscustomobject]@{ ServerAddresses=$global:addresses }
+}
+$global:addresses=@('127.0.2.2','::ffff:127.0.2.2','::1','ff02::1')
+try { & ./scripts/detect_dns.ps1; throw 'unexpected success' }
+catch { if ($_.Exception.Message -notlike 'No usable upstream*') { throw } }
+$global:addresses += '192.0.2.53'
+if ((& ./scripts/detect_dns.ps1).upstream -ne '192.0.2.53') { throw 'fallback' }
+if ((& ./scripts/detect_dns.ps1 -DnsUpstream '2001:db8::53').upstream -ne '2001:db8::53') { throw 'override' }
+"""
+    subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command',
+                    '& { ' + script + ' }'], check=True, timeout=30)

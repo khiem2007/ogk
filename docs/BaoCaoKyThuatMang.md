@@ -1,6 +1,19 @@
 # Báo cáo kỹ thuật hệ thống và mạng
 
-OpenGuard Kids · Phụ lục M1–M6 · Đối chiếu ngày 24/12/2026
+OpenGuard Kids · Phụ lục M1–M6 · Đối chiếu ngày 27/12/2026
+
+## Tình trạng bằng chứng
+
+Theo [checklist bàn giao M1–M6](HuongDanThucNghiemM1-M6.md#checklist-bàn-giao), M2 đã đủ nội dung. Năm mục còn lại có kết quả từng phần. Ngày đối chiếu là ngày rà soát hồ sơ. Các số đo dưới đây thuộc từng lượt thử được dẫn nguồn.
+
+| Mục | Kết quả đã ghi nhận | Nội dung còn thiếu |
+|---|---|---|
+| M1 | Kiểm thử NXDOMAIN và quan sát chặn miền trên Windows 11 | Ảnh luật, ảnh cặp truy vấn và phản hồi, ảnh trình duyệt, tệp bắt gói đã lọc và bảng phân tích gói thực tế |
+| M2 | Bốn phương án, năm tiêu chí và lý do chọn DNS proxy | Đã đủ theo checklist |
+| M3 | 5 kỹ thuật đã thử trên VM và 1 phép thử proxy HTTP cục bộ | Kiểm tra quyền đổi DNS của bộ điều hợp và xác nhận proxy hoặc VPN trong phiên Child |
+| M4 | Có số liệu CPU, RAM, DNS và độ trễ tính từ API | Ít nhất 30 mẫu từ lúc nhấn Lưu trên Dashboard đến khi Agent áp dụng đúng phiên bản, thống kê và các lượt lỗi |
+| M5 | Dịch vụ phục hồi sau 52,363 giây trong một lượt thử | Thời gian phục hồi và đối chiếu sự kiện sau hai ca riêng biệt, mất mạng và dừng máy chủ |
+| M6 | Đã quan sát phản ứng khi lùi giờ và các lượt đếm ngắn | Đo đủ một giờ để đánh giá F1 và kiểm tra riêng khi máy ngủ rồi thức |
 
 ## M1. Luồng gói tin khi chặn tên miền
 
@@ -26,6 +39,8 @@ Trình duyệt ← Windows stub resolver ← NXDOMAIN (RCODE 3)
 ### Bằng chứng kiểm thử
 
 [Kiểm thử DNS](../agent/tests/test_dns_proxy.py) dùng truy vấn A qua bộ xử lý UDP, kiểm tra mã NXDOMAIN và danh sách lời gọi tới bộ phân giải ngoài rỗng. Ngày 24/12, cả 25 kiểm thử trong hai tệp test_dns_proxy.py và test_reports.py đều đạt. Hình 1 mô tả thiết kế. Chưa có ảnh bắt gói Wireshark hoặc tcpdump của phiên trình duyệt.
+
+[Bản ghi kiểm thử Windows 11 ngày 14/12](evidence/E2E-fixes-2026-12-15.md) xác nhận DNS đã chặn miền trên máy thật. Bản ghi không kèm cặp gói để đối chiếu mã giao dịch và RCODE. Ảnh Edge ở M3 minh họa SafeSearch, một phép thử khác với chặn miền bằng NXDOMAIN.
 
 ### Cách thu bằng chứng còn thiếu
 
@@ -64,7 +79,7 @@ Máy ảo OGK-TV2-Win11 sử dụng tài khoản trẻ tiêu chuẩn và tài kh
 
 | Ca | Bước thử | Kết quả | Đối phó / giới hạn |
 |---|---|---|---|
-| DNS thủ công | So sánh Google qua loopback và `10.0.2.3` | Loopback có alias forced, upstream không có: đi vòng được | Cần kiểm soát lưu lượng DNS đi ra ngoài |
+| Truy vấn DNS trực tiếp | So sánh Google qua loopback và `10.0.2.3` | Loopback có alias forced, upstream không có. Truy vấn đi vòng được. | Cần kiểm soát lưu lượng DNS đi ra ngoài |
 | DoH | POST DNS đến Cloudflare qua HTTPS xác minh CA/hostname | Resolver độc lập trả lời, không có alias forced | DNS proxy không thấy DNS trong HTTPS; chưa triển khai WFP/browser quản trị |
 | DoT | TLS `1.1.1.1:853`, xác minh CA và hostname | Resolver độc lập trả lời | Giới hạn kết nối DNS mã hóa trên mạng quản lý |
 | IP trực tiếp | Kết nối IP Google từ upstream, giữ TLS SNI/hostname xác minh | `HTTP/1.1 200 OK` | Truy cập này không qua DNS proxy |
@@ -76,7 +91,11 @@ Máy ảo OGK-TV2-Win11 sử dụng tài khoản trẻ tiêu chuẩn và tài kh
 
 ### Giới hạn
 
-Gửi truy vấn trực tiếp khác với đổi cấu hình DNS của bộ điều hợp. Dừng dịch vụ và tiến trình hỗ trợ là hai phép thử cùng nhóm. Chưa xác nhận đủ bảy kỹ thuật riêng trong danh sách đề bài. VPN hoặc proxy ngoài có thể chuyển việc phân giải ra khỏi máy. Safe Mode và khởi động USB có thể bỏ qua dịch vụ. Ba trường hợp này chưa thử. Biện pháp bổ sung gồm quản lý tài khoản, quyền cấu hình mạng và quyền khởi động máy.
+Đối chiếu với [bảng thực nghiệm M3](HuongDanThucNghiemM1-M6.md#m3-bổ-sung-thử-nghiệm-đường-vòng), năm kỹ thuật đã có kết quả gồm DoH, DoT, IP trực tiếp, kết thúc tiến trình và dùng tài khoản Windows khác. Hai ca dừng dịch vụ và dừng tiến trình hỗ trợ thuộc cùng một nhóm. Thử sửa cấu hình và chiếm cổng 53 cung cấp thêm thông tin về quyền cục bộ.
+
+[Thử nghiệm proxy HTTP ngày 28/12](evidence/M3/bypass-results.md) ghi nhận miền bị chặn trả NXDOMAIN trước và sau khi dùng proxy. Khi proxy tự ánh xạ tên miền, cả miền bị chặn và miền đối chứng đều trả HTTP 200. Phép thử dùng DNS proxy của OGK trên loopback với máy chủ HTTP cục bộ. Cần kiểm chứng thêm trong phiên Child có Agent hoạt động.
+
+Truy vấn thẳng đến `10.0.2.3` chưa cho biết tài khoản trẻ có thể đổi DNS của bộ điều hợp hay không. Quyền này, Safe Mode và khởi động USB chưa được thử. Biện pháp bổ sung gồm giới hạn quyền cấu hình mạng, quản lý proxy, bảo vệ tài khoản quản trị và kiểm soát quyền khởi động máy.
 
 SafeSearch đã thử với www.google.com. Cần kiểm tra cả chuỗi địa chỉ trả về và kết quả trình duyệt. Xem [hướng dẫn Google](https://support.google.com/websearch/answer/186669) và [ảnh thử trên Edge](evidence/TV2-SafeSearch-Edge-2026-12-07.png).
 
@@ -160,6 +179,10 @@ Mỗi nhịp tim, thông thường 60 giây, Agent nhận giờ máy chủ qua H
 
 [Chẩn đoán 08/12](evidence/TV2-clock-and-profile-findings-2026-12-08.md) ghi đồng hồ hiệu năng và UTC trên máy chủ vật lý lần lượt tăng 60,117 và 60,116 giây. Trong máy ảo hai giá trị là 60,148 và 65,497 giây. Chưa xác định nguyên nhân. Lượt đo lại cần đủ 3.600 giây, phiên trẻ mở khóa và có tương tác đều, đồng thời ghi các lần thay tiến trình và khoảng thiếu mẫu.
 
-### Kết luận chung
+Máy Windows 11 ngày 14/12 [ghi nhận 526 giây sử dụng](evidence/E2E-fixes-2026-12-15.md). Đây là giá trị bộ đếm trong một lượt ngắn. [Đợt rà soát ngày 17/12](evidence/E2E-review-2026-12-17.md) vẫn để mở phép đo một giờ, ngủ/thức, khởi động lại và hai ca mất kết nối 10 phút.
 
-Kiểm thử xác nhận phản hồi DNS khi chặn, khả năng áp dụng luật và phản ứng khi lùi giờ trong phạm vi đã nêu. Bằng chứng còn thiếu gồm ảnh gói tin, thử thêm đường vòng, độ trễ từ Dashboard và thời gian phục hồi mạng, máy chủ.
+Để đánh giá F1, ghi số giây sử dụng đầu và cuối phiên là U0 và U1. Đo độc lập thời gian hoạt động hợp lệ T bằng đồng hồ đơn điệu. Sai số tuyệt đối bằng `|(U1 − U0) − T|`. Với T = 3.600 giây, F1 đạt khi sai số không quá 30 giây. Hiện chưa đủ dữ liệu để kết luận.
+
+## Kết luận chung
+
+Các lượt thử xác nhận Agent có thể chặn miền, áp dụng luật và ngừng cộng thời lượng khi phát hiện lùi giờ. Truy vấn DNS trực tiếp, DoH, DoT và truy cập bằng IP cho thấy giới hạn của DNS proxy. Các số đo độ trễ hiện có bắt đầu tại API. Trong ba ca phục hồi chính, chỉ ca kết thúc dịch vụ có thời gian phục hồi đo được. Cần bổ sung các bằng chứng ở bảng đầu báo cáo trước khi kết luận nghiệm thu M1–M6 và F1.

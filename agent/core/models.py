@@ -116,6 +116,12 @@ class PolicySnapshot:
     app_rules: tuple[AppRule, ...] = field(default_factory=tuple)
     grants: tuple[Grant, ...] = field(default_factory=tuple)
     manual_lock: bool = False
+    weekend_quota_seconds: int | None = None
+
+    def quota_for_weekday(self, weekday: int) -> int | None:
+        if weekday >= 5 and self.weekend_quota_seconds is not None:
+            return self.weekend_quota_seconds
+        return self.daily_quota_seconds
 
     def __post_init__(self) -> None:
         if self.version < 1:
@@ -125,6 +131,8 @@ class PolicySnapshot:
         # portable to a clean Windows VM.
         if not self.timezone_name.strip():
             raise ValueError("timezone_name is required")
+        if self.weekend_quota_seconds is not None and not 0 <= self.weekend_quota_seconds <= 86400:
+            raise ValueError("weekend_quota_seconds must be between 0 and 86400")
         if self.daily_quota_seconds is not None and self.daily_quota_seconds < 0:
             raise ValueError("daily_quota_seconds must be non-negative")
         object.__setattr__(self, "schedules", tuple(self.schedules))

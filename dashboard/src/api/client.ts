@@ -267,6 +267,7 @@ export function serializePolicyForContract(policy: PolicyDocument): Record<strin
     schedule,
     quotas: {
       total_daily_seconds: Math.max(0, Math.min(86400, Math.round(policy.quotas.total_daily_seconds))),
+      weekend_daily_seconds: Math.max(0, Math.min(86400, Math.round(policy.quotas.weekend_daily_seconds ?? policy.quotas.total_daily_seconds))),
       category_daily_seconds: categoryDaily,
     },
     apps,

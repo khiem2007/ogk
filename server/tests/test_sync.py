@@ -317,3 +317,14 @@ def test_event_batch_has_fixed_upper_bound(
     events = [usage_event(str(uuid4())) for _ in range(101)]
     response = client.post("/api/v1/agent/events/batch", headers=auth_headers(), json={"events": events})
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize("domain,expected", [("example.org", 200), ("sub.example.org", 422),
+                                            ("https://example.org/", 422), ("127.0.0.1", 422)])
+def test_block_event_domain_boundary(sync_api, domain, expected):
+    client, _ = sync_api
+    event = usage_event(str(uuid4()))
+    event.update(event_type="domain.blocked", payload={"subject_type": "domain",
+        "reason_code": "DOMAIN_BLOCKED", "rule_id": str(uuid4()), "domain": domain})
+    response = client.post("/api/v1/agent/events/batch", headers=auth_headers(), json={"events": [event]})
+    assert response.status_code == expected

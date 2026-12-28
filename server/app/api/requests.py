@@ -132,12 +132,15 @@ def _quota_remaining(db: Session, device: Device, child: Child, duration_seconds
     if policy is None:
         return duration_seconds
     policy_doc = policy["policy"] if "policy" in policy else policy
-    quota = policy_doc.get("quotas", {}).get("total_daily_seconds")
+    day = datetime.strptime(local_date, "%Y-%m-%d").date()
+    quotas = policy_doc.get("quotas", {})
+    quota = quotas.get("total_daily_seconds")
+    if day.weekday() >= 5:
+        quota = quotas.get("weekend_daily_seconds", quota)
     if not isinstance(quota, int):
         return duration_seconds
 
     tz = ZoneInfo(child.timezone)
-    day = datetime.strptime(local_date, "%Y-%m-%d").date()
     start = datetime(day.year, day.month, day.day, tzinfo=tz).astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
     end = (datetime(day.year, day.month, day.day, tzinfo=tz) + timedelta(days=1)).astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
     used = sum(row.active_seconds for row in db.query(UsageInterval).filter(
