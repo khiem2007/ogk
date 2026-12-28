@@ -165,3 +165,42 @@ def test_retention_removes_app_identity_after_last_usage_expires(reports_api):
         counts = run_retention(db)
         assert counts["app_catalog"] == 1
         assert db.get(AppCatalog, app_id) is None
+
+
+def test_delete_all_resets_applied_version_notifies_and_allows_repeat_after_execution(reports_api):
+    from server.app.api.commands import _PENDING_NOTIFICATIONS
+    from server.app.models.entities import Command
+
+    client, sessions = reports_api
+    _PENDING_NOTIFICATIONS.clear()
+    with sessions() as db:
+        dev = db.get(Device, DEVICE_ID)
+        assert dev is not None
+        dev.applied_policy_version = 3
+        db.commit()
+
+    first = client.post(f"/api/v1/children/{CHILD_ID}/delete-all", cookies=cookies(), headers={"X-CSRF-Token": CSRF})
+    assert first.status_code == 200
+    first_cmd_id = first.json()["command_ids"][0]
+    assert first_cmd_id in _PENDING_NOTIFICATIONS.get(DEVICE_ID, set())
+
+    with sessions() as db:
+        dev = db.get(Device, DEVICE_ID)
+        assert dev is not None and dev.applied_policy_version is None
+        # Calling again while still queued reuses the pending command.
+    dup = client.post(f"/api/v1/children/{CHILD_ID}/delete-all", cookies=cookies(), headers={"X-CSRF-Token": CSRF})
+    assert dup.status_code == 200
+    assert dup.json()["command_ids"] == [first_cmd_id]
+
+    with sessions() as db:
+        cmd = db.get(Command, first_cmd_id)
+        assert cmd is not None
+        cmd.status = "executed"
+        cmd.resolved_at = utc_now()
+        db.commit()
+
+    # After execution, a subsequent delete-all must enqueue a fresh command.
+    second = client.post(f"/api/v1/children/{CHILD_ID}/delete-all", cookies=cookies(), headers={"X-CSRF-Token": CSRF})
+    assert second.status_code == 200
+    assert second.json()["command_ids"][0] != first_cmd_id
+    _PENDING_NOTIFICATIONS.clear()

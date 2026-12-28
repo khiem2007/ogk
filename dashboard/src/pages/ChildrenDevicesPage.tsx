@@ -48,6 +48,7 @@ export function ChildrenDevicesPage({
   const [deviceName, setDeviceName] = useState('PC-Phòng-học-2');
   const [generatedCode, setGeneratedCode] = useState<EnrollmentCodeResponse | null>(null);
   const [codeTestInput, setCodeTestInput] = useState('');
+  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ kind: 'info' | 'danger'; text: string; created?: boolean } | null>(null);
 
   function editProfile(child?: ChildProfile) {
@@ -122,6 +123,22 @@ export function ChildrenDevicesPage({
         kind: 'danger',
         text: err instanceof Error ? err.message : 'Mã ghép bị từ chối.',
       });
+    }
+  }
+
+  async function handleRevokeDevice(deviceId: string, name: string) {
+    setSaving(true);
+    try {
+      await onRevokeDevice(deviceId);
+      setConfirmRevokeId(null);
+      setFeedback({ kind: 'info', text: `Đã thu hồi quyền truy cập của thiết bị "${name}".` });
+    } catch (err) {
+      setFeedback({
+        kind: 'danger',
+        text: err instanceof Error ? err.message : 'Không thể thu hồi quyền thiết bị.',
+      });
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -351,13 +368,34 @@ export function ChildrenDevicesPage({
                         Chọn máy
                       </button>
                       {!isReadOnly && !dev.revoked_at && (
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-danger"
-                          onClick={() => void onRevokeDevice(dev.id)}
-                        >
-                          Thu hồi quyền
-                        </button>
+                        confirmRevokeId === dev.id ? (
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-danger"
+                              disabled={saving}
+                              onClick={() => void handleRevokeDevice(dev.id, dev.name)}
+                            >
+                              Xác nhận thu hồi
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              disabled={saving}
+                              onClick={() => setConfirmRevokeId(null)}
+                            >
+                              Hủy
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-danger"
+                            onClick={() => setConfirmRevokeId(dev.id)}
+                          >
+                            Thu hồi quyền
+                          </button>
+                        )
                       )}
                     </td>
                   </tr>

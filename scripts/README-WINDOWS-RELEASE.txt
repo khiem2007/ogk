@@ -12,8 +12,13 @@ Before installation:
 3. If using a private CA, add server.ca_bundle with the path to its PEM CA.
 
 In an elevated PowerShell opened in the extracted directory:
-  .\scripts\install_agent.ps1 -AgentDirectory .\OpenGuardKids -ChildAccount Child -NetworkConfig .\network.json
+  .\scripts\install_agent.ps1 -AgentDirectory .\OpenGuardKids -ChildAccount Child -NetworkConfig .\network.json -AutoDetectDns -DisableBrowserDoh
   .\scripts\enroll_agent.ps1
+
+(Or omit -AutoDetectDns / -DisableBrowserDoh if network.json already sets dns
+explicitly or you prefer manual browser DoH control. Using -DisableBrowserDoh
+sets DnsOverHttpsMode=off for Chrome and Edge with a backup restored on
+uninstall; restart open browsers so the policy takes effect.)
 
 Enter a fresh Parent-issued code at the protected prompt. Sign into Child and
 verify the visible Tray. See DEPLOYMENT.md for behavior and recovery details.

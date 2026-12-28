@@ -3,7 +3,9 @@ param(
     [Parameter(Mandatory)] [string]$ChildAccount,
     [Parameter(Mandatory)] [string]$NetworkConfig,
     [switch]$AutoDetectDns,
-    [string]$DnsUpstream
+    [string]$DnsUpstream,
+    [switch]$DisableBrowserDoh,
+    [switch]$SkipDns
 )
 if ($DnsUpstream -and !$AutoDetectDns) { throw 'Use -DnsUpstream together with -AutoDetectDns.' }
 $ErrorActionPreference='Stop'
@@ -19,9 +21,10 @@ if (-not $sid.StartsWith('S-1-5-21-')) { throw 'A standard Child user is require
 if (@(Get-LocalGroupMember -SID 'S-1-5-32-544' | Where-Object { $_.SID.Value -eq $sid }).Count) { throw 'Child cannot be an administrator.' }
 $network=Get-Content -LiteralPath $NetworkConfig -Raw | ConvertFrom-Json
 if (-not $network.server.url -or -not $network.server.pins -or -not $network.server.policy_keys) { throw 'HTTPS origin, pins and policy verification keys are required.' }
-if ($null -eq $network.dns) { $network | Add-Member -NotePropertyName dns -NotePropertyValue @{enabled=$false} -Force }
+if ($SkipDns -and ($AutoDetectDns -or $DisableBrowserDoh)) { throw 'Conflicting DNS options.' }
+if ($SkipDns -or $null -eq $network.dns) { $network | Add-Member -NotePropertyName dns -NotePropertyValue @{enabled=$false} -Force }
 if ($AutoDetectDns) {
-    $detectedDns = & (Join-Path $PSScriptRoot 'detect_dns.ps1') -DnsUpstream $DnsUpstream
+    $detectedDns = & (Join-Path $PSScriptRoot 'detect_dns.ps1') -DnsUpstream $DnsUpstream -PreferPrimary
     $network | Add-Member -NotePropertyName dns -NotePropertyValue $detectedDns -Force
     Write-Output ('DNS adapter: '+$detectedDns.adapter_guids[0]+'; upstream: '+$detectedDns.upstream)
 }
@@ -38,6 +41,38 @@ if ($network.server.ca_bundle) {
 }
 $config=@{ child_sid=$sid; timezone='Asia/Ho_Chi_Minh'; app_rules=@(); server=$network.server; dns=$network.dns }
 $config | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath (Join-Path $state 'config.json') -Encoding UTF8
+if ($DisableBrowserDoh) {
+    $dohPolicies = @(
+        'HKLM:\SOFTWARE\Policies\Google\Chrome',
+        'HKLM:\SOFTWARE\Policies\Microsoft\Edge'
+    )
+    $dohBackup = @()
+    foreach ($regPath in $dohPolicies) {
+        $keyExisted = Test-Path -LiteralPath $regPath
+        $valueExisted = $false
+        $previousValue = $null
+        if ($keyExisted) {
+            $props = Get-ItemProperty -LiteralPath $regPath -ErrorAction Stop
+            if ($null -ne $props -and $null -ne $props.PSObject.Properties['DnsOverHttpsMode']) {
+                $valueExisted = $true
+                $previousValue = [string]$props.DnsOverHttpsMode
+            }
+        }
+        $dohBackup += [pscustomobject]@{
+            path = $regPath
+            key_existed = $keyExisted
+            value_existed = $valueExisted
+            previous_value = $previousValue
+        }
+    }
+    $dohBackup | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $state 'doh-policy-backup.json') -Encoding UTF8
+    # Save both originals before changing either browser.
+    foreach ($entry in $dohBackup) {
+        if (-not $entry.key_existed) { New-Item -Path $entry.path -Force | Out-Null }
+        New-ItemProperty -LiteralPath $entry.path -Name 'DnsOverHttpsMode' -Value 'off' -PropertyType String -Force | Out-Null
+    }
+    Write-Output 'Chrome/Edge DoH policy set to off (backup saved; restart open browsers to apply).'
+}
 $executable=Join-Path $install 'bin\OpenGuardKids.exe'
 New-Service -Name OpenGuardKidsB05 -DisplayName 'OpenGuard Kids Windows Agent' -BinaryPathName ('"'+$executable+'" service') -StartupType Automatic | Out-Null
 & sc.exe failure OpenGuardKidsB05 reset= 86400 actions= restart/5000/restart/15000/none/0 | Out-Null

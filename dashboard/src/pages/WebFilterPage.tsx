@@ -9,9 +9,10 @@ import type {
   PolicyDocument,
   PolicySnapshotResponse,
   RuleDecision,
+  ScheduleSlot,
   WebCategory,
 } from '../types/ogk';
-import { normalizeDomainInput } from '../utils/validation';
+import { DAY_LABELS, normalizeDomainInput, validateScheduleSlots } from '../utils/validation';
 
 interface WebFilterPageProps {
   device: DeviceInfo | null;
@@ -20,7 +21,11 @@ interface WebFilterPageProps {
   onSavePolicy: (expectedVersion: number, policy: PolicyDocument) => Promise<void>;
 }
 
-const PROTECTED_SET = new Set(PROTECTED_ALLOWLIST_ENTRIES.map((e) => e.domain));
+const PROTECTED_DOMAINS_LIST = PROTECTED_ALLOWLIST_ENTRIES.map((e) => e.domain);
+
+function isProtectedDomain(domain: string): boolean {
+  return PROTECTED_DOMAINS_LIST.some((p) => domain === p || domain.endsWith(`.${p}`));
+}
 
 export function WebFilterPage({
   device,
@@ -36,6 +41,9 @@ export function WebFilterPage({
   const [domainTargetList, setDomainTargetList] = useState<'hard_block' | 'explicit_allow'>(
     'hard_block',
   );
+  const [webSchedDay, setWebSchedDay] = useState(0);
+  const [webSchedStart, setWebSchedStart] = useState('17:00');
+  const [webSchedEnd, setWebSchedEnd] = useState('20:00');
   const [message, setMessage] = useState<{ kind: 'info' | 'danger' | 'warn'; text: string } | null>(
     null,
   );
@@ -96,7 +104,7 @@ export function WebFilterPage({
       });
       return;
     }
-    if (domainTargetList === 'hard_block' && PROTECTED_SET.has(normalized)) {
+    if (domainTargetList === 'hard_block' && isProtectedDomain(normalized)) {
       setMessage({
         kind: 'danger',
         text: `Miền "${normalized}" nằm trong Protected Allowlist (NT6 — trường học/111/cứu hộ), tuyệt đối không thể đưa vào danh sách chặn.`,
@@ -119,8 +127,58 @@ export function WebFilterPage({
     setMessage({ kind: 'info', text: `Đã thêm "${normalized}" vào ${domainTargetList}.` });
   }
 
+  function handleRemoveCustomDomain(listKey: 'hard_block' | 'explicit_allow', domain: string) {
+    if (!draft) return;
+    setDraft({
+      ...draft,
+      domains: {
+        ...draft.domains,
+        [listKey]: draft.domains[listKey].filter((item) => item !== domain),
+      },
+    });
+    setMessage({ kind: 'info', text: `Đã gỡ "${domain}" khỏi ${listKey} (nhớ bấm Lưu để áp dụng).` });
+  }
+
+  function handleAddRestrictedSlot() {
+    if (!draft) return;
+    const candidate: ScheduleSlot = { day_of_week: webSchedDay, start: webSchedStart, end: webSchedEnd };
+    const nextSlots = [...(draft.domains.restricted_schedule ?? []), candidate];
+    const check = validateScheduleSlots(nextSlots);
+    if (!check.valid) {
+      setMessage({ kind: 'danger', text: check.errors.join(' ') });
+      return;
+    }
+    setDraft({
+      ...draft,
+      domains: {
+        ...draft.domains,
+        restricted_schedule: nextSlots,
+      },
+    });
+    setMessage({
+      kind: 'info',
+      text: `Đã thêm khung giờ mở web hạn chế ${DAY_LABELS[webSchedDay]} ${webSchedStart}–${webSchedEnd}.`,
+    });
+  }
+
+  function handleRemoveRestrictedSlot(index: number) {
+    if (!draft) return;
+    setDraft({
+      ...draft,
+      domains: {
+        ...draft.domains,
+        restricted_schedule: (draft.domains.restricted_schedule ?? []).filter((_, idx) => idx !== index),
+      },
+    });
+  }
+
   async function handleSave() {
     if (!draft) return;
+    const check = validateScheduleSlots(draft.domains.restricted_schedule ?? []);
+    if (!check.valid) {
+      setMessage({ kind: 'danger', text: check.errors.join(' ') });
+      return;
+    }
     try {
       await onSavePolicy(baseVersion, draft);
       setMessage({ kind: 'info', text: 'Đã lưu cấu hình lọc web lên Server.' });
@@ -182,6 +240,10 @@ export function WebFilterPage({
                 <option value="allowlist">Allowlist (chỉ mở danh sách cho phép)</option>
               </select>
             </label>
+            <div className="metric-sub" style={{ marginTop: 6 }}>
+              Lưu ý: Nhóm chưa đặt quy tắc riêng sẽ vẫn áp dụng mặc định bảo vệ 6–11 tuổi theo bảng
+              phân loại trên DNS Proxy (chọn &ldquo;Cho phép&rdquo; và lưu nếu muốn mở).
+            </div>
           </div>
 
           <div className="ogk-table-wrap">
@@ -204,7 +266,12 @@ export function WebFilterPage({
                         <div className="metric-sub">{WEB_CATEGORY_META[cat].description}</div>
                       </td>
                       <td>
-                        {!rule && <div className="metric-sub">Chưa lưu quy tắc nhóm; đang theo chế độ {draft.domains.mode}.</div>}
+                        {!rule && (
+                          <div className="metric-sub">
+                            Chưa đặt quy tắc riêng; DNS Proxy dùng mặc định 6–11 tuổi cho miền trong
+                            bảng và chế độ {draft.domains.mode} cho miền ngoài bảng.
+                          </div>
+                        )}
                         {rule && saved?.decision !== decision && <div className="metric-sub">Thay đổi chưa lưu</div>}
                         <div style={{ display: 'flex', gap: 4 }}>
                           {(['block', 'restrict', 'allow'] as RuleDecision[]).map((choice) => (
@@ -347,10 +414,119 @@ export function WebFilterPage({
             </div>
           )}
 
-          <div className="metric-sub">
-            <strong>Chặn cứng:</strong> {draft.domains.hard_block.join(', ') || 'Trống'}
-            <br />
-            <strong>Cho phép riêng:</strong> {draft.domains.explicit_allow.join(', ') || 'Trống'}
+          <div className="metric-sub" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div>
+              <strong>Chặn cứng:</strong>{' '}
+              {draft.domains.hard_block.length === 0 ? (
+                'Trống'
+              ) : (
+                <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4 }}>
+                  {draft.domains.hard_block.map((domain) => (
+                    <span key={domain} className="pill pill-offline">
+                      {domain}
+                      {!isReadOnly && (
+                        <button
+                          type="button"
+                          style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontWeight: 700, marginLeft: 4 }}
+                          aria-label={`Gỡ chặn cứng ${domain}`}
+                          onClick={() => handleRemoveCustomDomain('hard_block', domain)}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </span>
+              )}
+            </div>
+            <div>
+              <strong>Cho phép riêng:</strong>{' '}
+              {draft.domains.explicit_allow.length === 0 ? (
+                'Trống'
+              ) : (
+                <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4 }}>
+                  {draft.domains.explicit_allow.map((domain) => (
+                    <span key={domain} className="pill pill-online">
+                      {domain}
+                      {!isReadOnly && (
+                        <button
+                          type="button"
+                          style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontWeight: 700, marginLeft: 4 }}
+                          aria-label={`Gỡ cho phép riêng ${domain}`}
+                          onClick={() => handleRemoveCustomDomain('explicit_allow', domain)}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px dashed var(--border-soft)' }}>
+            <h4 className="card-title" style={{ fontSize: '0.95rem' }}>
+              Khung giờ cho phép nhóm “Hạn chế” / Allowlist
+            </h4>
+            <p className="metric-sub" style={{ marginTop: 0 }}>
+              Nếu đặt nhóm ở chế độ <strong>Hạn chế</strong> mà chưa thêm khung giờ nào, DNS sẽ chặn nhóm đó cả ngày.
+            </p>
+            {!isReadOnly && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 8 }}>
+                <select
+                  className="ogk-select"
+                  value={webSchedDay}
+                  onChange={(e) => setWebSchedDay(Number(e.target.value))}
+                  aria-label="Thứ mở web hạn chế"
+                >
+                  {DAY_LABELS.map((d, i) => (
+                    <option key={d} value={i}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  className="ogk-input"
+                  style={{ width: 82 }}
+                  value={webSchedStart}
+                  onChange={(e) => setWebSchedStart(e.target.value)}
+                  aria-label="Giờ bắt đầu mở web hạn chế"
+                />
+                <span>–</span>
+                <input
+                  className="ogk-input"
+                  style={{ width: 82 }}
+                  value={webSchedEnd}
+                  onChange={(e) => setWebSchedEnd(e.target.value)}
+                  aria-label="Giờ kết thúc mở web hạn chế"
+                />
+                <button type="button" className="btn btn-sm" onClick={handleAddRestrictedSlot}>
+                  Thêm khung web
+                </button>
+              </div>
+            )}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {(draft.domains.restricted_schedule ?? []).length === 0 ? (
+                <span className="metric-sub">Chưa cấu hình khung giờ mở web hạn chế.</span>
+              ) : (
+                (draft.domains.restricted_schedule ?? []).map((slot, idx) => (
+                  <span key={`${slot.day_of_week}-${slot.start}-${idx}`} className="pill pill-degraded">
+                    {DAY_LABELS[slot.day_of_week]} {slot.start}–{slot.end}
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontWeight: 700, marginLeft: 4 }}
+                        aria-label={`Xóa khung web ${DAY_LABELS[slot.day_of_week]} ${slot.start}-${slot.end}`}
+                        onClick={() => handleRemoveRestrictedSlot(idx)}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </span>
+                ))
+              )}
+            </div>
           </div>
         </section>
       </div>

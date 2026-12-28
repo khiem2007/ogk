@@ -145,6 +145,9 @@ class DNSLifecycle:
                 pending.append((guid,backup))
         self.changed=list(reversed(pending))
         self.active=False
+        self.policy_version=0
+        self.last_filtering=None
+        self.flushed_generation=-1
         if failure is None:
             self.stack.close()
             self.servers=[]

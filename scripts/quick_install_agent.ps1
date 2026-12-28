@@ -3,10 +3,19 @@ param(
     [string]$AgentDirectory = (Join-Path (Split-Path -Parent $PSScriptRoot) 'runtime\dist\OpenGuardKids'),
     [string]$NetworkConfig = (Join-Path $env:ProgramData 'OpenGuardKidsProjectLab\network.json'),
     [switch]$EnableDns,
-    [string]$DnsUpstream
+    [string]$DnsUpstream,
+    [switch]$SkipDns,
+    [switch]$SkipBrowserDoh
 )
-if ($DnsUpstream -and !$EnableDns) { throw 'Use -DnsUpstream together with -EnableDns.' }
+if ($SkipDns -and ($EnableDns -or $DnsUpstream)) { throw 'Conflicting DNS options.' }
 $ErrorActionPreference = 'Stop'
-& (Join-Path $PSScriptRoot 'install_agent.ps1') -AgentDirectory $AgentDirectory -ChildAccount $ChildAccount -NetworkConfig $NetworkConfig -AutoDetectDns:$EnableDns -DnsUpstream $DnsUpstream
+$useDns = -not $SkipDns
+$useDoh = $useDns -and -not $SkipBrowserDoh
+& (Join-Path $PSScriptRoot 'install_agent.ps1') `
+    -AgentDirectory $AgentDirectory `
+    -ChildAccount $ChildAccount `
+    -NetworkConfig $NetworkConfig `
+    -AutoDetectDns:$useDns -DnsUpstream $DnsUpstream `
+    -DisableBrowserDoh:$useDoh -SkipDns:$SkipDns
 Write-Output 'Create an enrollment code in Dashboard, then enter it below.'
 & (Join-Path $PSScriptRoot 'enroll_agent.ps1')

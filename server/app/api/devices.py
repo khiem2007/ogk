@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import update
+from sqlalchemy import or_, update
 from sqlalchemy.orm import Session
 
 from server.app.auth.agent import get_current_device
@@ -263,7 +263,11 @@ def enroll_device(
     if not name:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="DEVICE_NAME_REQUIRED")
 
-    existing = db.query(Device).filter(Device.windows_sid == payload.windows_sid).first() if payload.windows_sid is not None else None
+    windows_sid = payload.windows_sid.strip() if payload.windows_sid is not None else None
+    if windows_sid == "":
+        windows_sid = None
+
+    existing = db.query(Device).filter(Device.windows_sid == windows_sid).first() if windows_sid is not None else None
     if existing is not None and existing.child_id != child.id:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="WINDOWS_SID_ALREADY_ENROLLED")
 
@@ -288,7 +292,7 @@ def enroll_device(
     refresh_expires_at = now + REFRESH_TTL
     if existing is None:
         device = Device(
-            id=str(uuid.uuid4()),child_id=child.id,windows_sid=payload.windows_sid,
+            id=str(uuid.uuid4()),child_id=child.id,windows_sid=windows_sid,
             name=name,token_hash=hash_device_token(access_token),last_seen_at=now,
             applied_policy_version=None,revoked_at=None,
         )
@@ -445,8 +449,8 @@ def list_devices(
             Command.type.in_(["LOCK_SESSION", "CLEAR_MANUAL_LOCK"]),
             Command.status == "executed",
             Command.resolved_at.is_not(None),
-            *([Command.resolved_at >= current.created_at] if current else []),
-        ).order_by(Command.resolved_at.desc(), Command.issued_at.desc()).first()
+            *([or_(Command.resolved_at >= current.created_at, Command.issued_at >= current.created_at)] if current else []),
+        ).order_by(Command.issued_at.desc(), Command.resolved_at.desc()).first()
         if latest_command:
             manual_lock = latest_command.type == "LOCK_SESSION"
         summaries.append(DeviceSummary(

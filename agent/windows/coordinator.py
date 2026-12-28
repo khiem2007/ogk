@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import queue
 import sqlite3
+import threading
 import time
 from uuid import uuid4,uuid5,NAMESPACE_DNS
 from zoneinfo import ZoneInfo
@@ -45,6 +46,7 @@ class Coordinator:
         self.policy_disconnect_requested=False
         self.boot=str(uuid4())
         self.sequence=0
+        self._event_lock=threading.Lock()
         self.events=EventOutbox(state/'events.sqlite')
         self.last_gap=None
         self.last_clock_event=0
@@ -91,27 +93,53 @@ class Coordinator:
         self.bridge.wake.set()
 
     def event(self,kind,payload):
-        self.sequence+=1
+        with self._event_lock:
+            self.sequence+=1
+            seq=self.sequence
         observed=self.bridge.time_guard.estimated_server_time if self.bridge.time_guard.suspect else None
-        self.events.enqueue({'schema_version':1,'event_id':str(uuid4()),'boot_id':self.boot,'sequence':self.sequence,
+        self.events.enqueue({'schema_version':1,'event_id':str(uuid4()),'boot_id':self.boot,'sequence':seq,
             'observed_at':(observed or self.clock.now_utc()).isoformat(),'event_type':kind,'payload':payload})
 
-    def record_block(self, subject, value):
+    def record_app_block(self,rule_id,category=None):
         if not self.policy or self.bridge.deleted or self.effects.deleted:
             return
-        if subject == 'domain':
-            try:
-                domain = report_domain('.'.join(value.split('.')[-2:]))
-            except ValueError:
+        try:
+            normalized_id=str(uuid5(NAMESPACE_DNS,f'ogk-app-block:{rule_id}')) if len(str(rule_id))!=36 else str(rule_id)
+            from uuid import UUID
+            normalized_id=str(UUID(normalized_id))
+        except ValueError:
+            normalized_id=str(uuid5(NAMESPACE_DNS,f'ogk-app-block:{rule_id}'))
+        payload={'rule_id':normalized_id,'reason_code':'APP_BLOCKED','subject_type':'app'}
+        if category in {'education','entertainment','games','other'}:
+            payload['category']=category
+        self.event('app.blocked',payload)
+
+    def record_domain_block(self,domain,category=None):
+        with self.bridge.lock:
+            if self.bridge.deleted:
                 return
-            # Domain policy has no individual rule UUID. Scope the identifier
-            # to a version and the same reduced subject sent to the report.
-            rule = uuid5(NAMESPACE_DNS, f"ogk:{self.policy['policy_version']}:{domain}")
-            self.event('domain.blocked', {'subject_type':'domain', 'reason_code':'DOMAIN_BLOCKED',
-                                          'rule_id':str(rule), 'domain':domain})
-        elif subject == 'app':
-            self.event('app.blocked', {'subject_type':'app', 'reason_code':'APP_BLOCKED',
-                                       'rule_id':value})
+        if not self.policy:
+            return
+        try:
+            domain = report_domain('.'.join(domain.split('.')[-2:]))
+        except ValueError:
+            return
+        payload={'rule_id':str(uuid5(NAMESPACE_DNS,f'ogk-domain-block:{domain}')), 'domain':domain,
+                 'reason_code':'DOMAIN_BLOCKED','subject_type':'domain'}
+        if category in {'education','entertainment','games','other'}:
+            payload['category']=category
+        # DNSProxy calls on_block from UDP/TCP worker threads: use a thread-local SQLite connection.
+        with self._event_lock:
+            self.sequence+=1
+            seq=self.sequence
+            observed=self.bridge.time_guard.estimated_server_time if self.bridge.time_guard.suspect else None
+            ev={'schema_version':1,'event_id':str(uuid4()),'boot_id':self.boot,'sequence':seq,
+                'observed_at':(observed or self.clock.now_utc()).isoformat(),'event_type':'domain.blocked','payload':payload}
+            store=EventOutbox(self.state/'events.sqlite')
+            try:
+                store.enqueue(ev)
+            finally:
+                store.close()
 
     def observe_health(self,fresh):
         now=self.bridge.time_guard.estimated_server_time or self.clock.now_utc()
@@ -299,7 +327,8 @@ class Coordinator:
         with self.broker.lock:
             remaining=result.remaining_seconds
             if remaining is None and quota is not None:
-                remaining=max(0,quota-self.counter.seconds(day))
+                extra=sum(g.amount_seconds or 0 for g in grants if g.scope=='EXTRA_TIME')
+                remaining=max(0,quota+extra-self.counter.seconds(day))
             self.broker.status.update(quota_seconds=quota or 0,remaining_seconds=remaining,
                 quota_available=quota is not None,reason_code=result.reason_code.value,
                 grace_remaining_seconds=step.grace_remaining_seconds,manual_lock=model.manual_lock,rule_owner='Phụ huynh')

@@ -11,6 +11,7 @@ export const DAY_LABELS = [
 ] as const;
 
 const TIME_PATTERN = /^(?:[01][0-9]|2[0-3]):(?:00|30)$/;
+const END_TIME_PATTERN = /^(?:(?:[01][0-9]|2[0-3]):(?:00|30)|23:59)$/;
 
 export function timeToMinutes(hhmm: string): number {
   const [hoursText, minutesText] = hhmm.split(':');
@@ -44,9 +45,9 @@ export function validateScheduleSlots(slots: ScheduleSlot[]): ScheduleValidation
       errors.push(`Thứ không hợp lệ: ${slot.day_of_week}.`);
       continue;
     }
-    if (!TIME_PATTERN.test(slot.start) || !TIME_PATTERN.test(slot.end)) {
+    if (!TIME_PATTERN.test(slot.start) || !END_TIME_PATTERN.test(slot.end)) {
       errors.push(
-        `${DAY_LABELS[slot.day_of_week]}: giờ phải đúng bội số 30 phút HH:00 hoặc HH:30 (${slot.start}–${slot.end}).`,
+        `${DAY_LABELS[slot.day_of_week]}: giờ phải đúng bội số 30 phút HH:00 hoặc HH:30 (hoặc kết thúc 23:59) (${slot.start}–${slot.end}).`,
       );
       continue;
     }

@@ -405,12 +405,12 @@ export function AppsSchedulePage({
               />
             </label>
             <label className="ogk-field-inline" style={{ justifyContent: 'space-between' }}>
-              <span>Tổng máy cuối tuần (phút):</span>
+              <span>Tổng máy cuối tuần (phút){!isDemoMode ? ' (v1 dùng chung ngày thường)' : ''}:</span>
               <input
                 type="number"
                 min={0}
                 max={1440}
-                disabled={isReadOnly}
+                disabled={isReadOnly || !isDemoMode}
                 className="ogk-input"
                 value={Math.round(draft.quotas.weekend_daily_seconds / 60)}
                 onChange={(e) =>
@@ -424,31 +424,38 @@ export function AppsSchedulePage({
                 }
               />
             </label>
-            {(['education', 'entertainment', 'games', 'other'] as AppCategory[]).map((cat) => (
-              <label key={cat} className="ogk-field-inline" style={{ justifyContent: 'space-between' }}>
-                <span>Nhóm {cat} (phút):</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={1440}
-                  disabled={isReadOnly}
-                  className="ogk-input"
-                  value={Math.round((draft.quotas.category_daily_seconds[cat] ?? 0) / 60)}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      quotas: {
-                        ...draft.quotas,
-                        category_daily_seconds: {
-                          ...draft.quotas.category_daily_seconds,
-                          [cat]: Math.max(0, Number(e.target.value)) * 60,
+            {(['education', 'entertainment', 'games', 'other'] as AppCategory[]).map((cat) => {
+              const rawVal = draft.quotas.category_daily_seconds[cat];
+              return (
+                <label key={cat} className="ogk-field-inline" style={{ justifyContent: 'space-between' }}>
+                  <span>Nhóm {cat} (phút, trống = không giới hạn):</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={1440}
+                    placeholder="Không giới hạn"
+                    disabled={isReadOnly}
+                    className="ogk-input"
+                    value={rawVal === undefined ? '' : Math.round(rawVal / 60)}
+                    onChange={(e) => {
+                      const nextCats = { ...draft.quotas.category_daily_seconds };
+                      if (e.target.value.trim() === '') {
+                        delete nextCats[cat];
+                      } else {
+                        nextCats[cat] = Math.max(0, Math.min(1440, Number(e.target.value))) * 60;
+                      }
+                      setDraft({
+                        ...draft,
+                        quotas: {
+                          ...draft.quotas,
+                          category_daily_seconds: nextCats,
                         },
-                      },
-                    })
-                  }
-                />
-              </label>
-            ))}
+                      });
+                    }}
+                  />
+                </label>
+              );
+            })}
           </div>
         </section>
 
@@ -477,7 +484,7 @@ export function AppsSchedulePage({
                         {app.executable_sha256 ? `${app.executable_sha256.slice(0, 16)}…` : 'Chưa gắn hash'}
                       </code>
                     </td>
-                    <td>
+                    <td style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                       <select
                         className="ogk-select"
                         disabled={isReadOnly}
@@ -494,6 +501,21 @@ export function AppsSchedulePage({
                         <option value="allow">Cho phép</option>
                         <option value="block">Chặn</option>
                       </select>
+                      {!isReadOnly && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-danger"
+                          aria-label={`Xóa quy tắc ${app.executable_name}`}
+                          onClick={() =>
+                            setDraft({
+                              ...draft,
+                              apps: draft.apps.filter((_, i) => i !== idx),
+                            })
+                          }
+                        >
+                          Xóa
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

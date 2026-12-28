@@ -64,8 +64,8 @@ Giữ terminal mở. Truy cập `http://127.0.0.1:5173` (hoặc cổng Vite in r
 
 - **Demo:** mở [run_demo.bat](../../run_demo.bat), rồi truy cập địa chỉ localhost được in ra. Không cài Agent hoặc thay DNS.
 - **Lab:** Parent Admin chạy `.\scripts\quick_start_lab.ps1`. Script tạo venv riêng trong `runtime/lab-venv`, cài dependency backend, build Dashboard chế độ API, tạo lab mới nếu chưa có và chạy HTTPS tại `https://127.0.0.1:8443`. Lab cũ giữ nguyên DB/key/tài khoản. Dừng server bằng Ctrl+C.
-- **Agent đã build:** `.\scripts\quick_install_agent.ps1 -ChildAccount Child`. Thêm `-EnableDns` khi muốn tự nhận diện adapter vật lý và upstream DNS; nếu nhiều adapter cùng hoạt động, dùng cấu hình thủ công ở mục 5.6. Script hỏi mã enrollment rồi khởi động service.
-- **Gỡ Agent:** `.\scripts\quick_cleanup.ps1` khôi phục DNS rồi gọi uninstaller. Thêm `-PurgeAgentData` để xóa state Agent. DB/key/tài khoản lab vẫn được giữ; dừng terminal server/Demo riêng bằng Ctrl+C.
+- **Agent đã build:** `.\scripts\quick_install_agent.ps1 -ChildAccount Child`. Mặc định script tự nhận diện adapter vật lý có tuyến chính và upstream DNS (`-AutoDetectDns`, ưu tiên route metric thấp nhất khi có nhiều adapter) đồng thời đặt chính sách `DnsOverHttpsMode=off` có sao lưu cho Chrome/Edge (`-DisableBrowserDoh`; khởi động lại trình duyệt đang mở để áp dụng). Truyền `-SkipDns` hoặc `-SkipBrowserDoh` để bỏ qua, hoặc cấu hình thủ công ở mục 5.6; cờ `-EnableDns` được giữ tương thích ngược. Script hỏi mã enrollment rồi khởi động service.
+- **Gỡ Agent:** `.\scripts\quick_cleanup.ps1` gọi uninstaller để khôi phục DNS và chính sách DoH trình duyệt từ bản sao lưu trước khi gỡ service. Thêm `-PurgeAgentData` để xóa state Agent. DB/key/tài khoản lab vẫn được giữ; dừng terminal server/Demo riêng bằng Ctrl+C.
 
 Với giao diện HTTPS phục vụ trực tiếp, chỉ mở sau khi trình duyệt lab tin cậy `ca.pem`. Có thể import CA vào **Current User → Trusted Root Certification Authorities** của tài khoản lab, ghi lại thumbprint để gỡ đúng CA khi kết thúc. Không bỏ qua cảnh báo chứng chỉ. Nếu không muốn thêm CA vào kho trình duyệt, dùng Vite proxy ở mục 4.5.
 

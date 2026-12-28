@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from server.app.api.commands import notify_command_created
 from server.app.auth.dependencies import get_current_user, require_csrf
 from server.app.auth.security import utc_now
 from server.app.db.session import get_db_session
@@ -39,13 +40,13 @@ def _uuid(value: str, field: str) -> str:
 
 def _db_now(value: datetime) -> datetime:
     """Đổi thời gian có timezone sang UTC không tzinfo theo quy ước datetime của database."""
-    return value.replace(tzinfo=None) if value.tzinfo is not None else value
+    return value.astimezone(timezone.utc).replace(tzinfo=None) if value.tzinfo is not None else value
 
 
 def _utc_iso(value: datetime) -> str:
     """Chuyển timestamp lưu trong database thành chuỗi UTC có hậu tố Z cho API."""
     if value.tzinfo is not None:
-        value = value.replace(tzinfo=None)
+        value = value.astimezone(timezone.utc).replace(tzinfo=None)
     return value.isoformat(timespec="seconds") + "Z"
 
 
@@ -433,11 +434,21 @@ def delete_all_child_data(
         db.connection().exec_driver_sql("BEGIN IMMEDIATE")
 
     command_ids: list[str] = []
-    delete_dedup_key = str(uuid.uuid5(uuid.NAMESPACE_URL, f"openguard-delete-all:{child.id}"))
+    created_notifications: list[tuple[str, str]] = []
     for device in devices:
-        existing = db.query(Command).filter_by(device_id=device.id, dedup_key=delete_dedup_key).first()
-        if existing:
-            command_ids.append(existing.id)
+        existing_pending = (
+            db.query(Command)
+            .filter(
+                Command.device_id == device.id,
+                Command.type == "DELETE_ALL_DATA",
+                Command.status.in_(["queued", "delivered"]),
+                Command.expires_at > _db_now(now),
+            )
+            .order_by(Command.issued_at.desc())
+            .first()
+        )
+        if existing_pending:
+            command_ids.append(existing_pending.id)
             continue
         command_id = str(uuid.uuid4())
         command = Command(
@@ -450,11 +461,12 @@ def delete_all_child_data(
             delivered_at=None,
             resolved_at=None,
             status="queued",
-            dedup_key=delete_dedup_key,
+            dedup_key=command_id,
             result_json=None,
         )
         db.add(command)
         command_ids.append(command_id)
+        created_notifications.append((device.id, command_id))
 
     # Preserve only a redacted tombstone. Child/device identifiers are deleted after
     # commands and the tombstone have been written in the same transaction.
@@ -477,9 +489,12 @@ def delete_all_child_data(
         db.query(Request).filter(Request.device_id == device.id).delete(synchronize_session=False)
         db.query(Policy).filter(Policy.device_id == device.id).delete(synchronize_session=False)
         db.query(Command).filter(Command.device_id == device.id, Command.type != "DELETE_ALL_DATA").delete(synchronize_session=False)
+        device.applied_policy_version = None
     db.query(TransparencyRecord).filter(TransparencyRecord.child_id == child.id).delete(synchronize_session=False)
     prune_unused_apps(db, owner_id=child.owner_id)
     db.commit()
+    for notify_device_id, notify_command_id in created_notifications:
+        notify_command_created(notify_device_id, notify_command_id)
 
     return {
         "child_id": child_id,
