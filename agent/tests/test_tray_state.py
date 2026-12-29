@@ -297,6 +297,10 @@ class TestTrayAvailabilityAndOffscreenApp:
             assert tray_app.ensure_tray_available(lambda: False) is False
             assert "tray_unavailable" in received
             assert tray_app.ensure_tray_available(lambda: True) is True
+            # Qt6 guard: calling default ensure_tray_available() without QApplication must never segfault
+            from PySide6.QtWidgets import QApplication
+            if QApplication.instance() is None:
+                assert tray_app.ensure_tray_available() is False
         finally:
             tray_app._stop_emitter.stop_requested.disconnect(slot)
 

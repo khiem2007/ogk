@@ -99,6 +99,9 @@ def ensure_tray_available(
     NT1 / F5.7 guard: nếu hệ thống không thể hiển thị icon khay,
     phát tín hiệu `tray_unavailable` để agent tự dừng an toàn (không chạy ẩn).
     """
+    if availability_check is None and QApplication.instance() is None:
+        _stop_emitter.stop_requested.emit("tray_unavailable")
+        return False
     checker = availability_check or QSystemTrayIcon.isSystemTrayAvailable
     if not checker():
         _stop_emitter.stop_requested.emit("tray_unavailable")
@@ -484,6 +487,7 @@ class OgkTrayApp(QApplication):
         *,
         enable_background_ipc: bool = True,
         tray_availability_check: Optional[Callable[[], bool]] = None,
+        tray_unavailable_exit_code: int = 1,
     ):
         super().__init__(sys.argv)
         self.setQuitOnLastWindowClosed(False)
@@ -500,7 +504,7 @@ class OgkTrayApp(QApplication):
         # NT1 / F5.7: Không có tray icon → dừng ngay, tuyệt đối không chạy ẩn
         if not ensure_tray_available(tray_availability_check):
             self.state.tray_available = False
-            sys.exit(1)
+            sys.exit(tray_unavailable_exit_code)
 
         self.setup_tray()
 

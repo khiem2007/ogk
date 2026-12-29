@@ -136,11 +136,8 @@ class HelperIPC(IPCClient):
 def _run():
     from PySide6.QtCore import QTimer,Slot
     from PySide6.QtWidgets import QSystemTrayIcon
-    from agent.tray.app import OgkTrayApp, ensure_tray_available
+    from agent.tray.app import OgkTrayApp
     from agent.tray.models import TrayState
-    if not ensure_tray_available():
-        logging.error('tray_unavailable_startup_fail_stop')
-        return TRAY_UNAVAILABLE_EXIT_CODE
     ipc=HelperIPC()
     class B05Tray(OgkTrayApp):
         last_block = 0
@@ -216,7 +213,17 @@ def _run():
 
     queue_path=Path(os.environ['LOCALAPPDATA'])/'OpenGuardKidsB05'/'requests.sqlite'
     queue_path.parent.mkdir(parents=True,exist_ok=True)
-    app=B05Tray(ipc=ipc,state=TrayState(queue_db_path=queue_path))
+    try:
+        app=B05Tray(
+            ipc=ipc,
+            state=TrayState(queue_db_path=queue_path),
+            tray_unavailable_exit_code=TRAY_UNAVAILABLE_EXIT_CODE,
+        )
+    except SystemExit as exc:
+        if exc.code==TRAY_UNAVAILABLE_EXIT_CODE:
+            logging.error('tray_unavailable_startup_fail_stop')
+            return TRAY_UNAVAILABLE_EXIT_CODE
+        raise
     notifications=register_notifications(app,ipc.signals)
     ipc.session_probe.start()
     tray_unavailable=False
