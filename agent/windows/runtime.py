@@ -177,6 +177,8 @@ class Runtime:
     def delete_child_cache(self):
         import winreg,shutil
         self.close_helper()
+        if self.dns is not None:
+            self.dns.clear_runtime_state()
         key_path=r'SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList'+'\\'+self.config['child_sid']
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,key_path) as key:
             profile=Path(os.path.expandvars(winreg.QueryValueEx(key,'ProfileImagePath')[0])).resolve()
@@ -266,10 +268,17 @@ class Runtime:
             token.Close()
         self.pipe.start()
         if (self.config.get('dns') or {}).get('enabled'):
+            from urllib.parse import urlparse
             from agent.windows.dns_lifecycle import DNSLifecycle
+            excluded_ips=[]
+            server_url=(self.config.get('server') or {}).get('url')
+            if server_url:
+                host=urlparse(server_url).hostname
+                if host:
+                    excluded_ips.append(host)
             self.dns=DNSLifecycle(self.config['dns'],self.state/'dns-backups',
                 lambda:self.coordinator.policy if self.coordinator else None,self.domain_blocked,
-                filtering_source=self.dns_filtering_active)
+                filtering_source=self.dns_filtering_active,excluded_ips=excluded_ips)
             if any((self.state/'dns-backups').glob('*.json')):
                 self.dns.recover()
         if self.coordinator:

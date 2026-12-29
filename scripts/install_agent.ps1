@@ -46,32 +46,44 @@ if ($DisableBrowserDoh) {
         'HKLM:\SOFTWARE\Policies\Google\Chrome',
         'HKLM:\SOFTWARE\Policies\Microsoft\Edge'
     )
+    $browserPolicySettings = @(
+        @{ name = 'DnsOverHttpsMode'; type = 'String'; value = 'off' },
+        @{ name = 'QuicAllowed'; type = 'DWord'; value = 0 }
+    )
     $dohBackup = @()
     foreach ($regPath in $dohPolicies) {
         $keyExisted = Test-Path -LiteralPath $regPath
-        $valueExisted = $false
-        $previousValue = $null
-        if ($keyExisted) {
-            $props = Get-ItemProperty -LiteralPath $regPath -ErrorAction Stop
-            if ($null -ne $props -and $null -ne $props.PSObject.Properties['DnsOverHttpsMode']) {
+        $props = if ($keyExisted) { Get-ItemProperty -LiteralPath $regPath -ErrorAction Stop } else { $null }
+        $savedValues = @()
+        foreach ($setting in $browserPolicySettings) {
+            $valueExisted = $false
+            $previousValue = $null
+            if ($null -ne $props -and $null -ne $props.PSObject.Properties[$setting.name]) {
                 $valueExisted = $true
-                $previousValue = [string]$props.DnsOverHttpsMode
+                $previousValue = $props.($setting.name)
+            }
+            $savedValues += [pscustomobject]@{
+                name = $setting.name
+                type = $setting.type
+                value_existed = $valueExisted
+                previous_value = $previousValue
             }
         }
         $dohBackup += [pscustomobject]@{
             path = $regPath
             key_existed = $keyExisted
-            value_existed = $valueExisted
-            previous_value = $previousValue
+            values = $savedValues
         }
     }
-    $dohBackup | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $state 'doh-policy-backup.json') -Encoding UTF8
+    $dohBackup | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $state 'doh-policy-backup.json') -Encoding UTF8
     # Save both originals before changing either browser.
     foreach ($entry in $dohBackup) {
         if (-not $entry.key_existed) { New-Item -Path $entry.path -Force | Out-Null }
-        New-ItemProperty -LiteralPath $entry.path -Name 'DnsOverHttpsMode' -Value 'off' -PropertyType String -Force | Out-Null
+        foreach ($setting in $browserPolicySettings) {
+            New-ItemProperty -LiteralPath $entry.path -Name $setting.name -Value $setting.value -PropertyType $setting.type -Force | Out-Null
+        }
     }
-    Write-Output 'Chrome/Edge DoH policy set to off (backup saved; restart open browsers to apply).'
+    Write-Output 'Chrome/Edge DoH and QUIC policies disabled (backup saved; restart open browsers to apply).'
 }
 $executable=Join-Path $install 'bin\OpenGuardKids.exe'
 New-Service -Name OpenGuardKidsB05 -DisplayName 'OpenGuard Kids Windows Agent' -BinaryPathName ('"'+$executable+'" service') -StartupType Automatic | Out-Null

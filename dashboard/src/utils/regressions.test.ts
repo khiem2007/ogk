@@ -5,6 +5,7 @@ import { DemoOgkClient, HttpOgkClient, getLocalDateIso, getLocalMondayIso, initi
 import { DOMAIN_CATALOG } from '../data/domainCatalog';
 import { OverviewPage } from '../pages/OverviewPage';
 import { formatDuration, validateScheduleSlots } from './validation';
+import { getEffectiveDomainAccess, setDomainAccessPermission } from './webFilter';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -118,4 +119,34 @@ it('marks delete-all status completed once DELETE_ALL_DATA command is executed',
   });
   expect(completed.status).toBe('completed');
   expect(completed.agent_cache_purged).toBe(true);
+});
+
+it('toggles website access permission cleanly on and off without conflicting lists', () => {
+  const base = initialDevicePolicy('Asia/Ho_Chi_Minh').domains;
+
+  // facebook.com defaults to blocked (6-11 social catalog) when no social rule exists
+  expect(getEffectiveDomainAccess('facebook.com', base).status).toBe('blocked');
+
+  // Turn ON (allow) -> added to explicit_allow, absent from hard_block
+  const allowed1 = setDomainAccessPermission(base, 'facebook.com', 'allow');
+  expect(allowed1.hard_block).not.toContain('facebook.com');
+  expect(allowed1.explicit_allow).toContain('facebook.com');
+  expect(getEffectiveDomainAccess('facebook.com', allowed1).status).toBe('allowed');
+
+  // Turn OFF (block again) -> moved to hard_block and removed from explicit_allow
+  const blocked2 = setDomainAccessPermission(allowed1, 'facebook.com', 'block');
+  expect(blocked2.hard_block).toContain('facebook.com');
+  expect(blocked2.explicit_allow).not.toContain('facebook.com');
+  expect(getEffectiveDomainAccess('facebook.com', blocked2).status).toBe('blocked');
+
+  // Turn ON again -> works repeatedly
+  const allowed2 = setDomainAccessPermission(blocked2, 'facebook.com', 'allow');
+  expect(allowed2.hard_block).not.toContain('facebook.com');
+  expect(allowed2.explicit_allow).toContain('facebook.com');
+  expect(getEffectiveDomainAccess('facebook.com', allowed2).status).toBe('allowed');
+
+  // Protected Allowlist domain can never be turned off
+  const protectedAttempt = setDomainAccessPermission(base, 'tongdai111.vn', 'block');
+  expect(protectedAttempt.hard_block).not.toContain('tongdai111.vn');
+  expect(getEffectiveDomainAccess('tongdai111.vn', protectedAttempt).status).toBe('protected');
 });

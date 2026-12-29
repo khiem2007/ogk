@@ -9,7 +9,7 @@ import threading
 import time
 from collections import OrderedDict
 from dataclasses import dataclass
-from typing import Callable
+from typing import Callable, Iterable
 
 from dnslib import CNAME, DNSHeader, DNSQuestion, DNSRecord, DNSError, QTYPE, RCODE, RR
 
@@ -19,9 +19,213 @@ from agent.dns.rules import DomainPolicy, DomainRuleEvaluator
 LOGGER = logging.getLogger(__name__)
 GOOGLE_SEARCH_DOMAIN = "www.google.com"
 GOOGLE_SAFESEARCH_TARGET = "forcesafesearch.google.com."
+_SVCB_QTYPES = frozenset({64, 65})
+_LOCAL_ONLY_NETWORKS = (
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("100.64.0.0/10"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+    ipaddress.ip_network("fc00::/7"),
+)
 
 UpstreamResolver = Callable[[bytes, bool, float], bytes]
 PolicySource = DomainPolicy | Callable[[], DomainPolicy | None] | None
+
+
+def _canonical_ip(raw_ip: str) -> str | None:
+    """Chuẩn hóa địa chỉ IP số (ánh xạ IPv4-mapped IPv6 về IPv4) hoặc trả None nếu không hợp lệ."""
+    try:
+        address = ipaddress.ip_address(raw_ip.strip())
+    except ValueError:
+        return None
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+        address = address.ipv4_mapped
+    return str(address)
+
+
+def _is_blockable_remote_ip(raw_ip: str) -> str | None:
+    """Chỉ cho phép chặn IP đích ngoài mạng cục bộ để không bao giờ chặn loopback hay LAN."""
+    canonical = _canonical_ip(raw_ip)
+    if canonical is None:
+        return None
+    address = ipaddress.ip_address(canonical)
+    if (
+        address.is_loopback
+        or address.is_link_local
+        or address.is_multicast
+        or address.is_unspecified
+    ):
+        return None
+    if any(address in network for network in _LOCAL_ONLY_NETWORKS):
+        return None
+    return canonical
+
+
+def _extract_svcb_param_ips(key: int, value: bytes) -> set[str]:
+    ips: set[str] = set()
+    if key == 4 and len(value) >= 4 and len(value) % 4 == 0:
+        for idx in range(0, len(value), 4):
+            canonical = _canonical_ip(str(ipaddress.IPv4Address(value[idx : idx + 4])))
+            if canonical:
+                ips.add(canonical)
+    elif key == 6 and len(value) >= 16 and len(value) % 16 == 0:
+        for idx in range(0, len(value), 16):
+            canonical = _canonical_ip(str(ipaddress.IPv6Address(value[idx : idx + 16])))
+            if canonical:
+                ips.add(canonical)
+    return ips
+
+
+def _extract_svcb_hints(raw: bytes) -> tuple[set[str], set[str]]:
+    """Đọc ipv4hint/ipv6hint và alias target từ RDATA SVCB/HTTPS (RFC 9460) một cách an toàn."""
+    ips: set[str] = set()
+    cnames: set[str] = set()
+    if len(raw) < 3:
+        return ips, cnames
+    priority = struct.unpack("!H", raw[:2])[0]
+    offset = 2
+    labels: list[str] = []
+    while offset < len(raw):
+        length = raw[offset]
+        offset += 1
+        if length == 0:
+            break
+        if length & 0xC0 or offset + length > len(raw):
+            return ips, cnames
+        try:
+            labels.append(raw[offset : offset + length].decode("ascii"))
+        except UnicodeDecodeError:
+            return ips, cnames
+        offset += length
+    else:
+        return ips, cnames
+
+    if priority == 0 and labels:
+        try:
+            cnames.add(normalize_domain(".".join(labels)))
+        except ValueError:
+            pass
+        return ips, cnames
+
+    while offset + 4 <= len(raw):
+        key, value_len = struct.unpack("!HH", raw[offset : offset + 4])
+        offset += 4
+        if offset + value_len > len(raw):
+            break
+        value = raw[offset : offset + value_len]
+        offset += value_len
+        ips.update(_extract_svcb_param_ips(key, value))
+    return ips, cnames
+
+
+def _extract_response_targets(response: DNSRecord) -> tuple[frozenset[str], frozenset[str]]:
+    """Trích xuất tập IP đích (A/AAAA/HTTPS hints) và tên miền CNAME từ câu trả lời DNS."""
+    ips: set[str] = set()
+    cnames: set[str] = set()
+    for record in response.rr:
+        if record.rtype in (QTYPE.A, QTYPE.AAAA):
+            canonical = _canonical_ip(str(record.rdata))
+            if canonical:
+                ips.add(canonical)
+        elif record.rtype == QTYPE.CNAME:
+            target = str(record.rdata).rstrip(".")
+            if target:
+                try:
+                    cnames.add(normalize_domain(target))
+                except ValueError:
+                    pass
+        elif record.rtype in _SVCB_QTYPES:
+            params = getattr(record.rdata, "params", None)
+            if isinstance(params, (list, tuple)):
+                priority = getattr(record.rdata, "priority", None)
+                target_label = getattr(record.rdata, "target", None)
+                if priority == 0 and target_label is not None:
+                    target = str(target_label).rstrip(".")
+                    if target:
+                        try:
+                            cnames.add(normalize_domain(target))
+                        except ValueError:
+                            pass
+                for item in params:
+                    if isinstance(item, tuple) and len(item) == 2:
+                        key, raw_val = item
+                        if isinstance(key, int) and isinstance(raw_val, (bytes, bytearray)):
+                            ips.update(_extract_svcb_param_ips(key, bytes(raw_val)))
+                continue
+            raw = getattr(record.rdata, "data", None)
+            if isinstance(raw, (bytes, bytearray)):
+                hint_ips, hint_cnames = _extract_svcb_hints(bytes(raw))
+                ips.update(hint_ips)
+                cnames.update(hint_cnames)
+    return frozenset(ips), frozenset(cnames)
+
+
+class _ResolvedDomainTracker:
+    """Theo dõi ánh xạ domain -> IP/CNAME trong RAM có giới hạn để cắt kết nối cũ khi đổi luật."""
+
+    def __init__(
+        self,
+        *,
+        max_domains: int = 512,
+        retention_seconds: float = 1800.0,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._max_domains = max_domains
+        self._retention_seconds = retention_seconds
+        self._clock = clock
+        self._entries: OrderedDict[str, tuple[dict[str, float], dict[str, float]]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def record(self, domain: str, ips: Iterable[str], cnames: Iterable[str]) -> None:
+        ip_list = [ip for ip in ips if ip]
+        cname_list = [cname for cname in cnames if cname]
+        if not ip_list and not cname_list:
+            return
+        now = self._clock()
+        cutoff = now - self._retention_seconds
+        with self._lock:
+            existing = self._entries.get(domain)
+            if existing is None:
+                ip_map: dict[str, float] = {}
+                cname_map: dict[str, float] = {}
+            else:
+                ip_map, cname_map = existing
+                ip_map = {key: ts for key, ts in ip_map.items() if ts > cutoff}
+                cname_map = {key: ts for key, ts in cname_map.items() if ts > cutoff}
+            for ip in ip_list:
+                ip_map[ip] = now
+            for cname in cname_list:
+                cname_map[cname] = now
+            if len(ip_map) > 64:
+                ip_map = dict(sorted(ip_map.items(), key=lambda item: item[1])[-64:])
+            if len(cname_map) > 32:
+                cname_map = dict(sorted(cname_map.items(), key=lambda item: item[1])[-32:])
+            self._entries[domain] = (ip_map, cname_map)
+            self._entries.move_to_end(domain)
+            while len(self._entries) > self._max_domains:
+                self._entries.popitem(last=False)
+
+    def snapshot(self) -> list[tuple[str, frozenset[str], frozenset[str]]]:
+        now = self._clock()
+        cutoff = now - self._retention_seconds
+        result: list[tuple[str, frozenset[str], frozenset[str]]] = []
+        with self._lock:
+            expired_domains: list[str] = []
+            for domain, (ip_map, cname_map) in self._entries.items():
+                live_ips = {key: ts for key, ts in ip_map.items() if ts > cutoff}
+                live_cnames = {key: ts for key, ts in cname_map.items() if ts > cutoff}
+                if not live_ips and not live_cnames:
+                    expired_domains.append(domain)
+                    continue
+                self._entries[domain] = (live_ips, live_cnames)
+                result.append((domain, frozenset(live_ips), frozenset(live_cnames)))
+            for domain in expired_domains:
+                del self._entries[domain]
+        return result
+
+    def clear(self) -> None:
+        with self._lock:
+            self._entries.clear()
 
 
 @dataclass(frozen=True)
@@ -101,6 +305,11 @@ class DNSResponseCache:
             while len(self._entries) > self._max_entries:
                 self._entries.popitem(last=False)
 
+    def clear(self) -> None:
+        """Xóa toàn bộ bộ nhớ đệm phản hồi DNS khi chính sách hoặc trạng thái lọc thay đổi."""
+        with self._lock:
+            self._entries.clear()
+
 
 def _send_upstream(
     upstream_host: str, upstream_port: int, query: bytes, tcp: bool, timeout: float
@@ -127,6 +336,7 @@ class DNSProxy:
         timeout: float = 2.0,
         max_cache_entries: int = 512,
         max_cache_ttl: int = 300,
+        client_max_ttl: int | None = None,
         upstream_resolver: UpstreamResolver | None = None,
         on_block: Callable[[str], None] | None = None,
     ) -> None:
@@ -148,19 +358,86 @@ class DNSProxy:
             raise ValueError("upstream_port must be between 1 and 65535")
         if timeout <= 0:
             raise ValueError("timeout must be positive")
+        if client_max_ttl is not None and client_max_ttl < 1:
+            raise ValueError("client_max_ttl must be positive")
 
         self.upstream_host = str(upstream_ip)
         self.upstream_port = upstream_port
         self.policy = policy
         self.on_block = on_block
         self.timeout = timeout
+        self.client_max_ttl = client_max_ttl
         self.evaluator = DomainRuleEvaluator()
         self.cache = DNSResponseCache(max_cache_entries, max_cache_ttl)
+        self.resolved_tracker = _ResolvedDomainTracker()
         self._upstream_resolver = upstream_resolver or (
             lambda query, tcp, request_timeout: _send_upstream(
                 self.upstream_host, self.upstream_port, query, tcp, request_timeout
             )
         )
+
+    def clear_cache(self) -> None:
+        """Xóa cache phản hồi DNS nội bộ sau khi chính sách thay đổi."""
+        self.cache.clear()
+
+    def clear_resolved_ips(self) -> None:
+        """Xóa ánh xạ domain -> IP trong RAM (ví dụ khi dừng dịch vụ hoặc xóa dữ liệu trẻ)."""
+        self.resolved_tracker.clear()
+
+    def _is_domain_blocked(
+        self,
+        domain: str,
+        policy: DomainPolicy,
+        cnames: Iterable[str] = (),
+    ) -> bool:
+        decision = self.evaluator.evaluate(domain, policy)
+        if not decision.allowed:
+            return True
+        if decision.reason in {"UNMANAGED", "PROTECTED_ALLOWLIST", "EXPLICIT_ALLOW"}:
+            return False
+        return any(not self.evaluator.evaluate(cname, policy).allowed for cname in cnames)
+
+    def blocked_ip_targets(
+        self,
+        policy: DomainPolicy | None,
+        *,
+        excluded_ips: Iterable[str] = (),
+    ) -> tuple[frozenset[str], frozenset[str]]:
+        """Trả (firewall_block_ips, reset_connection_ips) cho các domain hiện đang bị chặn."""
+        if policy is None:
+            return frozenset(), frozenset()
+        excluded = {self.upstream_host}
+        for raw in excluded_ips:
+            canonical = _canonical_ip(raw)
+            if canonical is not None:
+                excluded.add(canonical)
+
+        blocked_ips: set[str] = set()
+        allowed_ips: set[str] = set()
+        for domain, ips, cnames in self.resolved_tracker.snapshot():
+            if self._is_domain_blocked(domain, policy, cnames):
+                for ip in ips:
+                    blockable = _is_blockable_remote_ip(ip)
+                    if blockable is not None and blockable not in excluded:
+                        blocked_ips.add(blockable)
+            else:
+                allowed_ips.update(ips)
+        return frozenset(blocked_ips - allowed_ips), frozenset(blocked_ips)
+
+    def _cap_response_ttl(self, response_data: bytes) -> bytes:
+        """Giới hạn TTL trả về cho client/trình duyệt để rút ngắn thời gian giữ bản ghi cũ."""
+        if self.client_max_ttl is None:
+            return response_data
+        try:
+            response = DNSRecord.parse(response_data)
+        except DNSError:
+            return response_data
+        changed = False
+        for record in (*response.rr, *response.auth, *response.ar):
+            if record.rtype != QTYPE.OPT and record.ttl > self.client_max_ttl:
+                record.ttl = self.client_max_ttl
+                changed = True
+        return response.pack() if changed else response_data
 
     def _current_policy(self) -> DomainPolicy | None:
         """Lấy policy cố định hoặc đọc policy mới nhất từ hàm cung cấp policy."""
@@ -223,7 +500,14 @@ class DNSProxy:
                 response.add_ar(record)
             if resolved.rr:
                 response.rr[0].ttl=min(response.rr[0].ttl,min(record.ttl for record in resolved.rr))
-        return response.pack()
+        return self._cap_response_ttl(response.pack())
+
+    def _notify_block(self, query_domain: str) -> None:
+        if self.on_block is not None:
+            try:
+                self.on_block(query_domain)
+            except Exception as error:
+                LOGGER.warning('DNS block notification failed (%s)', type(error).__name__)
 
     def handle_wire(self, query_data: bytes, protocol: str) -> bytes:
         """Kiểm tra gói truy vấn, áp policy rồi chặn, viết lại SafeSearch hoặc chuyển tiếp lên upstream."""
@@ -239,6 +523,7 @@ class DNSProxy:
         policy = self._current_policy()
         raw_domain = str(request.q.qname).rstrip(".")
         query_domain: str | None
+        decision = None
         if raw_domain:
             try:
                 query_domain = normalize_domain(raw_domain)
@@ -246,11 +531,7 @@ class DNSProxy:
                 return self._error_reply(request, RCODE.REFUSED)
             decision = self.evaluator.evaluate(query_domain, policy)
             if not decision.allowed:
-                if self.on_block is not None:
-                    try:
-                        self.on_block(query_domain)
-                    except Exception as error:
-                        LOGGER.warning('DNS block notification failed (%s)',type(error).__name__)
+                self._notify_block(query_domain)
                 return self._blocked_reply(request)
         else:
             query_domain = None
@@ -260,7 +541,25 @@ class DNSProxy:
             and query_domain == GOOGLE_SEARCH_DOMAIN
         ):
             return self._safesearch_reply(request,protocol)
-        return self._forward(query_data,protocol)
+        response_data = self._forward(query_data, protocol)
+        if query_domain is not None:
+            try:
+                response = DNSRecord.parse(response_data)
+            except DNSError:
+                response = None
+            if response is not None and response.header.rcode == RCODE.NOERROR:
+                ips, cnames = _extract_response_targets(response)
+                if ips or cnames:
+                    self.resolved_tracker.record(query_domain, ips, cnames)
+                if (
+                    policy is not None
+                    and decision is not None
+                    and decision.reason not in {"UNMANAGED", "PROTECTED_ALLOWLIST", "EXPLICIT_ALLOW"}
+                    and any(not self.evaluator.evaluate(cname, policy).allowed for cname in cnames)
+                ):
+                    self._notify_block(query_domain)
+                    return self._blocked_reply(request)
+        return self._cap_response_ttl(response_data)
 
     def _forward(self,query_data: bytes,protocol: str) -> bytes:
         """Dùng cache hoặc gọi upstream; nếu phản hồi UDP bị cắt cụt thì thử lại bằng TCP."""

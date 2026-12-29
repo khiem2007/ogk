@@ -18,28 +18,45 @@ if (Test-Path -LiteralPath $executable) {
     if ($process.ExitCode) { throw 'DNS recovery failed; installation and backups retained.' }
 }
 if (@(Get-ChildItem -LiteralPath (Join-Path $state 'dns-backups') -Filter '*.json' -ErrorAction SilentlyContinue).Count) { throw 'DNS backups remain; restore them before removing the agent.' }
+foreach ($fwRule in @('OpenGuardKids-BlockedDomains-v4', 'OpenGuardKids-BlockedDomains-v6')) {
+    & (Join-Path $env:SystemRoot 'System32\netsh.exe') advfirewall firewall delete rule "name=$fwRule" 2>&1 | Out-Null
+}
 $dohBackupPath = Join-Path $state 'doh-policy-backup.json'
 if (Test-Path -LiteralPath $dohBackupPath) {
     $dohEntries = @(Get-Content -LiteralPath $dohBackupPath -Raw | ConvertFrom-Json)
     foreach ($entry in $dohEntries) {
         if (-not $entry.path -or -not (Test-Path -LiteralPath $entry.path)) { continue }
-        if ($entry.value_existed) {
-            New-ItemProperty -LiteralPath $entry.path -Name 'DnsOverHttpsMode' -Value ([string]$entry.previous_value) -PropertyType String -Force | Out-Null
+        $valueEntries = if ($null -ne $entry.PSObject.Properties['values'] -and $entry.values) {
+            @($entry.values)
         } else {
-            $properties = Get-ItemProperty -LiteralPath $entry.path -ErrorAction Stop
-            if ($null -ne $properties.PSObject.Properties['DnsOverHttpsMode']) {
-                Remove-ItemProperty -LiteralPath $entry.path -Name 'DnsOverHttpsMode' -ErrorAction Stop
-            }
-            if (-not $entry.key_existed) {
-                $item = Get-Item -LiteralPath $entry.path -ErrorAction SilentlyContinue
-                if ($null -ne $item -and $item.ValueCount -eq 0 -and $item.SubKeyCount -eq 0) {
-                    Remove-Item -LiteralPath $entry.path -ErrorAction SilentlyContinue
+            @([pscustomobject]@{
+                name = 'DnsOverHttpsMode'
+                type = 'String'
+                value_existed = [bool]$entry.value_existed
+                previous_value = $entry.previous_value
+            })
+        }
+        foreach ($val in $valueEntries) {
+            if ($val.value_existed) {
+                $propType = if ($val.type) { [string]$val.type } else { 'String' }
+                $propVal = if ($propType -eq 'DWord') { [int]$val.previous_value } else { [string]$val.previous_value }
+                New-ItemProperty -LiteralPath $entry.path -Name $val.name -Value $propVal -PropertyType $propType -Force | Out-Null
+            } else {
+                $properties = Get-ItemProperty -LiteralPath $entry.path -ErrorAction Stop
+                if ($null -ne $properties.PSObject.Properties[$val.name]) {
+                    Remove-ItemProperty -LiteralPath $entry.path -Name $val.name -ErrorAction Stop
                 }
+            }
+        }
+        if (-not $entry.key_existed) {
+            $item = Get-Item -LiteralPath $entry.path -ErrorAction SilentlyContinue
+            if ($null -ne $item -and $item.ValueCount -eq 0 -and $item.SubKeyCount -eq 0) {
+                Remove-Item -LiteralPath $entry.path -ErrorAction SilentlyContinue
             }
         }
     }
     Remove-Item -LiteralPath $dohBackupPath -Force -ErrorAction SilentlyContinue
-    Write-Output 'Chrome/Edge DoH policy restored.'
+    Write-Output 'Chrome/Edge browser DNS/QUIC policies restored.'
 }
 if (Get-Service OpenGuardKidsB05 -ErrorAction SilentlyContinue) {
     & sc.exe delete OpenGuardKidsB05 | Out-Null

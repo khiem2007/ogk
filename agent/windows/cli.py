@@ -61,8 +61,10 @@ def main():
                     (args.state/(name+suffix)).unlink(missing_ok=True)
         print('Enrollment completed; credentials protected with DPAPI.')
     elif args.action=='restore-dns':
+        from agent.windows.connection_blocker import clear_firewall_rules
         from agent.windows.dns_adapter import load_backup,restore_dns
         from agent.windows.dns_driver import WindowsDNSDriver
+        clear_firewall_rules()
         driver=WindowsDNSDriver('1.1.1.1',lambda:False)
         for path in (args.state/'dns-backups').glob('*.json'):
             original=load_backup(path)

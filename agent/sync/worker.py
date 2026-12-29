@@ -183,15 +183,23 @@ class SyncWorker:
                         cycle.run(access_token=token,applied_policy_version=applied,
                             agent_version='ogk-windows-1',health=health,executor=self.bridge)
                         heartbeat_at=now+60
+                        loaded=cache.load()
                         with self.bridge.lock:
-                            self.bridge.policy=cache.load()
+                            previous_version=self.bridge.policy['policy_version'] if self.bridge.policy else 0
+                            self.bridge.policy=loaded
+                        if loaded and loaded['policy_version']!=previous_version:
+                            self.bridge.enforcement_wake.set()
                     else:
                         requests.flush(self.transport,token)
                         outbox.flush(self.transport,token)
                     if not deleted and now>=policy_at:
                         cache.fetch(self.transport,token)
+                        loaded=cache.load()
                         with self.bridge.lock:
-                            self.bridge.policy=cache.load()
+                            previous_version=self.bridge.policy['policy_version'] if self.bridge.policy else 0
+                            self.bridge.policy=loaded
+                        if loaded and loaded['policy_version']!=previous_version:
+                            self.bridge.enforcement_wake.set()
                         policy_at=now+policy_interval
                     if not deleted:
                         status,_,body=self.transport.request('GET','/api/v1/agent/grants',headers={'Authorization':'Bearer '+token})

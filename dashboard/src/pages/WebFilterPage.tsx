@@ -13,18 +13,17 @@ import type {
   WebCategory,
 } from '../types/ogk';
 import { DAY_LABELS, normalizeDomainInput, validateScheduleSlots } from '../utils/validation';
+import {
+  getEffectiveDomainAccess,
+  isProtectedDomain,
+  setDomainAccessPermission,
+} from '../utils/webFilter';
 
 interface WebFilterPageProps {
   device: DeviceInfo | null;
   snapshot: PolicySnapshotResponse | null;
   isReadOnly: boolean;
   onSavePolicy: (expectedVersion: number, policy: PolicyDocument) => Promise<void>;
-}
-
-const PROTECTED_DOMAINS_LIST = PROTECTED_ALLOWLIST_ENTRIES.map((e) => e.domain);
-
-function isProtectedDomain(domain: string): boolean {
-  return PROTECTED_DOMAINS_LIST.some((p) => domain === p || domain.endsWith(`.${p}`));
 }
 
 export function WebFilterPage({
@@ -111,8 +110,11 @@ export function WebFilterPage({
       });
       return;
     }
+    const oppositeList: 'hard_block' | 'explicit_allow' =
+      domainTargetList === 'hard_block' ? 'explicit_allow' : 'hard_block';
     const current = draft.domains[domainTargetList];
-    if (current.includes(normalized)) {
+    const removedFromOpposite = draft.domains[oppositeList].includes(normalized);
+    if (current.includes(normalized) && !removedFromOpposite) {
       setMessage({ kind: 'warn', text: `Miền "${normalized}" đã có trong danh sách.` });
       return;
     }
@@ -120,11 +122,39 @@ export function WebFilterPage({
       ...draft,
       domains: {
         ...draft.domains,
-        [domainTargetList]: [...current, normalized],
+        [domainTargetList]: current.includes(normalized) ? current : [...current, normalized],
+        [oppositeList]: draft.domains[oppositeList].filter((item) => item !== normalized),
       },
     });
     setNewDomain('');
-    setMessage({ kind: 'info', text: `Đã thêm "${normalized}" vào ${domainTargetList}.` });
+    setMessage({
+      kind: 'info',
+      text: removedFromOpposite
+        ? `Đã chuyển "${normalized}" sang ${domainTargetList} và gỡ khỏi ${oppositeList} (nhớ bấm Lưu để áp dụng).`
+        : `Đã thêm "${normalized}" vào ${domainTargetList} (nhớ bấm Lưu để áp dụng).`,
+    });
+  }
+
+  function handleToggleDomainAccess(domain: string, access: 'allow' | 'block') {
+    if (!draft) return;
+    if (access === 'block' && isProtectedDomain(domain)) {
+      setMessage({
+        kind: 'danger',
+        text: `Miền "${domain}" nằm trong Protected Allowlist (NT6 — trường học/111/cứu hộ), tuyệt đối không thể chặn.`,
+      });
+      return;
+    }
+    setDraft({
+      ...draft,
+      domains: setDomainAccessPermission(draft.domains, domain, access),
+    });
+    setMessage({
+      kind: 'info',
+      text:
+        access === 'block'
+          ? `Đã đặt trạng thái Tắt quyền (chặn) cho "${domain}" — bấm Lưu cấu hình lọc web để áp dụng.`
+          : `Đã đặt trạng thái Bật quyền (mở) cho "${domain}" — bấm Lưu cấu hình lọc web để áp dụng.`,
+    });
   }
 
   function handleRemoveCustomDomain(listKey: 'hard_block' | 'explicit_allow', domain: string) {
@@ -422,17 +452,27 @@ export function WebFilterPage({
               ) : (
                 <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4 }}>
                   {draft.domains.hard_block.map((domain) => (
-                    <span key={domain} className="pill pill-offline">
+                    <span key={domain} className="pill pill-offline" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                       {domain}
                       {!isReadOnly && (
-                        <button
-                          type="button"
-                          style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontWeight: 700, marginLeft: 4 }}
-                          aria-label={`Gỡ chặn cứng ${domain}`}
-                          onClick={() => handleRemoveCustomDomain('hard_block', domain)}
-                        >
-                          ×
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontSize: '0.75rem', textDecoration: 'underline', padding: 0 }}
+                            aria-label={`Bật quyền ${domain}`}
+                            onClick={() => handleToggleDomainAccess(domain, 'allow')}
+                          >
+                            Bật quyền
+                          </button>
+                          <button
+                            type="button"
+                            style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontWeight: 700, marginLeft: 2 }}
+                            aria-label={`Gỡ chặn cứng ${domain}`}
+                            onClick={() => handleRemoveCustomDomain('hard_block', domain)}
+                          >
+                            ×
+                          </button>
+                        </>
                       )}
                     </span>
                   ))}
@@ -446,17 +486,27 @@ export function WebFilterPage({
               ) : (
                 <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4 }}>
                   {draft.domains.explicit_allow.map((domain) => (
-                    <span key={domain} className="pill pill-online">
+                    <span key={domain} className="pill pill-online" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                       {domain}
                       {!isReadOnly && (
-                        <button
-                          type="button"
-                          style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontWeight: 700, marginLeft: 4 }}
-                          aria-label={`Gỡ cho phép riêng ${domain}`}
-                          onClick={() => handleRemoveCustomDomain('explicit_allow', domain)}
-                        >
-                          ×
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontSize: '0.75rem', textDecoration: 'underline', padding: 0 }}
+                            aria-label={`Tắt quyền ${domain}`}
+                            onClick={() => handleToggleDomainAccess(domain, 'block')}
+                          >
+                            Tắt quyền
+                          </button>
+                          <button
+                            type="button"
+                            style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontWeight: 700, marginLeft: 2 }}
+                            aria-label={`Gỡ cho phép riêng ${domain}`}
+                            onClick={() => handleRemoveCustomDomain('explicit_allow', domain)}
+                          >
+                            ×
+                          </button>
+                        </>
                       )}
                     </span>
                   ))}
@@ -573,20 +623,60 @@ export function WebFilterPage({
                 <th>Tên miền</th>
                 <th>Nhóm</th>
                 <th>Mặc định 6–11 tuổi</th>
+                <th>Quyền truy cập</th>
                 <th>Nguồn / Ghi chú (Provenance)</th>
               </tr>
             </thead>
             <tbody>
-              {filteredCatalog.slice(0, 60).map((entry) => (
-                <tr key={entry.domain}>
-                  <td>
-                    <code>{entry.domain}</code>
-                  </td>
-                  <td>{WEB_CATEGORY_META[entry.category].label}</td>
-                  <td>{entry.defaultDecision6To11}</td>
-                  <td>{entry.sourceNote}</td>
-                </tr>
-              ))}
+              {filteredCatalog.slice(0, 60).map((entry) => {
+                const effective = getEffectiveDomainAccess(entry.domain, draft.domains, entry);
+                const statusLabel =
+                  effective.status === 'protected'
+                    ? 'Khóa bảo vệ'
+                    : effective.status === 'blocked'
+                      ? 'Đang chặn'
+                      : effective.status === 'restricted'
+                        ? 'Hạn chế giờ'
+                        : 'Đang mở';
+                const pillClass =
+                  effective.status === 'blocked'
+                    ? 'pill-offline'
+                    : effective.status === 'restricted'
+                      ? 'pill-degraded'
+                      : 'pill-online';
+                return (
+                  <tr key={entry.domain}>
+                    <td>
+                      <code>{entry.domain}</code>
+                    </td>
+                    <td>{WEB_CATEGORY_META[entry.category].label}</td>
+                    <td>{entry.defaultDecision6To11}</td>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span className={`pill ${pillClass}`} title={effective.source}>
+                          {statusLabel}
+                        </span>
+                        {!isReadOnly && effective.status !== 'protected' && (
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${effective.status === 'blocked' ? 'btn-primary' : 'btn-danger'}`}
+                            aria-label={`${effective.status === 'blocked' ? 'Bật quyền' : 'Tắt quyền'} ${entry.domain}`}
+                            onClick={() =>
+                              handleToggleDomainAccess(
+                                entry.domain,
+                                effective.status === 'blocked' ? 'allow' : 'block',
+                              )
+                            }
+                          >
+                            {effective.status === 'blocked' ? 'Bật quyền' : 'Tắt quyền'}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                    <td>{entry.sourceNote}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
