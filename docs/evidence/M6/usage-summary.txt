@@ -1,0 +1,9 @@
+﻿M6-A | 29/12/2026 | UTC+7
+15:33:00 – 16:33:00 (quy ước giây 00 theo mốc người đo cung cấp)
+Observer 577.750 → 4177.750 s | T = 3600.000 s
+U0 = 5959 s | U1 = 9530 s | Tăng 3571 s
+Độ lệch −29 s | Sai số tuyệt đối 29 s | Sai số tương đối 0,8056%
+Ngưỡng 30 s/giờ. Trong ngưỡng theo quy ước, chưa nghiệm thu F1 do thiếu giây chính xác và Helper dừng cuối lượt.
+14.401 mẫu | 14.325 online | 76 degraded | PID dịch vụ 6020 | Helper 3244 → 0
+Khoảng lấy mẫu trung bình 250 ms. Dòng CSV gốc 860–15260 (tính cả tiêu đề).
+SHA-256 M6-usage.csv = f9dc97c3bcc57c80c419db8ee23cb24c45122a954c787171c1046799561cd2e6

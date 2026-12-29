@@ -1,0 +1,70 @@
+--- a/docs/BaoCaoKyThuatMang.md
++++ b/docs/BaoCaoKyThuatMang.md
+@@ -17,7 +17,7 @@
+ | **M3** | Phân tích đường vòng (≥ 7 kỹ thuật) có kết quả thật & đối phó | ⚠️ Đã có 9 probe thực tế (07/12); cần chuẩn hóa/bổ sung | 9 probe trong [TV2-bypass-2026-12-07.json](evidence/TV2-bypass-2026-12-07.json): DNS trực tiếp, DoH, DoT, IP trực tiếp, `sc stop`, sửa config, giành cổng 53, kill helper, tài khoản khác | Bổ sung ca kiểm tra quyền đổi DNS adapter Windows dưới tài khoản Child; VPN lab (nếu có quyền quản trị) |
+ | **M4** | Đo hiệu năng CPU/RAM, DNS p50/p95, độ trễ policy (≥ 30 mẫu) | ⚠️ Đã có 10 bộ × 30 mẫu (07/12); bổ sung nút Lưu Dashboard | 30 mẫu CPU/RAM/DNS ([TV2-performance-2026-12-07.json](evidence/TV2-performance-2026-12-07.json)), 30 mẫu API → policy/command + native lock ([TV2-latency-2026-12-07.json](evidence/TV2-latency-2026-12-07.json)) | Đo bổ sung ≥ 30 mẫu từ nút **Lưu** trên Dashboard đến khi Agent áp dụng đúng version trên bản build mới |
+ | **M5** | Khả năng chịu lỗi 3 kịch bản: mất mạng, API dừng, kill agent | ⚠️ Hoàn tất 1/3 ca (kill service); 2 ca outage chưa chốt | Kill service phục hồi **52,363 s**, usage không giảm ([TV2-handoff-2026-12-07.md](evidence/TV2-handoff-2026-12-07.md)); thử ngắn offline giữ luật chặn app | Chạy lượt đo API dừng + đối chiếu UUID backlog (`ogk_lab_observer.py verify`) và lượt đo mất mạng tách biệt |
+-| **M6 & F1** | Đồng bộ thời gian, chống chỉnh giờ + sai số 1 giờ (≤ ±30 s) | ⚠️ Xong chống chỉnh giờ; chờ lượt đo liên tục 1 giờ | Monotonic + `ServerTimeGuard` (> 60 s), thực nghiệm lùi UTC 3 giờ phát `CLOCK_SUSPECT` (07/12), chẩn đoán UTC/QPC (08/12) | Đo liên tục 60 phút (3.600 s) trên Windows cấu hình chuẩn đối chiếu đồng hồ bấm tay (F1) + kiểm tra khóa/idle/S3 |
++| **M6 & F1** | Đồng bộ thời gian, chống chỉnh giờ + sai số 1 giờ (≤ ±30 s) | Đã phân tích 60 phút, ước tính lệch 29 s. Chờ xác minh F1 | Monotonic + `ServerTimeGuard` (> 60 s), thực nghiệm lùi UTC 3 giờ phát `CLOCK_SUSPECT` (07/12), chẩn đoán UTC/QPC (08/12) | Đối chiếu mốc bấm giờ và kiểm tra khóa, idle, S3 |
+ 
+ ---
+ 
+@@ -253,23 +253,38 @@
+ 
+ Nhóm giữ nguyên nguyên tắc không nới ngưỡng sai số và không thay đổi thuật toán bộ đếm để lấy pass trên VM bị trôi giờ. Phép đo 1 giờ dưới đây phải được thực hiện trên máy Windows có cấu hình CPU được hỗ trợ ổn định.
+ 
+-### 6.3. Phép đo độ chính xác bộ đếm 1 giờ theo tiêu chí F1 (Trạng thái: Chưa nghiệm thu đủ 3.600 s)
+-
+-- **Tiêu chí nghiệm thu F1:** Với một lượt sử dụng liên tục đủ 60 phút (`T ≈ 3.600 s`, tránh qua nửa đêm, không khóa máy/ngủ/idle vượt 5 phút), sai số tuyệt đối `abs((U1 − U0) − T) ≤ 30 giây` (tương đương ≤ 0,83%).
+-- **Công cụ ghi nhận:** `scripts/ogk_lab_observer.py watch runtime/measurements/M6-usage.csv` (lưu bảng tổng hợp tại `docs/evidence/M6/usage-accuracy.csv`).
+-
+-| Mốc thời gian | Thời lượng bấm tay `T` (giây) | Bộ đếm Agent `measured_active_seconds` (giây) | Trạng thái (`connectivity`), `service_pid / helper_pid` và ghi chú |
+-|---|---:|---:|---|
+-| Bắt đầu (`U0`) | 0 | *(Chờ đo lab)* | *(Ghi mốc UTC, PID đầu lượt)* |
+-| 10 phút | *(Chờ đo)* | *(Chờ đo)* | |
+-| 20 phút | *(Chờ đo)* | *(Chờ đo)* | |
+-| 30 phút | *(Chờ đo)* | *(Chờ đo)* | |
+-| 40 phút | *(Chờ đo)* | *(Chờ đo)* | |
+-| 50 phút | *(Chờ đo)* | *(Chờ đo)* | |
+-| 60 phút (`U1`) | *(Chờ đo)* | *(Chờ đo)* | |
+-
+-- **Tổng kết phép đo 1 giờ:** Thời lượng Agent ghi nhận `(U1 − U0) = ... s` · Thời lượng thực `T = ... s` · Sai số tuyệt đối `= ... s` · Sai số tương đối `= ... %` · **Kết luận F1 (`≤ 30 s`):** *(Chờ số đo thật)*.
+-- **Kiểm tra bổ sung riêng (khóa máy / idle / Sleep S3 phần cứng):**
+-  - Khóa màn hình (`Win+L`) 2 phút → kỳ vọng bộ đếm tăng `0 s`: *(Chờ ghi số liệu bổ sung; nguyên lý đã xác minh trên VM 07/12 và máy thật 14/12)*.
+-  - Không thao tác 7 phút (ngưỡng idle 5 phút) → kỳ vọng chỉ tính tối đa ~5 phút đầu, 2 phút sau không cộng thêm: *(Chờ ghi số liệu)*.
+-  - Sleep/Resume (S3) trên phần cứng thật → kỳ vọng không cộng thời gian ngủ: *(Chưa chạy trên phần cứng thật)*.
++### 6.3. Độ chính xác bộ đếm trong một giờ (M6-A, F1)
++
++Ngày 29/12/2026, người đo ghi nhận khoảng 15:33–16:33 (UTC+7) với độ chính xác đến phút. Để tính lại từ CSV, nhóm quy ước hai mốc cùng bắt đầu ở giây 00 và lấy mẫu gần nhất mỗi 10 phút. Observer dùng đồng hồ đơn điệu. Hai mẫu đầu và cuối cách nhau đúng 3.600,000 giây theo `elapsed_s`. Mốc đồng hồ bấm tay chính xác đến giây chưa được cung cấp.
++
++| Phút | Giờ Việt Nam | Observer (s) | Bộ đếm (s) | Tăng (s) | Lệch so với mốc danh định (s) | Trạng thái | PID Helper |
++|---:|---|---:|---:|---:|---:|---|---:|
++| 0 | 15:33:00.037 | 577.750 | 5959 | 0 | +0 | online | 3244 |
++| 10 | 15:43:00.038 | 1177.750 | 6560 | 601 | +1 | online | 3244 |
++| 20 | 15:53:00.037 | 1777.750 | 7160 | 1201 | +1 | online | 3244 |
++| 30 | 16:03:00.038 | 2377.750 | 7760 | 1801 | +1 | online | 3244 |
++| 40 | 16:13:00.038 | 2977.750 | 8360 | 2401 | +1 | online | 3244 |
++| 50 | 16:23:00.038 | 3577.751 | 8959 | 3000 | +0 | online | 3244 |
++| 60 | 16:33:00.038 | 4177.750 | 9530 | 3571 | -29 | degraded | 0 |
++
++Agent ghi nhận **9.530 − 5.959 = 3.571 giây** (59 phút 31 giây). So với khoảng quy ước 3.600 giây, độ lệch có dấu là −29 giây, sai số tuyệt đối là **29 giây** và sai số tương đối là **0,8056%**. Trong 50 phút đầu, độ lệch tại mỗi mốc kiểm tra không vượt quá 1 giây.
++
++**Đánh giá F1.** Kết quả ước tính nằm trong ngưỡng 30 giây/giờ, còn dư 1 giây. Chưa đủ căn cứ nghiệm thu chính thức. Nếu cùng bắt đầu và kết thúc ở giây 02 của hai phút đã cho thì sai số thành 31 giây. Cần đối chiếu mốc bấm giờ hoặc đo lại khi phiên Child duy trì hoạt động suốt giờ đo.
++
++**Diễn biến cuối lượt.** Bộ đếm đạt 9.530 giây lúc 16:32:30.287 rồi đứng yên đến hết tệp. Lúc 16:32:41.288, Helper chuyển từ PID 3244 sang 0 và trạng thái chuyển sang `degraded`. Dịch vụ giữ PID 6020, phiên bản chính sách 57 và DNS bật. CSV không cho biết nguyên nhân Helper dừng. Không thể quy toàn bộ 29 giây chênh lệch cho sai số đồng hồ.
++
++**Phạm vi kiểm tra.** Nhật ký có 15.315 mẫu từ 15:29:25.538 đến 16:33:14.038. Khoảng chính có 14.401 mẫu, gồm 14.325 online và 76 degraded. Đối chiếu riêng 60 phút đầu tệp cho kết quả 3.566 giây, có đổi Helper. Khoảng online liên tục từ 15:31:10.538 đến 16:31:10.538 cho 3.600 giây. Hai khoảng này chỉ dùng kiểm tra chéo, không thay thế mốc người đo cung cấp.
++
++![Diễn biến bộ đếm M6-A](evidence/M6/usage-deviation.png)
++
++[Bảng 7 mốc](evidence/M6/usage-accuracy.csv) · [Thay đổi trạng thái](evidence/M6/status-transitions.csv)
++
++### 6.4. Kiểm tra bổ sung M6-B
++
++Chưa có mốc thao tác để xác nhận ba ca sau. Ghi riêng bộ đếm ngay trước và sau từng thao tác, thời lượng thực và trạng thái Helper trong phiên Child.
++
++| Ca | Thời lượng | Kỳ vọng | Kết quả |
++|---|---:|---|---|
++| Khóa bằng Win+L | 120 s | Không cộng phần thời gian khóa | Chưa có số đo |
++| Idle | 420 s | Cộng tối đa khoảng 300 s với ngưỡng mặc định | Chưa có số đo |
++| Sleep S3 | 120–180 s | Không cộng thời gian ngủ | Kiểm tra hỗ trợ bằng `powercfg /a` trước khi thử |
