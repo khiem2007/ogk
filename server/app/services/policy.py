@@ -59,6 +59,114 @@ def get_current_policy(db: Session, *, device_id: str) -> Policy | None:
     ).scalar_one_or_none()
 
 
+def _format_slots(slots: Any) -> list[str]:
+    """Chuẩn hóa danh sách khung giờ thành chuỗi gọn để ghi vào nhật ký kiểm toán."""
+    if not isinstance(slots, list):
+        return []
+    formatted: list[str] = []
+    for slot in slots:
+        if isinstance(slot, dict):
+            formatted.append(f"{slot.get('day_of_week')}:{slot.get('start')}-{slot.get('end')}")
+    return sorted(formatted)
+
+
+def summarize_policy_for_audit(policy_doc: dict[str, Any]) -> dict[str, Any]:
+    """Tạo bản tóm tắt cấu trúc policy gọn và không chứa bí mật để lưu before/after trong AuditLog."""
+    raw_quotas = policy_doc.get("quotas") if isinstance(policy_doc.get("quotas"), dict) else {}
+    raw_cat_quotas = (
+        raw_quotas.get("category_daily_seconds")
+        if isinstance(raw_quotas.get("category_daily_seconds"), dict)
+        else {}
+    )
+    quotas: dict[str, Any] = {
+        "total_daily_seconds": raw_quotas.get("total_daily_seconds"),
+        "category_daily_seconds": {k: raw_cat_quotas[k] for k in sorted(raw_cat_quotas)},
+    }
+    if "weekend_daily_seconds" in raw_quotas:
+        quotas["weekend_daily_seconds"] = raw_quotas.get("weekend_daily_seconds")
+
+    raw_apps = policy_doc.get("apps") if isinstance(policy_doc.get("apps"), list) else []
+    apps = sorted(
+        (
+            {
+                "executable_name": str(app.get("executable_name", "")),
+                "category": str(app.get("category", "")),
+                "decision": str(app.get("decision", "")),
+                "has_sha256": bool(app.get("executable_sha256")),
+            }
+            for app in raw_apps
+            if isinstance(app, dict)
+        ),
+        key=lambda item: (item["executable_name"].lower(), item["decision"], item["category"]),
+    )
+
+    raw_domains = policy_doc.get("domains") if isinstance(policy_doc.get("domains"), dict) else {}
+    raw_cat_rules = raw_domains.get("category_rules") if isinstance(raw_domains.get("category_rules"), list) else []
+    category_rules = {
+        str(rule.get("category", "")): str(rule.get("decision", ""))
+        for rule in sorted(
+            (r for r in raw_cat_rules if isinstance(r, dict)),
+            key=lambda item: str(item.get("category", "")),
+        )
+    }
+    domains = {
+        "mode": raw_domains.get("mode"),
+        "safesearch_enabled": bool(raw_domains.get("safesearch_enabled", False)),
+        "hard_block": sorted(str(d) for d in raw_domains.get("hard_block", []) if isinstance(d, str)),
+        "explicit_allow": sorted(str(d) for d in raw_domains.get("explicit_allow", []) if isinstance(d, str)),
+        "restricted_schedule": _format_slots(raw_domains.get("restricted_schedule", [])),
+        "category_rules": category_rules,
+    }
+
+    return {
+        "timezone": policy_doc.get("timezone"),
+        "idle_threshold_seconds": policy_doc.get("idle_threshold_seconds"),
+        "manual_lock": bool(policy_doc.get("manual_lock", False)),
+        "quotas": quotas,
+        "schedule": _format_slots(policy_doc.get("schedule", [])),
+        "apps": apps,
+        "domains": domains,
+    }
+
+
+def build_policy_audit_diff(
+    previous_policy: dict[str, Any] | None,
+    new_policy: dict[str, Any],
+    *,
+    previous_version: int,
+    new_version: int,
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    """Tạo cặp (before, after) thể hiện rõ phiên bản và các trường chính sách cũ/mới đã thay đổi."""
+    new_summary = summarize_policy_for_audit(new_policy)
+    if previous_policy is None or previous_version <= 0:
+        return None, {"policy_version": new_version, **new_summary}
+
+    old_summary = summarize_policy_for_audit(previous_policy)
+    before: dict[str, Any] = {"policy_version": previous_version}
+    after: dict[str, Any] = {"policy_version": new_version}
+    for key in sorted(set(old_summary) | set(new_summary)):
+        old_val = old_summary.get(key)
+        new_val = new_summary.get(key)
+        if old_val == new_val:
+            continue
+        if isinstance(old_val, dict) and isinstance(new_val, dict):
+            sub_before: dict[str, Any] = {}
+            sub_after: dict[str, Any] = {}
+            for sub_key in sorted(set(old_val) | set(new_val)):
+                if old_val.get(sub_key) != new_val.get(sub_key):
+                    if sub_key in old_val:
+                        sub_before[sub_key] = old_val[sub_key]
+                    if sub_key in new_val:
+                        sub_after[sub_key] = new_val[sub_key]
+            if sub_before or sub_after:
+                before[key] = sub_before
+                after[key] = sub_after
+        else:
+            before[key] = old_val
+            after[key] = new_val
+    return before, after
+
+
 def create_policy_snapshot(
     db: Session,
     *,
@@ -69,6 +177,7 @@ def create_policy_snapshot(
     key_id: str,
     private_key: bytes,
     acquire_write_lock: bool = True,
+    ip_address: str | None = None,
 ) -> dict[str, Any]:
     """Khóa ghi nếu cần, so version kỳ vọng, validate/ký snapshot mới và thêm policy cùng audit vào transaction."""
     if acquire_write_lock and db.get_bind().dialect.name == "sqlite":
@@ -84,6 +193,15 @@ def create_policy_snapshot(
     current_version = current.version if current else 0
     if current_version != expected_version:
         raise PolicyVersionConflict(current_version)
+
+    previous_policy: dict[str, Any] | None = None
+    if current is not None:
+        try:
+            parsed_current = parse_policy_document(current.document_json)
+            if isinstance(parsed_current.get("policy"), dict):
+                previous_policy = parsed_current["policy"]
+        except (json.JSONDecodeError, ValueError):
+            previous_policy = None
 
     now = utc_now()
     snapshot = {
@@ -106,6 +224,12 @@ def create_policy_snapshot(
         key_id=key_id,
         private_key=private_key,
     )
+    before_audit, after_audit = build_policy_audit_diff(
+        previous_policy,
+        policy,
+        previous_version=current_version,
+        new_version=current_version + 1,
+    )
     db.add(Policy(
         id=str(uuid.uuid4()),
         device_id=device.id,
@@ -124,17 +248,20 @@ def create_policy_snapshot(
         id=str(uuid.uuid4()),
         actor_user_id=created_by,
         device_id=device.id,
+        ip_address=ip_address,
         action="policy.updated",
         resource_type="policy",
         resource_id=f"{device.id}:{current_version + 1}",
         before_json=(
-            json.dumps({"policy_version": current_version}, separators=(",", ":"))
-            if current_version > 0
+            json.dumps(before_audit, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            if before_audit is not None
             else None
         ),
         after_json=json.dumps(
-            {"policy_version": current_version + 1},
+            after_audit,
+            sort_keys=True,
             separators=(",", ":"),
+            ensure_ascii=False,
         ),
         created_at=now,
     ))

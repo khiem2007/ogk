@@ -4,11 +4,34 @@ from pathlib import Path
 
 
 DEFAULT_DATABASE_URL = "sqlite:///./runtime/ogk.db"
+DEFAULT_RETENTION_INTERVAL_SECONDS = 86400.0
 
 
 def get_database_url() -> str:
     """Đọc OGK_DATABASE_URL; nếu chưa đặt thì dùng SQLite runtime/ogk.db cho môi trường phát triển."""
     return os.getenv("OGK_DATABASE_URL", DEFAULT_DATABASE_URL)
+
+
+def get_retention_enabled(environ: Mapping[str, str] | None = None) -> bool:
+    """Đọc OGK_RETENTION_ENABLED (mặc định bật) để điều khiển tác vụ tự động dọn dữ liệu 90 ngày."""
+    config = os.environ if environ is None else environ
+    raw = config.get("OGK_RETENTION_ENABLED", "true").strip().lower()
+    return raw not in {"0", "false", "no", "off"}
+
+
+def get_retention_interval_seconds(environ: Mapping[str, str] | None = None) -> float:
+    """Đọc chu kỳ chạy tác vụ tự động dọn dữ liệu (giây), mặc định 86400 giây (24 giờ)."""
+    config = os.environ if environ is None else environ
+    raw = config.get("OGK_RETENTION_INTERVAL_SECONDS", "").strip()
+    if not raw:
+        return DEFAULT_RETENTION_INTERVAL_SECONDS
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise ValueError("OGK_RETENTION_INTERVAL_SECONDS must be a positive number") from exc
+    if value <= 0:
+        raise ValueError("OGK_RETENTION_INTERVAL_SECONDS must be greater than 0")
+    return value
 
 
 def validate_runtime_config(environ: Mapping[str, str] | None = None) -> None:
@@ -17,6 +40,9 @@ def validate_runtime_config(environ: Mapping[str, str] | None = None) -> None:
     environment = config.get("OGK_ENV", "development").strip().lower()
     if environment not in {"development", "test", "production", "prod"}:
         raise ValueError("OGK_ENV must be development, test, or production")
+    retention_interval = get_retention_interval_seconds(config)
+    if environment in {"production", "prod"} and retention_interval < 60:
+        raise ValueError("Production OGK_RETENTION_INTERVAL_SECONDS must be at least 60 seconds")
     if environment not in {"production", "prod"}:
         return
 

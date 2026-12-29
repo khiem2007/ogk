@@ -4,13 +4,14 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request as FastAPIRequest, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from server.app.auth.agent import get_current_device
 from server.app.auth.dependencies import get_current_user, require_csrf
+from server.app.auth.network import get_client_ip
 from server.app.auth.security import utc_now
 from server.app.db.session import get_db_session
 from server.app.models.entities import AuditLog, Child, Device, Grant, Policy, Request, UsageInterval, User
@@ -69,10 +70,11 @@ def _begin_write(db: Session) -> None:
         db.connection().exec_driver_sql("BEGIN IMMEDIATE")
 
 
-def _audit(db: Session, *, actor: str | None, device_id: str, action: str, request_id: str, before: dict | None, after: dict | None, now: datetime) -> None:
-    """Ghi actor, request và trạng thái trước/sau vào audit, không đưa dữ liệu nhạy cảm vào bản ghi."""
+def _audit(db: Session, *, actor: str | None, device_id: str, action: str, request_id: str, before: dict | None, after: dict | None, now: datetime, ip_address: str | None = None) -> None:
+    """Ghi actor, IP, request và trạng thái trước/sau vào audit, không đưa dữ liệu nhạy cảm vào bản ghi."""
     db.add(AuditLog(
         id=str(uuid.uuid4()), actor_user_id=actor, device_id=device_id,
+        ip_address=ip_address,
         action=action, resource_type="request", resource_id=request_id,
         before_json=json.dumps(before, sort_keys=True, separators=(",", ":")) if before is not None else None,
         after_json=json.dumps(after, sort_keys=True, separators=(",", ":")) if after is not None else None,
@@ -219,7 +221,7 @@ def list_requests(status_filter: str | None = Query(default=None, alias="status"
 
 
 @router.post("/requests/{request_id}/decision")
-def decide_request(request_id: str, payload: DecisionRequest, user: User = Depends(get_current_user), _: None = Depends(require_csrf), db: Session = Depends(get_db_session)) -> dict:
+def decide_request(request_id: str, payload: DecisionRequest, http_request: FastAPIRequest, user: User = Depends(get_current_user), _: None = Depends(require_csrf), db: Session = Depends(get_db_session)) -> dict:
     """Chỉ quyết định request pending một lần; nếu approve đủ điều kiện thì tạo grant và audit cùng giao dịch."""
     if user.role not in {"parent", "admin"}:
         raise HTTPException(status_code=403, detail="ROLE_FORBIDDEN")
@@ -283,7 +285,7 @@ def decide_request(request_id: str, payload: DecisionRequest, user: User = Depen
     after = {"status": request.status, "grant_id": grant.id if grant else None}
     db.flush()
     _audit(db, actor=user.id, device_id=device.id, action="request.decided", request_id=request.id,
-           before=before, after=after, now=_db_now(now))
+           before=before, after=after, now=_db_now(now), ip_address=get_client_ip(http_request))
     db.commit()
     return {
         "request_id": request.id, "device_id": request.device_id, "request_type": request.request_type,

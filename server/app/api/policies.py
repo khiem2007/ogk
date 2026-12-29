@@ -2,13 +2,14 @@ import json
 import re
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from contracts.policy_signing import PolicyContractError
 from server.app.auth.agent import get_current_device
 from server.app.auth.dependencies import get_current_user, require_csrf
+from server.app.auth.network import get_client_ip
 from server.app.db.session import get_db_session
 from server.app.models.entities import Device, Policy, User
 from server.app.services.policy import (
@@ -114,6 +115,7 @@ def get_parent_policy(
 def update_parent_policy(
     device_id: str,
     payload: PolicyUpdateRequest,
+    request: Request,
     response: Response,
     if_match: str | None = Header(default=None, alias="If-Match"),
     user: User = Depends(get_current_user),
@@ -145,6 +147,7 @@ def update_parent_policy(
             policy=payload.policy,
             key_id=key_id,
             private_key=private_key,
+            ip_address=get_client_ip(request),
         )
     except PolicyContractError as exc:
         raise HTTPException(

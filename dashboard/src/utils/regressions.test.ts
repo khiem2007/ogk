@@ -150,3 +150,29 @@ it('toggles website access permission cleanly on and off without conflicting lis
   expect(protectedAttempt.hard_block).not.toContain('tongdai111.vn');
   expect(getEffectiveDomainAccess('tongdai111.vn', protectedAttempt).status).toBe('protected');
 });
+
+it('maps audit ip_address, actor_label, and policy before/after diff from the server API (F4.3)', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+    items: [
+      {
+        id: 'audit-1',
+        actor_user_id: 'u1',
+        actor_label: 'parent@example.test (parent)',
+        ip_address: '198.51.100.77',
+        actor_ip: '198.51.100.77',
+        action: 'policy.updated',
+        resource_type: 'policy',
+        before: { policy_version: 1, manual_lock: false },
+        after: { policy_version: 2, manual_lock: true },
+        created_at: '2026-12-29T08:00:00Z',
+      },
+    ],
+  }))));
+  const client = new HttpOgkClient();
+  const logs = await client.listAuditLogs();
+  expect(logs).toHaveLength(1);
+  expect(logs[0].actor_label).toBe('parent@example.test (parent)');
+  expect(logs[0].actor_ip).toBe('198.51.100.77');
+  expect(logs[0].before_summary).toContain('"manual_lock":false');
+  expect(logs[0].after_summary).toContain('"manual_lock":true');
+});

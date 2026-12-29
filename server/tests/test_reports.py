@@ -204,3 +204,197 @@ def test_delete_all_resets_applied_version_notifies_and_allows_repeat_after_exec
     assert second.status_code == 200
     assert second.json()["command_ids"][0] != first_cmd_id
     _PENDING_NOTIFICATIONS.clear()
+
+
+def test_automatic_retention_scheduler_runs_in_fastapi_lifespan(migrated_sqlite, monkeypatch):
+    import time
+    from server.app import main as main_module
+
+    _, TestSession = migrated_sqlite
+    old_event_id = str(uuid.uuid4())
+    fresh_event_id = str(uuid.uuid4())
+    now = utc_now()
+    old = now - timedelta(days=95)
+
+    with TestSession() as db:
+        db.add(User(id=PARENT_ID, email="auto-ret@example.test", password_hash="hash", role="parent", created_at=now))
+        db.flush()
+        db.add(Child(id=CHILD_ID, owner_id=PARENT_ID, display_name="Auto child", timezone="Asia/Ho_Chi_Minh"))
+        db.flush()
+        db.add(Device(id=DEVICE_ID, child_id=CHILD_ID, name="Auto device", token_hash=None, revoked_at=None))
+        db.flush()
+        db.add_all([
+            UsageInterval(
+                id=str(uuid.uuid4()), event_id=old_event_id, device_id=DEVICE_ID,
+                start_utc=old.replace(tzinfo=None), end_utc=(old + timedelta(seconds=60)).replace(tzinfo=None),
+                active_seconds=60, app_id=None, sequence=1, boot_id=str(uuid.uuid4()),
+            ),
+            UsageInterval(
+                id=str(uuid.uuid4()), event_id=fresh_event_id, device_id=DEVICE_ID,
+                start_utc=(now - timedelta(hours=1)).replace(tzinfo=None),
+                end_utc=(now - timedelta(minutes=59)).replace(tzinfo=None),
+                active_seconds=60, app_id=None, sequence=2, boot_id=str(uuid.uuid4()),
+            ),
+        ])
+        db.commit()
+
+    monkeypatch.setattr(main_module, "SessionLocal", TestSession)
+    monkeypatch.setenv("OGK_RETENTION_ENABLED", "true")
+    monkeypatch.setenv("OGK_RETENTION_INTERVAL_SECONDS", "3600")
+
+    with TestClient(app) as client:
+        deadline = time.monotonic() + 3.0
+        health_body = {}
+        while time.monotonic() < deadline:
+            res = client.get("/api/v1/health")
+            assert res.status_code == 200
+            health_body = res.json()
+            if health_body.get("retention", {}).get("run_count", 0) >= 1:
+                break
+            time.sleep(0.05)
+
+        assert health_body["retention"]["enabled"] is True
+        assert health_body["retention"]["retention_days"] == 90
+        assert health_body["retention"]["run_count"] >= 1
+        assert health_body["retention"]["last_counts"]["usage_intervals"] == 1
+
+    with TestSession() as db:
+        assert db.query(UsageInterval).filter_by(event_id=old_event_id).count() == 0
+        assert db.query(UsageInterval).filter_by(event_id=fresh_event_id).count() == 1
+
+
+def test_retention_scheduler_periodic_ticks_and_clean_stop(migrated_sqlite):
+    import asyncio
+    from server.app.services.retention import RetentionScheduler
+
+    _, TestSession = migrated_sqlite
+    now = utc_now()
+    with TestSession() as db:
+        db.add(User(id=PARENT_ID, email="periodic-ret@example.test", password_hash="hash", role="parent", created_at=now))
+        db.flush()
+        db.add(Child(id=CHILD_ID, owner_id=PARENT_ID, display_name="Periodic child", timezone="Asia/Ho_Chi_Minh"))
+        db.flush()
+        db.add(Device(id=DEVICE_ID, child_id=CHILD_ID, name="Periodic device", token_hash=None, revoked_at=None))
+        db.commit()
+
+    async def exercise() -> RetentionScheduler:
+        scheduler = RetentionScheduler(TestSession, interval_seconds=0.05, enabled=True, run_on_startup=True)
+        await scheduler.start()
+        try:
+            await asyncio.sleep(0.16)
+        finally:
+            await scheduler.stop()
+        return scheduler
+
+    scheduler = asyncio.run(exercise())
+    assert scheduler.run_count >= 2
+    assert scheduler.status()["running"] is False
+
+
+def test_audit_log_records_ip_and_policy_before_after_visible_to_child_view(migrated_sqlite, monkeypatch):
+    import base64
+    import json
+    from pathlib import Path
+
+    _, TestSession = migrated_sqlite
+    private_key = bytes(range(32))
+    monkeypatch.setenv("OGK_POLICY_SIGNING_KEY_ID", "audit-test-key")
+    monkeypatch.setenv("OGK_POLICY_SIGNING_PRIVATE_KEY", base64.b64encode(private_key).decode("ascii"))
+
+    child_user_id = "22222222-2222-2222-2222-222222222222"
+    child_session_id = "dddddddd-dddd-dddd-dddd-dddddddddddd"
+    now = utc_now()
+    with TestSession() as db:
+        db.add(User(id=PARENT_ID, email="parent-audit@example.test", password_hash="hash", role="parent", created_at=now))
+        db.flush()
+        db.add(Child(id=CHILD_ID, owner_id=PARENT_ID, display_name="Audit child", timezone="Asia/Ho_Chi_Minh"))
+        db.flush()
+        db.add(User(
+            id=child_user_id, email="child-audit@example.test", password_hash="hash",
+            role="child-view", child_id=CHILD_ID, created_at=now,
+        ))
+        db.add(Device(id=DEVICE_ID, child_id=CHILD_ID, name="Audit device", token_hash=None, revoked_at=None))
+        db.flush()
+        db.add_all([
+            AuthSession(
+                id=SESSION_ID, user_id=PARENT_ID, csrf_token_hash=hash_csrf_token(CSRF),
+                expires_at=now + timedelta(hours=1), revoked_at=None, created_at=now,
+            ),
+            AuthSession(
+                id=child_session_id, user_id=child_user_id, csrf_token_hash=hash_csrf_token("child-csrf"),
+                expires_at=now + timedelta(hours=1), revoked_at=None, created_at=now,
+            ),
+        ])
+        db.commit()
+
+    def override_db():
+        session = TestSession()
+        try:
+            yield session
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
+        finally:
+            session.close()
+
+    fixture = json.loads(Path("contracts/fixtures/policy.valid.json").read_text(encoding="utf-8"))
+    base_policy = fixture["policy"]
+    updated_policy = json.loads(json.dumps(base_policy))
+    updated_policy["manual_lock"] = True
+    updated_policy["quotas"]["total_daily_seconds"] = 3600
+    updated_policy["domains"]["hard_block"] = sorted({*updated_policy["domains"]["hard_block"], "newly-blocked.example.test"})
+
+    app.dependency_overrides[get_db_session] = override_db
+    try:
+        with TestClient(app) as client:
+            r1 = client.put(
+                f"/api/v1/devices/{DEVICE_ID}/policy",
+                cookies=cookies(),
+                headers={"X-CSRF-Token": CSRF, "If-Match": '"0"', "X-Forwarded-For": "203.0.113.10"},
+                json={"policy": base_policy},
+            )
+            assert r1.status_code == 200
+
+            r2 = client.put(
+                f"/api/v1/devices/{DEVICE_ID}/policy",
+                cookies=cookies(),
+                headers={"X-CSRF-Token": CSRF, "If-Match": '"1"', "X-Forwarded-For": "198.51.100.77"},
+                json={"policy": updated_policy},
+            )
+            assert r2.status_code == 200
+
+            parent_audit = client.get("/api/v1/audit?action=policy.updated", cookies=cookies())
+            assert parent_audit.status_code == 200
+            items = parent_audit.json()["items"]
+            assert len(items) == 2
+
+            latest = items[0]
+            assert latest["ip_address"] == "198.51.100.77"
+            assert latest["actor_ip"] == "198.51.100.77"
+            assert "parent-audit@example.test" in latest["actor_label"]
+            assert latest["before"]["policy_version"] == 1
+            assert latest["before"]["manual_lock"] is False
+            assert latest["before"]["quotas"]["total_daily_seconds"] == base_policy["quotas"]["total_daily_seconds"]
+            assert latest["after"]["policy_version"] == 2
+            assert latest["after"]["manual_lock"] is True
+            assert latest["after"]["quotas"]["total_daily_seconds"] == 3600
+            assert "newly-blocked.example.test" in latest["after"]["domains"]["hard_block"]
+            assert "newly-blocked.example.test" not in latest["before"]["domains"]["hard_block"]
+            # Unchanged top-level fields should not clutter the diff.
+            assert "timezone" not in latest["before"]
+            assert "timezone" not in latest["after"]
+
+            # NT5 / F4.3: child-view must read the same audit log entries with IP and before/after values.
+            child_audit = client.get(
+                "/api/v1/audit?action=policy.updated",
+                cookies={"ogk_session": child_session_id},
+            )
+            assert child_audit.status_code == 200
+            child_items = child_audit.json()["items"]
+            assert len(child_items) == 2
+            assert child_items[0]["ip_address"] == "198.51.100.77"
+            assert child_items[0]["before"] == latest["before"]
+            assert child_items[0]["after"] == latest["after"]
+    finally:
+        app.dependency_overrides.clear()

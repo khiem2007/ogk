@@ -31,10 +31,13 @@ def test_upgrade_empty_database_creates_erd_schema(tmp_path: Path) -> None:
         event_constraints = inspector.get_unique_constraints("device_events")
         assert any(set(item["column_names"]) == {"device_id", "event_id"} for item in event_constraints)
 
+        audit_columns = {col["name"] for col in inspector.get_columns("audit_logs")}
+        assert "ip_address" in audit_columns
+
         with engine.connect() as connection:
             assert connection.execute(
                 text("SELECT version_num FROM alembic_version")
-            ).scalar_one() == "20261128_005"
+            ).scalar_one() == "20261229_006"
             assert connection.execute(text("PRAGMA foreign_keys")).scalar_one() == 1
             assert connection.execute(text("PRAGMA busy_timeout")).scalar_one() == 5000
             assert str(connection.execute(text("PRAGMA journal_mode")).scalar_one()).lower() == "wal"
@@ -50,3 +53,29 @@ def test_upgrade_is_repeatable(tmp_path: Path) -> None:
 
     command.upgrade(config, "head")
     command.upgrade(config, "head")
+
+
+def test_audit_ip_migration_downgrade_and_upgrade_existing_db(tmp_path: Path) -> None:
+    database_path = tmp_path / "existing-005.db"
+    database_url = f"sqlite:///{database_path.as_posix()}"
+    config = Config("server/alembic.ini")
+    config.set_main_option("sqlalchemy.url", database_url)
+
+    command.upgrade(config, "head")
+    command.downgrade(config, "20261128_005")
+
+    from server.app.db.session import create_app_engine
+    engine = create_app_engine(database_url)
+    try:
+        cols_after_downgrade = {col["name"] for col in inspect(engine).get_columns("audit_logs")}
+        assert "ip_address" not in cols_after_downgrade
+    finally:
+        engine.dispose()
+
+    command.upgrade(config, "head")
+    engine = create_app_engine(database_url)
+    try:
+        cols_after_upgrade = {col["name"] for col in inspect(engine).get_columns("audit_logs")}
+        assert "ip_address" in cols_after_upgrade
+    finally:
+        engine.dispose()

@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from server.app.auth.dependencies import get_current_user, require_csrf
+from server.app.auth.network import get_client_ip
 from server.app.auth.security import (
     hash_csrf_token,
     new_csrf_token,
@@ -48,10 +49,7 @@ class ChildResponse(BaseModel):
 
 def _client_ip(request: Request) -> str:
     """Lấy IP client từ proxy đã tin cậy hoặc kết nối trực tiếp để áp dụng giới hạn đăng nhập."""
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",", 1)[0].strip()[:45]
-    return (request.client.host if request.client else "unknown")[:45]
+    return (get_client_ip(request) or "unknown")[:45]
 
 
 @router.post("/login", status_code=status.HTTP_200_OK)

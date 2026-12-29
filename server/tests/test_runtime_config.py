@@ -70,3 +70,20 @@ def test_production_config_rejects_invalid_values(
     config[name] = value
     with pytest.raises(ValueError, match=message):
         validate_runtime_config(config)
+
+
+def test_retention_config_validation() -> None:
+    from server.app.config import get_retention_enabled, get_retention_interval_seconds
+
+    assert get_retention_enabled({}) is True
+    assert get_retention_enabled({"OGK_RETENTION_ENABLED": "false"}) is False
+    assert get_retention_interval_seconds({}) == 86400.0
+    assert get_retention_interval_seconds({"OGK_RETENTION_INTERVAL_SECONDS": "300"}) == 300.0
+
+    with pytest.raises(ValueError, match="greater than 0"):
+        validate_runtime_config({"OGK_ENV": "development", "OGK_RETENTION_INTERVAL_SECONDS": "0"})
+
+    prod = _production_config()
+    prod["OGK_RETENTION_INTERVAL_SECONDS"] = "10"
+    with pytest.raises(ValueError, match="at least 60 seconds"):
+        validate_runtime_config(prod)

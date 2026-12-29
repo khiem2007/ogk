@@ -1,4 +1,5 @@
 import hmac
+import json
 import uuid
 from datetime import timedelta
 
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from server.app.auth.agent import get_current_device
 from server.app.auth.dependencies import get_current_user, require_csrf
+from server.app.auth.network import get_client_ip
 from server.app.auth.security import (
     enrollment_code_hash,
     hash_device_token,
@@ -84,8 +86,8 @@ class DeviceSummary(BaseModel):
 
 
 def _client_ip(request: Request) -> str:
-    """Lấy địa chỉ peer của yêu cầu để đếm và giới hạn các lần thử enrollment."""
-    return (request.client.host if request.client else "unknown")[:45]
+    """Lấy địa chỉ IP của yêu cầu để đếm giới hạn enrollment và ghi audit."""
+    return (get_client_ip(request) or "unknown")[:45]
 
 
 def _begin_write_transaction(db: Session) -> None:
@@ -114,17 +116,21 @@ def _audit(
     resource_type: str,
     resource_id: str,
     now,
+    ip_address: str | None = None,
+    before: dict | None = None,
+    after: dict | None = None,
 ) -> None:
     """Thêm audit row không chứa secret để lưu lại hành động enrollment hoặc thay đổi device."""
     db.add(AuditLog(
         id=str(uuid.uuid4()),
         actor_user_id=actor_user_id,
         device_id=device_id,
+        ip_address=ip_address,
         action=action,
         resource_type=resource_type,
         resource_id=resource_id,
-        before_json=None,
-        after_json=None,
+        before_json=json.dumps(before, sort_keys=True, separators=(",", ":")) if before is not None else None,
+        after_json=json.dumps(after, sort_keys=True, separators=(",", ":")) if after is not None else None,
         created_at=now,
     ))
 
@@ -177,6 +183,7 @@ def _record_enrollment_failure(
 @router.post("/enrollment-codes", response_model=EnrollmentCodeResponse, status_code=status.HTTP_201_CREATED)
 def create_enrollment_code(
     payload: EnrollmentCodeRequest,
+    request: Request,
     user: User = Depends(get_current_user),
     _: None = Depends(require_csrf),
     db: Session = Depends(get_db_session),
@@ -209,6 +216,13 @@ def create_enrollment_code(
         resource_type="enrollment_code",
         resource_id=code_record.id,
         now=now,
+        ip_address=_client_ip(request),
+        before=None,
+        after={
+            "child_id": child.id,
+            "code_prefix": code_record.code_prefix,
+            "expires_at": code_record.expires_at.isoformat() + "Z",
+        },
     )
     db.commit()
     return EnrollmentCodeResponse(code=code, expires_at=code_record.expires_at.isoformat() + "Z")
@@ -290,6 +304,7 @@ def enroll_device(
     refresh_token = new_device_token()
     access_expires_at = now + ACCESS_TTL
     refresh_expires_at = now + REFRESH_TTL
+    previous_device_state: dict | None = None
     if existing is None:
         device = Device(
             id=str(uuid.uuid4()),child_id=child.id,windows_sid=windows_sid,
@@ -298,6 +313,7 @@ def enroll_device(
         )
     else:
         device=existing
+        previous_device_state = {"name": device.name, "revoked": device.revoked_at is not None}
         previous=db.query(DeviceAuthCredential).filter_by(device_id=device.id).one_or_none()
         if previous is not None:
             # Cascade removes the former refresh-token family. Replaying an
@@ -340,7 +356,8 @@ def enroll_device(
             raise HTTPException(status_code=503, detail="POLICY_SIGNING_UNAVAILABLE") from exc
         create_policy_snapshot(db, device=device, created_by=child.owner_id,
             expected_version=0, policy=initial_policy(child.timezone),
-            key_id=key_id, private_key=private_key, acquire_write_lock=False)
+            key_id=key_id, private_key=private_key, acquire_write_lock=False,
+            ip_address=ip_address)
     _audit(
         db,
         actor_user_id=code_record.owner_id,
@@ -349,6 +366,9 @@ def enroll_device(
         resource_type="device",
         resource_id=device.id,
         now=now,
+        ip_address=ip_address,
+        before=previous_device_state,
+        after={"name": device.name, "child_id": child.id, "revoked": False},
     )
     db.commit()
     return DeviceTokenResponse(
@@ -470,6 +490,7 @@ def list_devices(
 @router.post("/devices/{device_id}/revoke", status_code=status.HTTP_204_NO_CONTENT)
 def revoke_device(
     device_id: str,
+    request: Request,
     user: User = Depends(get_current_user),
     _: None = Depends(require_csrf),
     db: Session = Depends(get_db_session),
@@ -486,6 +507,7 @@ def revoke_device(
     if device is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="DEVICE_NOT_FOUND")
     now = utc_now()
+    was_revoked = device.revoked_at is not None
     device.revoked_at = now
     credential = db.query(DeviceAuthCredential).filter(DeviceAuthCredential.device_id == device.id).first()
     if credential:
@@ -498,6 +520,9 @@ def revoke_device(
         resource_type="device",
         resource_id=device.id,
         now=now,
+        ip_address=_client_ip(request),
+        before={"name": device.name, "revoked": was_revoked},
+        after={"name": device.name, "revoked": True},
     )
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

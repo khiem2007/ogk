@@ -926,7 +926,8 @@ export class HttpOgkClient implements OgkClient {
             id: string;
             actor_user_id?: string | null;
             actor_label?: string;
-            actor_ip?: string;
+            ip_address?: string | null;
+            actor_ip?: string | null;
             action: string;
             resource_type: string;
             resource_id?: string;
@@ -948,7 +949,8 @@ export class HttpOgkClient implements OgkClient {
         id: string;
         actor_user_id?: string | null;
         actor_label?: string;
-        actor_ip?: string;
+        ip_address?: string | null;
+        actor_ip?: string | null;
         action: string;
         resource_type: string;
         before?: unknown;
@@ -958,7 +960,7 @@ export class HttpOgkClient implements OgkClient {
       return {
         id: serverRow.id,
         actor_label: serverRow.actor_label ?? serverRow.actor_user_id ?? 'Hệ thống',
-        actor_ip: serverRow.actor_ip ?? 'server-audit',
+        actor_ip: serverRow.ip_address ?? serverRow.actor_ip ?? '—',
         action: serverRow.action,
         resource_type: serverRow.resource_type,
         before_summary: formatJsonSummary(serverRow.before),

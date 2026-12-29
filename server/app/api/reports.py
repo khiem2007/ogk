@@ -3,12 +3,13 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request as FastAPIRequest, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from server.app.api.commands import notify_command_created
 from server.app.auth.dependencies import get_current_user, require_csrf
+from server.app.auth.network import get_client_ip
 from server.app.auth.security import utc_now
 from server.app.db.session import get_db_session
 from server.app.services.app_catalog import prune_unused_apps
@@ -381,6 +382,12 @@ def audit_report(
     has_next = len(rows) > limit
     rows = rows[:limit]
 
+    actor_ids = {row.actor_user_id for row in rows if row.actor_user_id}
+    actor_map: dict[str, User] = {}
+    if actor_ids:
+        for actor_row in db.query(User).filter(User.id.in_(actor_ids)).all():
+            actor_map[actor_row.id] = actor_row
+
     items = []
     sensitive_keys = {"password", "token", "access_token", "refresh_token", "csrf", "windows_sid", "url", "title", "window_title"}
 
@@ -395,9 +402,19 @@ def audit_report(
     for row in rows:
         before = json.loads(row.before_json) if row.before_json else None
         after = json.loads(row.after_json) if row.after_json else None
+        actor_user = actor_map.get(row.actor_user_id) if row.actor_user_id else None
+        if actor_user is not None:
+            actor_label = f"{actor_user.email} ({actor_user.role})"
+        elif row.actor_user_id:
+            actor_label = row.actor_user_id
+        else:
+            actor_label = "Hệ thống"
         items.append({
             "id": row.id,
             "actor_user_id": row.actor_user_id,
+            "actor_label": actor_label,
+            "ip_address": row.ip_address,
+            "actor_ip": row.ip_address,
             "device_id": row.device_id,
             "action": row.action,
             "resource_type": row.resource_type,
@@ -417,6 +434,7 @@ def audit_report(
 @router.post("/children/{child_id}/delete-all")
 def delete_all_child_data(
     child_id: str,
+    http_request: FastAPIRequest,
     user: User = Depends(get_current_user),
     _: None = Depends(require_csrf),
     db: Session = Depends(get_db_session),
@@ -476,6 +494,7 @@ def delete_all_child_data(
     if tombstone_exists is None:
         db.add(AuditLog(
             id=str(uuid.uuid4()), actor_user_id=user.id, device_id=None,
+            ip_address=get_client_ip(http_request),
             action="child.delete_all", resource_type="child", resource_id=child.id,
             before_json=None,
             after_json=json.dumps({"status": "server_data_deleted", "child_id": "[REDACTED]"}, sort_keys=True),

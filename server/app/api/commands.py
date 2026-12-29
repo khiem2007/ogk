@@ -4,13 +4,14 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect, status
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from server.app.auth.agent import find_active_device_by_access_token, get_current_device
 from server.app.auth.dependencies import get_current_user, require_csrf
+from server.app.auth.network import get_client_ip
 from server.app.auth.security import utc_now
 from server.app.db.session import get_db_session
 from server.app.models.entities import AuditLog, Child, Command, Device, User
@@ -77,10 +78,11 @@ def _begin_write(db: Session) -> None:
         db.connection().exec_driver_sql("BEGIN IMMEDIATE")
 
 
-def _audit(db: Session, *, actor: str | None, device_id: str, action: str, command_id: str, before: dict | None, after: dict | None, now: datetime) -> None:
+def _audit(db: Session, *, actor: str | None, device_id: str, action: str, command_id: str, before: dict | None, after: dict | None, now: datetime, ip_address: str | None = None) -> None:
     """Ghi audit tối thiểu cho chuyển trạng thái command mà không lưu payload nhạy cảm."""
     db.add(AuditLog(
         id=str(uuid.uuid4()), actor_user_id=actor, device_id=device_id,
+        ip_address=ip_address,
         action=action, resource_type="command", resource_id=command_id,
         before_json=json.dumps(before, sort_keys=True, separators=(",", ":")) if before is not None else None,
         after_json=json.dumps(after, sort_keys=True, separators=(",", ":")) if after is not None else None,
@@ -136,6 +138,7 @@ def _command_json(command: Command, *, include_result: bool = False) -> dict:
 def create_command(
     device_id: str,
     payload: CreateCommandRequest,
+    request: Request,
     user: User = Depends(get_current_user),
     _: None = Depends(require_csrf),
     db: Session = Depends(get_db_session),
@@ -182,7 +185,8 @@ def create_command(
     )
     db.add(command)
     _audit(db, actor=user.id, device_id=device.id, action="command.created", command_id=command.id,
-           before=None, after={"status": "queued", "type": command.type, "expires_at": _utc_iso(expires_at)}, now=now)
+           before=None, after={"status": "queued", "type": command.type, "expires_at": _utc_iso(expires_at)},
+           now=now, ip_address=get_client_ip(request))
     db.commit()
 
     notify_command_created(device.id, command.id)
@@ -192,6 +196,7 @@ def create_command(
 @router.get("/devices/{device_id}/commands")
 def list_commands(
     device_id: str,
+    request: Request,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db_session),
 ) -> list[dict]:
@@ -203,6 +208,7 @@ def list_commands(
     if device is None:
         raise HTTPException(status_code=404, detail="DEVICE_NOT_FOUND")
     now = utc_now()
+    client_ip = get_client_ip(request)
     commands = db.query(Command).filter_by(device_id=device.id).order_by(Command.issued_at.desc()).all()
     for command in commands:
         if command.status in {"queued", "delivered"} and command.expires_at <= now:
@@ -211,19 +217,21 @@ def list_commands(
             command.resolved_at = _db_now(now)
             command.result_json = json.dumps({"status": "expired", "result_code": "COMMAND_EXPIRED", "observed_at": _utc_iso(now)}, sort_keys=True)
             _audit(db, actor=None, device_id=device.id, action="command.expired", command_id=command.id,
-                   before=before, after={"status": "expired", "result_code": "COMMAND_EXPIRED"}, now=now)
+                   before=before, after={"status": "expired", "result_code": "COMMAND_EXPIRED"}, now=now, ip_address=client_ip)
     db.commit()
     return [_command_json(command, include_result=True) for command in commands]
 
 
 @router.get("/agent/commands")
 def poll_commands(
+    request: Request,
     device: Device = Depends(get_current_device),
     db: Session = Depends(get_db_session),
 ) -> dict:
     """Poll queue cho đúng device, chuyển queued thành delivered và loại lệnh đã quá hạn."""
     _begin_write(db)
     now = utc_now()
+    client_ip = get_client_ip(request)
     commands = db.query(Command).filter_by(device_id=device.id).all()
     pending = []
     for command in commands:
@@ -234,14 +242,14 @@ def poll_commands(
                 command.resolved_at = _db_now(now)
                 command.result_json = json.dumps({"status": "expired", "result_code": "COMMAND_EXPIRED", "observed_at": _utc_iso(now)}, sort_keys=True)
                 _audit(db, actor=None, device_id=device.id, action="command.expired", command_id=command.id,
-                       before=before, after={"status": "expired", "result_code": "COMMAND_EXPIRED"}, now=now)
+                       before=before, after={"status": "expired", "result_code": "COMMAND_EXPIRED"}, now=now, ip_address=client_ip)
                 continue
             if command.status == "queued":
                 before = {"status": "queued"}
                 command.status = "delivered"
                 command.delivered_at = _db_now(now)
                 _audit(db, actor=None, device_id=device.id, action="command.delivered", command_id=command.id,
-                       before=before, after={"status": "delivered"}, now=now)
+                       before=before, after={"status": "delivered"}, now=now, ip_address=client_ip)
             pending.append(_command_json(command))
     db.commit()
     return {"commands": pending, "server_time": _utc_iso(now)}
@@ -251,6 +259,7 @@ def poll_commands(
 def acknowledge_command(
     command_id: str,
     payload: AckRequest,
+    request: Request,
     device: Device = Depends(get_current_device),
     db: Session = Depends(get_db_session),
 ) -> dict:
@@ -277,6 +286,7 @@ def acknowledge_command(
         raise HTTPException(status_code=409, detail="COMMAND_RESULT_ALREADY_RESOLVED")
 
     now = utc_now()
+    client_ip = get_client_ip(request)
     if command.status not in {"delivered", "queued"}:
         raise HTTPException(status_code=409, detail="COMMAND_STATE_INVALID")
     if command.expires_at <= now and payload.status != "expired":
@@ -285,7 +295,7 @@ def acknowledge_command(
         command.resolved_at = _db_now(now)
         command.result_json = json.dumps({"status": "expired", "result_code": "COMMAND_EXPIRED", "observed_at": _utc_iso(now)}, sort_keys=True)
         _audit(db, actor=None, device_id=device.id, action="command.expired", command_id=command.id,
-               before=before, after={"status": "expired", "result_code": "COMMAND_EXPIRED"}, now=now)
+               before=before, after={"status": "expired", "result_code": "COMMAND_EXPIRED"}, now=now, ip_address=client_ip)
         db.commit()
         return {"command_id": command.id, "status": "expired", "replayed": False}
 
@@ -301,7 +311,7 @@ def acknowledge_command(
     command.result_json = json.dumps(result, sort_keys=True, separators=(",", ":"))
     action = "command.executed" if payload.status == "executed" else "command.failed" if payload.status == "failed" else "command.expired"
     _audit(db, actor=None, device_id=device.id, action=action, command_id=command.id,
-           before=before, after=result, now=_db_now(payload.observed_at))
+           before=before, after=result, now=_db_now(payload.observed_at), ip_address=client_ip)
     db.commit()
     return {"command_id": command.id, "status": command.status, "replayed": False}
 

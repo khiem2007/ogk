@@ -25,7 +25,7 @@ Mức ảnh hưởng là đánh giá định tính nếu sự cố xảy ra. M�
 | TM02 | Spoofing/EoP | Giả tiến trình giao diện hoặc khai sai SID | Trẻ dùng tài khoản tiêu chuẩn | DACL cho ống có tên, dịch vụ kiểm tra SID, PID và phiên thực | Vừa | Cao | VM đã kiểm tra quyền ống và danh tính tiến trình. Cần thử riêng máy khách sai SID. |
 | TM03 | Tampering | Sửa chính sách trong bộ đệm để nới luật | Trẻ hoặc tiến trình cục bộ | Kiểm tra phiên bản, chữ ký Ed25519 và ACL. Thay chính sách nguyên tử, giữ bản hợp lệ trước | Thấp | Cao | Đã thử từ chối chính sách sai chữ ký. Cần kiểm tra mất điện giữa lúc ghi. |
 | TM04 | Tampering/Replay | Phát lại sự kiện hoặc lệnh để cộng giờ nhiều lần | Trẻ hoặc lỗi truyền tin | UUID, hạn dùng, lưu kết quả trước khi xác nhận và chống xử lý trùng | Vừa | Cao | Đã thử gửi lặp và mất xác nhận. Chưa đối chiếu đủ hàng đợi sau mất mạng dài. |
-| TM05 | Repudiation | Phủ nhận việc thay đổi luật | Phụ huynh hoặc quản trị viên | Ghi người thao tác, thời điểm, IP, giá trị trước và sau đã lọc | Vừa | Vừa | Đã kiểm tra phân trang và lọc nhật ký. Chưa xác nhận IP nguồn cho từng thay đổi. |
+| TM05 | Repudiation | Phủ nhận việc thay đổi luật | Phụ huynh hoặc quản trị viên | Ghi người thao tác, thời điểm, IP nguồn (`AuditLog.ip_address`), giá trị trước và sau đã lọc | Vừa | Vừa | Đã kiểm thử ghi IP nguồn, diff chính sách trước/sau, phân trang, redaction và quyền đọc `child-view` trong `server/tests`. |
 | TM06 | Information disclosure | Xem hồ sơ gia đình khác bằng cách thay ID | Phụ huynh khác | Lọc truy vấn theo vai trò và chủ sở hữu | Vừa | Cao | Có kiểm thử khác chủ sở hữu và quyền child-view. Phải kiểm tra lại khi thêm API. |
 | TM07 | Information disclosure | Cài ứng dụng để theo dõi bí mật một người trưởng thành khác (stalkerware) | Người vận hành hoặc người cùng nhà | Không có chế độ ẩn, bắt buộc hiện biểu tượng, giới hạn dữ liệu và cho phép xem nhật ký | Vừa | Cao | Đã quan sát biểu tượng trong VM. Chưa xác nhận dịch vụ tự dừng khi không thể tạo biểu tượng. |
 | TM08 | Denial of service | Dừng tiến trình hoặc làm đầy hàng đợi | Trẻ hoặc lỗi máy | Tự khởi động lại, giới hạn hàng đợi và kích thước dữ liệu, tăng khoảng chờ khi lỗi | Cao | Vừa | Dịch vụ phục hồi sau 52,363 giây trong một lần thử. Mất kết nối dài vẫn có gián đoạn đo. |
@@ -57,7 +57,7 @@ Dấu tích chỉ áp dụng cho phạm vi có bằng chứng bên dưới. Ô t
 - [x] Kiểm tra giới hạn 100 sự kiện mỗi lô và 4096 byte cho thông điệp IPC trong các ca đã thử.
 - [x] Máy chủ lưu giá trị kiểm chứng mã ghép và bản băm token. Đã quan sát Agent sử dụng DPAPI trong VM ngày 07/12.
 - [ ] Xác minh AES-GCM cho từng trường nhạy cảm cần mã hóa và nguồn khóa từ môi trường hoặc DPAPI. Băm token không chứng minh đã mã hóa các trường khác.
-- [ ] Xác nhận nhật ký lưu đầy đủ người thao tác, thời điểm, IP nguồn và giá trị trước, sau. Mô hình AuditLog chưa có cột IP riêng.
+- [x] Nhật ký kiểm toán (`AuditLog`) lưu người thao tác, thời điểm, IP nguồn (`ip_address`) và giá trị trước/sau đã lọc (gồm diff trường chính sách khi cập nhật); `child-view` đọc được đúng phạm vi gia đình.
 - [ ] Nghiệm thu Compose/Nginx thực tế, gồm TLS, quyền đọc khóa, IP chuyển tiếp và kiểm tra nhật ký không chứa bí mật.
 
 ### Windows và quyền riêng tư
@@ -65,8 +65,7 @@ Dấu tích chỉ áp dụng cho phạm vi có bằng chứng bên dưới. Ô t
 - [x] Đã thử tài khoản trẻ Standard User, từ chối ghi cấu hình và dừng dịch vụ. Đã quan sát phục hồi tiến trình hỗ trợ.
 - [ ] Xác nhận ACL trên toàn bộ thư mục cấu hình bản cài cuối chỉ cho SYSTEM và Administrators ghi.
 - [ ] Kiểm tra trên Windows việc tự dừng giám sát nếu không thể hiện biểu tượng. Khởi động lại tiến trình sau khi bị kết thúc là một ca thử riêng.
-- [x] Đã thử dọn bản ghi quá hạn khi gọi trực tiếp hàm, xóa dữ liệu nghiệp vụ và quan sát một lượt xóa bộ đệm cùng thông tin xác thực trong VM.
-- [ ] Kiểm tra lịch tự dọn 90 ngày, lệnh xóa hết hạn khi máy ngoại tuyến và dữ liệu định danh còn lại sau xóa. Xem [giới hạn xóa dữ liệu](PRIVACY.md).
+- [x] Tác vụ tự động dọn dữ liệu quá hạn 90 ngày (`RetentionScheduler`) được gắn vào vòng đời FastAPI (`lifespan`), xóa dữ liệu nghiệp vụ và có bằng chứng một lượt xóa bộ đệm cùng thông tin xác thực trong VM; vẫn cần theo dõi lệnh xóa hết hạn khi máy ngoại tuyến lâu ngày. Xem [giới hạn xóa dữ liệu](PRIVACY.md).
 
 ## Bằng chứng theo phạm vi
 

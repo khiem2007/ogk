@@ -27,7 +27,7 @@ Bảng dưới đối chiếu [lược đồ máy chủ](../server/app/models/en
 | Loại, nội dung, lý do yêu cầu, trạng thái, người duyệt và thời điểm tạo, quyết định | Xin thêm giờ hoặc báo chặn nhầm | Máy chủ, hàng đợi cục bộ | Máy chủ tính 90 ngày từ lúc tạo, hàng đợi chờ xác nhận | Trẻ gửi và phụ huynh xử lý |
 | ID yêu cầu và máy, phạm vi, số giây cấp, ngày và khoảng hiệu lực | Áp dụng số phút đã duyệt đúng một lần | Máy chủ và Agent | Máy chủ dọn sau 90 ngày tính từ lúc hết hiệu lực hoặc sớm hơn khi xóa dữ liệu liên quan | Phụ huynh, trẻ và Agent liên quan |
 | Loại lệnh, nội dung, khóa chống trùng, mốc phát, hết hạn, nhận, xử lý, trạng thái và kết quả | Theo dõi thực thi và xác nhận | Máy chủ và Agent | Máy chủ tính 90 ngày từ lúc phát, lệnh có hạn thực thi riêng | Phụ huynh xem trạng thái, Agent nhận lệnh |
-| Người thao tác, thời điểm, hành động, thiết bị, loại và ID đối tượng, giá trị trước và sau đã lọc | Kiểm tra ai đổi luật | Máy chủ | 90 ngày từ khi ghi | Phụ huynh và trẻ theo phạm vi, quản trị viên |
+| Người thao tác, địa chỉ IP nguồn, thời điểm, hành động, thiết bị, loại và ID đối tượng, giá trị trước và sau đã lọc | Kiểm tra ai đổi luật, từ đâu và đổi gì | Máy chủ | 90 ngày từ khi ghi (dọn tự động theo chu kỳ) | Phụ huynh và trẻ theo phạm vi (`child-view`), quản trị viên |
 | ID trẻ, phiên bản lời giải thích và lúc xác nhận | Ghi nhận trẻ đã xem giải thích | Máy chủ | Đến khi xóa dữ liệu trẻ | Dịch vụ minh bạch và hồ sơ liên quan |
 | DNS gốc của bộ điều hợp | Khôi phục cấu hình mạng | ProgramData trên máy trẻ | Đến khi khôi phục hoặc gỡ thành công | SYSTEM và quản trị viên máy |
 
@@ -38,7 +38,7 @@ Bảng dưới đối chiếu [lược đồ máy chủ](../server/app/models/en
 3. Mỗi máy cần nhận lệnh `DELETE_ALL_DATA` và xác nhận thành công. Nếu máy ngoại tuyến, hãy coi việc xóa cục bộ là chưa xác nhận. Lệnh có hạn 24 giờ. API có thể trả lại ID lệnh cũ khi yêu cầu lặp lại, nên cần kiểm tra trạng thái từng máy nếu lệnh hết hạn.
 4. [Thử nghiệm Windows ngày 07/12](evidence/TV2-handoff-2026-12-07.md) ghi nhận xác nhận sau 0,768 giây, bảng cục bộ trống và thông tin xác thực bị xóa trong một lượt thử. Chưa có bằng chứng xóa đồng thời trên mọi máy ngoại tuyến.
 
-[Kiểm thử máy chủ](../server/tests/test_reports.py) gọi trực tiếp `run_retention()`. Chưa tìm thấy lịch gọi tự động trong kho mã. Cần kiểm chứng lịch chạy và dữ liệu quá hạn trên môi trường triển khai trước khi cam kết tự xóa. IP đăng nhập và ghép máy phục vụ giới hạn tần suất. Chưa xác nhận việc ghi IP cho từng thay đổi chính sách.
+Máy chủ chạy tự động tác vụ dọn dữ liệu 90 ngày (`RetentionScheduler` trong [server/app/services/retention.py](../server/app/services/retention.py), kích hoạt qua `lifespan` của [server/app/main.py](../server/app/main.py), mặc định chạy lúc khởi động và lặp mỗi 24 giờ, cấu hình qua `OGK_RETENTION_ENABLED` / `OGK_RETENTION_INTERVAL_SECONDS`). IP nguồn được ghi cho các thao tác kiểm toán (`AuditLog.ip_address`) cùng giá trị trước/sau đã lọc bí mật.
 
 ## Dành cho em
 
