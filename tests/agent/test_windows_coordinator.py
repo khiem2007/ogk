@@ -184,7 +184,7 @@ def test_policy_manual_lock_fallback_waits_two_seconds(coordinator):
     assert calls==[2]
 
 
-def test_schedule_fallback_timer_does_not_consume_the_sixty_second_grace(coordinator):
+def test_schedule_transition_locks_within_two_seconds_without_grace(coordinator):
     from datetime import datetime,timezone
     from agent.core.clock import FakeClock
     from agent.core.enforcement import GraceController
@@ -200,6 +200,38 @@ def test_schedule_fallback_timer_does_not_consume_the_sixty_second_grace(coordin
     sample={'locked':False}
     assert coordinator.decision(sample,session=2).effective_allowed
     policy['schedule']=[{'day_of_week':1,'start':'12:00','end':'13:00'}]
+    step=coordinator.decision(sample,session=2)
+    assert step.grace_remaining_seconds==0
+    assert not step.effective_allowed
+    assert calls==[]
+    clock.advance(1.99)
+    coordinator.decision(sample,session=2)
+    assert calls==[]
+    clock.advance(.01)
+    coordinator.decision(sample,session=2)
+    assert calls==[2]
+
+
+def test_quota_fallback_timer_does_not_consume_the_sixty_second_grace(coordinator):
+    from datetime import datetime,timezone
+    from agent.core.clock import FakeClock
+    from agent.core.enforcement import GraceController
+    clock=FakeClock(datetime(2026,12,7,12,tzinfo=timezone.utc))
+    coordinator.clock=coordinator.effects.clock=clock
+    coordinator.grace=GraceController(clock)
+    policy=coordinator.policy['policy']
+    policy.update(timezone='UTC',manual_lock=False,schedule=[{'day_of_week':0,'start':'12:00','end':'13:00'}])
+    policy['quotas']={'total_daily_seconds':60,'category_daily_seconds':{}}
+    calls=[]
+    class Native:
+        def request_disconnect(self,session): calls.append(session)
+    coordinator.session_control=Native()
+    sample={'locked':False}
+    assert coordinator.decision(sample,session=2).effective_allowed
+    coordinator.counter.connection.execute(
+        "INSERT OR REPLACE INTO usage (day, app_id, seconds) VALUES ('2026-12-07', '', 60)"
+    )
+    coordinator.counter.connection.commit()
     assert coordinator.decision(sample,session=2).grace_remaining_seconds==60
     clock.advance(59)
     assert coordinator.decision(sample,session=2).effective_allowed
@@ -230,3 +262,106 @@ def test_crash_after_disconnect_recovers_result_without_native_replay(coordinato
     coordinator.commands(None,None,0)
     assert result.result().result_code=='SESSION_DISCONNECTED'
     assert coordinator.effects.manual_lock
+
+
+def test_block_reports_minimize_domains_and_stop_after_deletion(coordinator):
+    app_id = coordinator.policy['policy']['apps'][0]['app_id']
+    coordinator.record_app_block(app_id)
+    coordinator.record_domain_block('private.sub.example.org')
+    coordinator.record_domain_block('localhost')
+    coordinator.bridge.deleted = True
+    coordinator.record_domain_block('deleted.test')
+    app, domain = coordinator.events.pending()
+    assert app['payload']['rule_id'] == app_id
+    assert domain['payload']['domain'] == 'example.org'
+    assert 'private' not in json.dumps(domain)
+
+
+def test_record_block_events_and_extra_time_remaining_fallback(coordinator):
+    from datetime import datetime, timedelta, timezone
+    from agent.core.clock import FakeClock
+    from agent.core.enforcement import GraceController
+
+    app_id = coordinator.policy['policy']['apps'][0]['app_id']
+    coordinator.record_app_block(app_id, category='games')
+    coordinator.record_domain_block('facebook.com')
+    queued = coordinator.events.pending()
+    assert [ev['event_type'] for ev in queued] == ['app.blocked', 'domain.blocked']
+    assert queued[0]['payload'] == {'rule_id': app_id, 'reason_code': 'APP_BLOCKED', 'subject_type': 'app', 'category': 'games'}
+    assert queued[1]['payload']['reason_code'] == 'DOMAIN_BLOCKED'
+    assert queued[1]['payload']['subject_type'] == 'domain'
+
+    # When outside schedule, remaining_seconds fallback must still include EXTRA_TIME grants.
+    clock = FakeClock(datetime(2026, 12, 7, 12, tzinfo=timezone.utc))
+    coordinator.clock = coordinator.effects.clock = clock
+    coordinator.grace = GraceController(clock)
+    policy = coordinator.policy['policy']
+    policy.update(
+        timezone='UTC',
+        manual_lock=False,
+        schedule=[{'day_of_week': 1, 'start': '12:00', 'end': '13:00'}],
+        quotas={'total_daily_seconds': 3600, 'category_daily_seconds': {}},
+    )
+    coordinator.effects.update_server_grants(
+        [{
+            'grant_id': str(uuid4()),
+            'device_id': coordinator.policy['device_id'],
+            'valid_from': (clock.now_utc() - timedelta(minutes=1)).isoformat(),
+            'valid_until': (clock.now_utc() + timedelta(minutes=30)).isoformat(),
+            'scope': {'local_date': '2026-12-07', 'amount_seconds': 900},
+        }],
+        coordinator.policy['device_id'],
+    )
+    coordinator.decision({'locked': False}, session=2)
+    assert coordinator.broker.status['remaining_seconds'] == 4500
+
+
+def test_record_domain_block_is_thread_safe_from_dns_worker_thread(coordinator):
+    import threading
+    errors = []
+
+    def worker():
+        try:
+            coordinator.record_domain_block('tiktok.com')
+        except Exception as exc:
+            errors.append(exc)
+
+    thread = threading.Thread(target=worker)
+    thread.start()
+    thread.join(timeout=5)
+    assert not errors, f'Cross-thread record_domain_block raised: {errors}'
+    queued = coordinator.events.pending()
+    assert len(queued) == 1
+    assert queued[0]['event_type'] == 'domain.blocked'
+    assert queued[0]['payload']['reason_code'] == 'DOMAIN_BLOCKED'
+
+
+def test_record_domain_query_preserves_compound_tld_and_stops_after_deletion(coordinator):
+    coordinator.record_domain_query('portal.hcm.edu.vn')
+    coordinator.record_domain_query('www.khanacademy.org')
+    coordinator.record_domain_query('localhost')
+    coordinator.bridge.deleted = True
+    coordinator.record_domain_query('deleted.example.org')
+    queued = coordinator.events.pending()
+    assert [ev['event_type'] for ev in queued] == ['domain_query', 'domain_query']
+    assert [ev['payload']['subject'] for ev in queued] == ['hcm.edu.vn', 'khanacademy.org']
+    assert all(ev['payload']['duration_sec'] == 0 for ev in queued)
+    assert all(ev['payload']['policy_id'] == f"v{coordinator.policy['policy_version']}" for ev in queued)
+
+
+def test_record_activity_event_enforces_nt2_subject_validation(coordinator):
+    coordinator.record_activity_event('app_start', 'Chrome.EXE', duration_sec=0)
+    coordinator.record_activity_event('app_stop', 'Chrome.EXE', duration_sec=45)
+    coordinator.record_activity_event('quota_warning', '5m')
+    coordinator.record_activity_event('locked', 'OUTSIDE_SCHEDULE')
+    queued = coordinator.events.pending()
+    assert [(ev['event_type'], ev['payload']['subject'], ev['payload']['duration_sec']) for ev in queued] == [
+        ('app_start', 'chrome.exe', 0),
+        ('app_stop', 'chrome.exe', 45),
+        ('quota_warning', '5m', 0),
+        ('locked', 'OUTSIDE_SCHEDULE', 0),
+    ]
+    with pytest.raises(ValueError):
+        coordinator.record_activity_event('app_start', r'C:\Users\Child\secret.exe')
+    with pytest.raises(ValueError):
+        coordinator.record_activity_event('domain_query', 'https://example.org/private')

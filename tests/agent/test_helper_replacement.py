@@ -77,3 +77,35 @@ def test_failed_native_lock_does_not_fabricate_confirmation(monkeypatch):
     monkeypatch.setattr(module,'exchange',exchange)
     ipc.receive()
     assert observed==[False]
+
+
+def test_runtime_fail_stops_and_restores_dns_when_tray_unavailable(tmp_path):
+    from agent.windows.runtime import Runtime, TRAY_UNAVAILABLE_EXIT_CODE
+
+    runtime = Runtime.__new__(Runtime)
+    runtime.state = tmp_path
+    runtime.stop = __import__('threading').Event()
+    runtime.helper = None
+    runtime.helper_pid = 0
+    runtime.session = 2
+    runtime.process_hash_cache = type('C', (), {'clear': lambda self: None})()
+    from agent.windows.broker import Broker
+    runtime.broker = Broker('S-1-5-21-1-2-3-1002')
+    dns_events = []
+    runtime.dns = type('D', (), {'shutdown': lambda self: dns_events.append('shutdown')})()
+
+    # Ordinary crash exit code should allow normal supervisor recovery (not fail-stop).
+    assert runtime.handle_helper_exit(1) is False
+    assert not runtime.stop.is_set()
+    assert dns_events == []
+
+    # Tray-unavailable exit code must stop monitoring immediately and restore DNS.
+    assert runtime.handle_helper_exit(TRAY_UNAVAILABLE_EXIT_CODE) is True
+    assert runtime.stop.is_set()
+    assert dns_events == ['shutdown']
+    assert runtime.broker.status['source'] == 'tray_unavailable'
+    assert runtime.broker.status['agent_disabled'] is True
+    assert runtime.broker.status['tray_visible'] is False
+    status_file = __import__('json').loads((tmp_path / 'status.json').read_text(encoding='utf-8'))
+    assert status_file['source'] == 'tray_unavailable'
+    assert status_file['agent_disabled'] is True

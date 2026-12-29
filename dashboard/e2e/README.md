@@ -39,6 +39,6 @@ Xem [`dashboard/playwright.config.ts`](../playwright.config.ts):
 | `03-schedule-policy.spec.ts` | T03a–T03b | Ma trận 7×48 (đủ 336 ô), chặn qua nửa đêm & trùng giờ, lưu tăng phiên bản; xử lý xung đột `409 VERSION_CONFLICT` |
 | `04-requests.spec.ts` | T09a–T09b | Duyệt yêu cầu atomic (`pending → approved`, xóa nút duyệt tránh duyệt trùng); từ chối báo chặn nhầm |
 | `05-commands.spec.ts` | T10a–T10c | `LOCK_SESSION` vào `queued` (không toast thành công sớm); `delivered ≠ executed` → `SESSION_STATE_CONFIRMED`; `expired` & `failed` |
-| `06-webfilter.spec.ts` | T11a–T11c | Bảng 215 miền / 6 nhóm + tìm kiếm & lọc; NT6 khóa cứng `tongdai111.vn`; cảnh báo SafeSearch chưa xác minh lab |
+| `06-webfilter.spec.ts` | T11a–T11c | Bảng 220 miền / 6 nhóm (gồm 5 endpoint DoH) + tìm kiếm & lọc; NT6 khóa cứng `tongdai111.vn`; cảnh báo SafeSearch chưa xác minh lab |
 | `07-reports-childview.spec.ts` | T12–T16 | `child-view` NT5 ẩn toàn bộ thao tác sửa; Delete-all 2 bước + purge; mô phỏng lỗi mạng & khôi phục; mobile `390×844` không tràn ngang; điều hướng phím `Tab` |
 | `08-live-api.spec.ts` | Live API | 8 chặng liên hoàn với Backend FastAPI thật (Login/CSRF, Enrollment, Policy Ed25519 v1→v2, Request Approve, Command `LOCK_SESSION`, Reports/Audit, `child-view`, Delete-all) |

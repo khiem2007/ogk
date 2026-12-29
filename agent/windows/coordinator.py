@@ -9,7 +9,7 @@ import threading
 import time
 from uuid import uuid4,uuid5,NAMESPACE_DNS
 from zoneinfo import ZoneInfo
-from contracts.telemetry import executable_basename, report_domain
+from contracts.telemetry import executable_basename, extract_report_domain, report_domain, validate_activity_subject
 
 from agent.core.clock import SystemClock
 from agent.core.engine import evaluate
@@ -121,7 +121,7 @@ class Coordinator:
         if not self.policy:
             return
         try:
-            domain = report_domain('.'.join(domain.split('.')[-2:]))
+            domain = extract_report_domain(domain)
         except ValueError:
             return
         payload={'rule_id':str(uuid5(NAMESPACE_DNS,f'ogk-domain-block:{domain}')), 'domain':domain,
@@ -140,6 +140,46 @@ class Coordinator:
                 store.enqueue(ev)
             finally:
                 store.close()
+
+    def record_domain_query(self,domain):
+        """Ghi nhận truy vấn tên miền được phép trong phiên trẻ (F3.1/F3.2), chỉ giữ miền cấp hai."""
+        with self.bridge.lock:
+            if self.bridge.deleted:
+                return
+        if not self.policy:
+            return
+        try:
+            subject=extract_report_domain(domain)
+        except ValueError:
+            return
+        policy_version=self.policy.get('policy_version')
+        payload={'subject':subject,'duration_sec':0,'policy_id':f'v{policy_version}' if policy_version is not None else None}
+        with self._event_lock:
+            self.sequence+=1
+            seq=self.sequence
+            observed=self.bridge.time_guard.estimated_server_time if self.bridge.time_guard.suspect else None
+            ev={'schema_version':1,'event_id':str(uuid4()),'boot_id':self.boot,'sequence':seq,
+                'observed_at':(observed or self.clock.now_utc()).isoformat(),'event_type':'domain_query','payload':payload}
+            store=EventOutbox(self.state/'events.sqlite')
+            try:
+                store.enqueue(ev)
+            finally:
+                store.close()
+
+    def record_activity_event(self,event_type,subject,*,duration_sec=0):
+        """Ghi nhận một trong 9 loại sự kiện F3.1 với trường subject đã kiểm tra NT2."""
+        with self.bridge.lock:
+            if self.bridge.deleted:
+                return
+        if not self.policy:
+            return
+        validated_subject=validate_activity_subject(event_type,subject)
+        policy_version=self.policy.get('policy_version')
+        self.event(event_type,{
+            'subject':validated_subject,
+            'duration_sec':max(0,int(duration_sec)),
+            'policy_id':f'v{policy_version}' if policy_version is not None else None,
+        })
 
     def observe_health(self,fresh):
         now=self.bridge.time_guard.estimated_server_time or self.clock.now_utc()

@@ -10,6 +10,7 @@ from agent.dns.domain import domain_matches, normalize_domain
 
 RuleMode = Literal["blocklist", "allowlist"]
 RuleDecisionKind = Literal["allow", "restrict", "block"]
+DOH_CANARY_DOMAINS = frozenset({"use-application-dns.net"})
 
 
 def _is_rule_mode(value: object) -> TypeGuard[RuleMode]:
@@ -211,6 +212,8 @@ class DomainRuleEvaluator:
         category = entry.category if entry else None
         if entry is not None and entry.protected:
             return DomainDecision(True, "PROTECTED_ALLOWLIST", category)
+        if self._matches(normalized, DOH_CANARY_DOMAINS):
+            return DomainDecision(False, "DOH_CANARY", "uncategorized")
         if self._matches(normalized, policy.hard_block):
             return DomainDecision(False, "HARD_BLOCK", category)
 

@@ -121,14 +121,17 @@ def test_policy_update_signs_snapshot_and_rejects_stale_version(
     policy_api: tuple[TestClient, sessionmaker[Session], bytes],
 ) -> None:
     client, TestSession, public_key = policy_api
+    document = policy_payload()
+    document["quotas"]["weekend_daily_seconds"] = 0
     update = client.put(
         f"/api/v1/devices/{DEVICE_ID}/policy",
         headers={"If-Match": '"0"'},
-        json={"policy": policy_payload()},
+        json={"policy": document},
     )
 
     assert update.status_code == 200
     snapshot = update.json()
+    assert snapshot["policy"]["quotas"]["weekend_daily_seconds"] == 0
     assert snapshot["policy_version"] == 1
     assert update.headers["ETag"] == '"1"'
     assert verify_policy_snapshot(
@@ -163,7 +166,12 @@ def test_policy_update_signs_snapshot_and_rejects_stale_version(
     db = TestSession()
     assert db.query(Policy).filter_by(device_id=DEVICE_ID).count() == 1
     audit = db.query(AuditLog).filter_by(action="policy.updated").one()
-    assert audit.after_json == '{"policy_version":1}'
+    assert audit.before_json is None
+    after_payload = json.loads(audit.after_json or "{}")
+    assert after_payload["policy_version"] == 1
+    assert after_payload["manual_lock"] is False
+    assert after_payload["quotas"]["total_daily_seconds"] == policy_payload()["quotas"]["total_daily_seconds"]
+    assert audit.ip_address is not None
     db.close()
 
 

@@ -34,10 +34,13 @@ def test_upgrade_empty_database_creates_erd_schema(tmp_path: Path) -> None:
         audit_columns = {col["name"] for col in inspector.get_columns("audit_logs")}
         assert "ip_address" in audit_columns
 
+        device_columns = {col["name"] for col in inspector.get_columns("devices")}
+        assert "windows_sid_hash" in device_columns
+
         with engine.connect() as connection:
             assert connection.execute(
                 text("SELECT version_num FROM alembic_version")
-            ).scalar_one() == "20261229_006"
+            ).scalar_one() == "20261229_007"
             assert connection.execute(text("PRAGMA foreign_keys")).scalar_one() == 1
             assert connection.execute(text("PRAGMA busy_timeout")).scalar_one() == 5000
             assert str(connection.execute(text("PRAGMA journal_mode")).scalar_one()).lower() == "wal"
@@ -77,5 +80,7 @@ def test_audit_ip_migration_downgrade_and_upgrade_existing_db(tmp_path: Path) ->
     try:
         cols_after_upgrade = {col["name"] for col in inspect(engine).get_columns("audit_logs")}
         assert "ip_address" in cols_after_upgrade
+        dev_cols = {col["name"] for col in inspect(engine).get_columns("devices")}
+        assert "windows_sid_hash" in dev_cols
     finally:
         engine.dispose()

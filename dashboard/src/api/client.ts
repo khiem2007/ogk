@@ -846,7 +846,7 @@ export class HttpOgkClient implements OgkClient {
       estimated_degraded_seconds?: number;
       top_10_apps?: Array<{ app: string; category?: string; seconds: number }>;
       category_breakdown?: Array<{ category: string; seconds: number }>;
-      top_10_domains?: Array<{ domain: string; count: number }>;
+      top_10_domains?: Array<{ domain: string; count: number; allowed_count?: number; blocked_count?: number }>;
       top_apps?: TopUsageItem[];
       top_domains?: TopUsageItem[];
       block_counts?: {
@@ -880,7 +880,8 @@ export class HttpOgkClient implements OgkClient {
           name: item.domain,
           category: 'web',
           seconds: 0,
-          blocked_count: item.count,
+          allowed_count: item.allowed_count ?? Math.max(0, item.count - (item.blocked_count ?? item.count)),
+          blocked_count: item.blocked_count ?? item.count,
         }))
       : (raw.top_domains ?? []);
 

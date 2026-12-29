@@ -89,3 +89,33 @@ def test_session_change_flushes_dns_even_without_policy_version_change(tmp_path,
     assert len(calls) == 2
     lifecycle.refresh_policy(1)
     assert len(calls) == 2
+    lifecycle.close()
+    assert lifecycle.policy_version == 0
+    assert lifecycle.flushed_generation == -1
+
+
+def test_failed_rollback_retains_listener_and_backup_until_recovery(tmp_path, monkeypatch):
+    import pytest
+    import agent.windows.dns_lifecycle as module
+    from contextlib import nullcontext
+
+    guid = '11111111-1111-1111-1111-111111111111'
+    lifecycle = DNSLifecycle({'upstream': '192.0.2.53', 'adapter_guids': [guid]}, tmp_path, lambda: None)
+    def fail_apply(driver, adapter, backup):
+        backup.write_text('{}')
+        raise RuntimeError('partial change')
+
+    def fail_restore(*args):
+        raise RuntimeError('adapter unavailable')
+
+    monkeypatch.setattr(module, 'DNSProxyServer', lambda *args: nullcontext(object()))
+    monkeypatch.setattr(module, 'activate_loopback', fail_apply)
+    monkeypatch.setattr(module, 'restore_dns', fail_restore)
+    with pytest.raises(RuntimeError, match='backup retained'):
+        lifecycle.start()
+    backup = tmp_path / (guid + '.json')
+    assert len(lifecycle.servers) == 2 and backup.exists()
+    assert lifecycle.changed == [(guid, backup)]
+    monkeypatch.setattr(module, 'restore_dns', lambda *args: None)
+    lifecycle.close()
+    assert not lifecycle.servers and not lifecycle.changed and not backup.exists()

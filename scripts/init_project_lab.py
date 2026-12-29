@@ -49,6 +49,7 @@ settings = {
     'OGK_ENROLLMENT_PEPPER': secrets.token_urlsafe(48),
     'OGK_POLICY_SIGNING_KEY_ID': 'project-lab',
     'OGK_POLICY_SIGNING_PRIVATE_KEY': base64.b64encode(signer.private_bytes_raw()).decode(),
+    'OGK_FIELD_ENCRYPTION_KEY': base64.b64encode(os.urandom(32)).decode('ascii'),
 }
 (lab/'server.env.json').write_text(json.dumps(settings, indent=2), encoding='utf-8')
 os.environ.update(settings)

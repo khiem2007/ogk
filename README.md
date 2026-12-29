@@ -6,8 +6,8 @@ Hệ thống gồm Backend, Dashboard, Windows Agent, Tray và bộ lọc DNS. A
 
 ## Chọn cách chạy
 
-1. **Xem giao diện** trên Windows có Node.js và npm bằng [run_demo.bat](run_demo.bat). Dữ liệu Demo chỉ dùng thử, không cài dịch vụ hay thay đổi DNS.
-2. **Thử hệ thống thật** trên máy Windows lab theo [hướng dẫn cài đặt](agent/windows/DEPLOYMENT.md). Chạy `scripts/quick_start_lab.ps1` để phục vụ cả Dashboard và API qua HTTPS. Sau khi build Agent, dùng `scripts/quick_install_agent.ps1 -ChildAccount Child` với đúng tên tài khoản thử (mặc định tự nhận diện adapter DNS chính và tắt tạm chính sách DoH của Chrome/Edge có sao lưu; thêm `-SkipDns` hoặc `-SkipBrowserDoh` nếu muốn bỏ qua). Dùng `scripts/quick_cleanup.ps1` để gỡ Agent và khôi phục lại DNS cùng chính sách DoH. Dữ liệu máy chủ lab vẫn được giữ.
+1. **Xem giao diện (chế độ Demo)** trên Windows có Node.js và npm bằng [run_demo.bat](run_demo.bat). Dữ liệu Demo chỉ dùng thử, không cài dịch vụ hay thay đổi DNS. Ở chế độ Demo, có thể đăng nhập bằng tài khoản minh họa bất kỳ (ví dụ phụ huynh `parent@example.test` hoặc chuyển nhanh sang góc nhìn trẻ `child-view` ngay trên giao diện; mật khẩu bất kỳ ≥ 10 ký tự như `DemoPass123!`).
+2. **Thử hệ thống thật** trên máy Windows lab theo [hướng dẫn cài đặt](agent/windows/DEPLOYMENT.md). Chạy `scripts/quick_start_lab.ps1` để khởi tạo khóa mã hóa trường (`OGK_FIELD_ENCRYPTION_KEY`), khóa ký Ed25519, tài khoản lab (`parent@ogk.local` / `child@ogk.local`, mật khẩu được in khi chạy `scripts/init_project_lab.py` hoặc truyền qua tham số) và phục vụ cả Dashboard lẫn API qua HTTPS. Sau khi build Agent, dùng `scripts/quick_install_agent.ps1 -ChildAccount Child` với đúng tên tài khoản thử (mặc định tự nhận diện adapter DNS chính và tắt tạm chính sách DoH của Chrome/Edge có sao lưu; thêm `-SkipDns` hoặc `-SkipBrowserDoh` nếu muốn bỏ qua). Dùng `scripts/quick_cleanup.ps1` để gỡ Agent và khôi phục lại DNS cùng chính sách DoH. Dữ liệu máy chủ lab vẫn được giữ.
 3. **Trình diễn khi bảo vệ** theo [kịch bản demo](demo/README.md). Khi thử lọc web, kiểm tra WARP/VPN, Secure DNS và bộ nhớ đệm trình duyệt theo hướng dẫn lab. Khôi phục thiết lập sau khi thử.
 
 ## Chức năng chính
@@ -31,13 +31,13 @@ Cả nhóm cùng thống nhất API/IPC, kiểm thử tích hợp và hoàn thi�
 
 ## Tiến độ và phần còn mở
 
-Theo các bản ghi đến **24/12/2026**, Backend đã có các luồng nghiệp vụ chính, tự tạo policy khi ghép máy và phục vụ Dashboard đã build; Dashboard có chế độ Demo và kết nối API thật; Agent/Tray/DNS và script cài nhanh đã tích hợp. Các đợt rà soát ngày 15–17/12 và 22/12 đã xử lý nhiều lỗi tích hợp, phân quyền `child-view`, múi giờ, telemetry chặn ứng dụng/miền và tự cấu hình DNS/DoH có hoàn tác (xem [kiểm tra hồi quy 15/12](docs/evidence/E2E-fixes-2026-12-15.md) và [báo cáo rà soát 22/12](docs/evidence/TV3-progress-and-bugfix-report-2026-12-22.md)). Hệ thống còn các ca nghiệm thu dài hạn trên Windows, triển khai Docker thực tế, hoàn thiện báo cáo Word/PDF và quay `demo/video.mp4`.
+Theo các bản ghi đến **29/12/2026**, hệ thống đã hoàn thiện toàn bộ các hạng mục mã nguồn F1–F5 cốt lõi cùng kiểm thử tự động: khóa ngay ngoài lịch không chờ 60 giây grace (F1.2), 5 endpoint DoH + Firefox canary `use-application-dns.net` (F2), đầy đủ 9 loại sự kiện F3.1 & bản ghi 7 trường chuẩn NT2, Top 10 miền kết hợp cả truy vấn được phép lẫn bị chặn kèm xuất CSV an toàn công thức (F3.2), tác vụ nền tự động dọn dữ liệu 90 ngày (F3.3/F3.4), nhật ký kiểm toán có IP nguồn & diff trước/sau (F4.3/F4.4), giới hạn đăng nhập độc lập theo IP (F5.1), mã hóa AES-256-GCM at-rest cho các trường nhạy cảm (F5.4/F5.5), và fail-stop ở Service/Tray tự dừng giám sát & khôi phục DNS khi không thể tạo biểu tượng khay (F5.7/F5.9). Các phần còn mở chủ yếu là phép đo thực nghiệm trên Windows VM/máy thật (M1–M6, đo 1 giờ, WebSocket thuần, sleep/resume, Docker/Nginx thực tế) và quay `demo/video.mp4`.
 
 | Hạng mục | Kết quả đã ghi nhận | Cần hoàn thiện |
 |---|---|---|
-| Backend, contracts và DNS | Kiểm thử API/bảo mật, DNS core; luồng HTTPS và khởi tạo lab; policy v1 tự ký khi ghép máy | Review contract còn mở, Docker/Nginx thực tế, phần bắt gói và so sánh phương án trong báo cáo mạng |
-| Windows Agent | Cài/enroll, Service/IPC, chặn app theo hash, DNS/SafeSearch và gỡ/cài lại đã được quan sát trong VM | Lượt kiểm thử dài 08/12 lỗi telemetry khi mất NIC; chưa đạt phép đo usage một giờ/M5, còn ca khóa dự phòng, sleep/resume và reboot |
-| Dashboard và Tray | Unit tests, build, E2E Demo và E2E với FastAPI đã có kết quả | Nghiệm thu giao diện cùng Agent trên bản cuối; hoàn thiện báo cáo và quay `demo/video.mp4` |
+| Backend, contracts và DNS | Đầy đủ API/schema F1–F5 (9 event F3.1, Top 10 allowed+blocked, auto-retention 90 ngày, audit IP/diff, per-IP rate limit, AES-256-GCM at-rest, 220 miền + 5 DoH + canary); kiểm thử tự động pass | Triển khai Docker/Nginx thực tế, phần bắt gói Wireshark M1 và tổng hợp phép đo M2–M6 |
+| Windows Agent | Cài/enroll, Service/IPC, khóa ngoài lịch không grace, chặn app theo hash, DNS/SafeSearch/on_allow, fail-stop khi mất Tray và gỡ/cài lại đã có mã nguồn & unit tests; đã quan sát các luồng chính trong VM | Đo thực nghiệm trên Windows VM: khóa ngoài lịch ≤ 5s, usage 1 giờ (±30s/h), WS-only latency, fail-stop native, sleep/resume S3 và M5 |
+| Dashboard và Tray | Unit tests (gồm CSV export, audit IP/diff, Top 10 allowed/blocked), typecheck, build, E2E Demo và E2E với FastAPI đã pass | Nghiệm thu giao diện cùng Agent trên bản cuối; hoàn thiện báo cáo Word/PDF và quay `demo/video.mp4` |
 
 Xem [tiến độ chi tiết](docs/PROGRESS.md), [bằng chứng kiểm thử của cả nhóm](docs/evidence/README.md) và [checklist Windows](agent/windows/CHECKLIST.md). Mỗi kết quả gắn với ngày chạy và phiên bản được thử.
 

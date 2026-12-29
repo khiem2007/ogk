@@ -54,7 +54,7 @@ test.describe('Live API Integration (Dashboard ↔ TV1 FastAPI /api/v1)', () => 
     // 6. Xem báo cáo thật (GET /api/v1/reports/weekly?week_start=<Monday> & /reports/daily) + Audit phân trang
     await page.getByRole('navigation').getByRole('button', { name: /Báo cáo & Audit/i }).click();
     await expect(page.getByText('Scratch Desktop')).toBeVisible();
-    await expect(page.getByText('blocked.example.test')).toBeVisible();
+    await expect(page.getByText('blocked.example.test', { exact: true })).toBeVisible();
     await expect(page.getByText('policy.updated').first()).toBeVisible();
 
     await page.getByRole('button', { name: 'Theo ngày' }).click();

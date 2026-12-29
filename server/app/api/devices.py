@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from server.app.auth.agent import get_current_device
 from server.app.auth.dependencies import get_current_user, require_csrf
+from server.app.auth.encryption import blind_index
 from server.app.auth.network import get_client_ip
 from server.app.auth.security import (
     enrollment_code_hash,
@@ -280,8 +281,16 @@ def enroll_device(
     windows_sid = payload.windows_sid.strip() if payload.windows_sid is not None else None
     if windows_sid == "":
         windows_sid = None
+    windows_sid_hash = blind_index(windows_sid, purpose="device.windows_sid") if windows_sid is not None else None
 
-    existing = db.query(Device).filter(Device.windows_sid == windows_sid).first() if windows_sid is not None else None
+    existing = None
+    if windows_sid is not None:
+        existing = db.query(Device).filter(Device.windows_sid_hash == windows_sid_hash).first()
+        if existing is None:
+            for candidate_device in db.query(Device).filter(Device.windows_sid.is_not(None)).all():
+                if candidate_device.windows_sid == windows_sid:
+                    existing = candidate_device
+                    break
     if existing is not None and existing.child_id != child.id:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="WINDOWS_SID_ALREADY_ENROLLED")
 
@@ -308,6 +317,7 @@ def enroll_device(
     if existing is None:
         device = Device(
             id=str(uuid.uuid4()),child_id=child.id,windows_sid=windows_sid,
+            windows_sid_hash=windows_sid_hash,
             name=name,token_hash=hash_device_token(access_token),last_seen_at=now,
             applied_policy_version=None,revoked_at=None,
         )
@@ -321,6 +331,8 @@ def enroll_device(
             db.delete(previous)
             db.flush()
         device.name=name
+        device.windows_sid=windows_sid
+        device.windows_sid_hash=windows_sid_hash
         device.token_hash=hash_device_token(access_token)
         device.last_seen_at=now
         device.revoked_at=None

@@ -317,3 +317,86 @@ def test_event_batch_has_fixed_upper_bound(
     events = [usage_event(str(uuid4())) for _ in range(101)]
     response = client.post("/api/v1/agent/events/batch", headers=auth_headers(), json={"events": events})
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize("domain,expected", [("example.org", 200), ("sub.example.org", 422),
+                                            ("https://example.org/", 422), ("127.0.0.1", 422)])
+def test_block_event_domain_boundary(sync_api, domain, expected):
+    client, _ = sync_api
+    event = usage_event(str(uuid4()))
+    event.update(event_type="domain.blocked", payload={"subject_type": "domain",
+        "reason_code": "DOMAIN_BLOCKED", "rule_id": str(uuid4()), "domain": domain})
+    response = client.post("/api/v1/agent/events/batch", headers=auth_headers(), json={"events": [event]})
+    assert response.status_code == expected
+
+
+def test_all_nine_spec_activity_event_types_and_nt2_subject_validation(sync_api):
+    client, sessions = sync_api
+    boot_id = str(uuid4())
+    spec_samples = [
+        ("app_start", "notepad.exe", 0),
+        ("app_stop", "notepad.exe", 120),
+        ("domain_query", "hcm.edu.vn", 0),
+        ("blocked_app", "game.exe", 0),
+        ("blocked_domain", "example.org", 0),
+        ("quota_warning", "WARNING_5M", 0),
+        ("locked", "OUTSIDE_SCHEDULE", 0),
+        ("unlock_request", "TIME_EXTENSION", 0),
+        ("override_granted", "EXTRA_15M", 900),
+    ]
+    events = [
+        {
+            "schema_version": 1,
+            "event_id": str(uuid4()),
+            "boot_id": boot_id,
+            "sequence": idx + 1,
+            "observed_at": "2026-12-29T08:00:00Z",
+            "event_type": event_type,
+            "payload": {"subject": subject, "duration_sec": dur, "policy_id": "v1"},
+        }
+        for idx, (event_type, subject, dur) in enumerate(spec_samples)
+    ]
+
+    first = client.post("/api/v1/agent/events/batch", headers=auth_headers(), json={"events": events})
+    assert first.status_code == 200
+    assert first.json()["accepted_count"] == 9
+    assert first.json()["replayed_count"] == 0
+
+    # Offline retry with the same UUIDs must not duplicate stored activity records.
+    replay = client.post("/api/v1/agent/events/batch", headers=auth_headers(), json={"events": events})
+    assert replay.status_code == 200
+    assert replay.json()["accepted_count"] == 0
+    assert replay.json()["replayed_count"] == 9
+
+    with sessions() as db:
+        rows = db.query(DeviceEvent).filter_by(device_id=DEVICE_ID).all()
+        assert len(rows) == 9
+        for row in rows:
+            record = json.loads(row.payload_json)
+            assert set(record) == {"ts", "device_id", "child_id", "type", "subject", "duration_sec", "policy_id"}
+            assert record["device_id"] == DEVICE_ID
+            assert record["child_id"] == CHILD_ID
+
+    # NT2 violations (URL, file path, subdomain, window title, extra key) must all be rejected.
+    bad_cases = [
+        ("domain_query", {"subject": "https://example.org/private", "duration_sec": 0}),
+        ("domain_query", {"subject": "sub.example.org", "duration_sec": 0}),
+        ("blocked_app", {"subject": r"C:\Users\Child\game.exe", "duration_sec": 0}),
+        ("app_start", {"subject": "Secret Window Title", "duration_sec": 0}),
+        ("domain_query", {"subject": "example.org", "duration_sec": 0, "url": "https://example.org/"}),
+    ]
+    for bad_type, bad_payload in bad_cases:
+        res = client.post(
+            "/api/v1/agent/events/batch",
+            headers=auth_headers(),
+            json={"events": [{
+                "schema_version": 1,
+                "event_id": str(uuid4()),
+                "boot_id": boot_id,
+                "sequence": 99,
+                "observed_at": "2026-12-29T08:05:00Z",
+                "event_type": bad_type,
+                "payload": bad_payload,
+            }]},
+        )
+        assert res.status_code == 422

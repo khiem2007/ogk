@@ -45,15 +45,16 @@ def test_manual_lock_interrupts_grace_and_locked_time_is_not_counted(tmp_path):
     assert rows[65].daily_used_seconds == 4
 
 
-def test_schedule_transition_starts_grace(tmp_path):
+def test_schedule_transition_locks_immediately_without_grace(tmp_path):
     policy = PolicySnapshot(1, "UTC", schedules=(
         ScheduleWindow("slot", frozenset({1}), time(10), time(10, 1)),
     ))
-    rows = simulate(START, 121, (SimulationInput(0, ACTIVE, policy),), tmp_path / "usage.db")
+    rows = simulate(START, 65, (SimulationInput(0, ACTIVE, policy),), tmp_path / "usage.db")
     assert rows[59].reason_code == "ALLOWED"
+    assert rows[59].effective_allowed
     assert rows[60].reason_code == "OUTSIDE_SCHEDULE"
-    assert rows[60].grace_remaining_seconds == 60
-    assert not rows[120].effective_allowed
+    assert rows[60].grace_remaining_seconds == 0
+    assert not rows[60].effective_allowed
 
 
 def test_category_usage_snapshot_is_evaluated(tmp_path):

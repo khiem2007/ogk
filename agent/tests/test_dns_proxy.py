@@ -457,3 +457,40 @@ def test_https_svcb_hints_are_tracked_for_blocked_ip_targets() -> None:
     fw_ips, reset_ips = proxy.blocked_ip_targets(DomainPolicy("blocklist", hard_block=("facebook.com",)))
     assert fw_ips == frozenset({"203.0.113.44", "2001:db8::44"})
     assert reset_ips == frozenset({"203.0.113.44", "2001:db8::44"})
+
+
+def test_doh_canary_returns_nxdomain_and_on_allow_excludes_blocked_and_cname_blocks() -> None:
+    allowed_notices: list[str] = []
+    blocked_notices: list[str] = []
+
+    def resolve(query_data: bytes, tcp: bool, timeout: float) -> bytes:
+        query = DNSRecord.parse(query_data)
+        name = str(query.q.qname).rstrip(".").lower()
+        response = query.reply(ra=1)
+        if name == "alias.example.test":
+            response.add_answer(RR(query.q.qname, QTYPE.CNAME, ttl=60, rdata=CNAME("star.facebook.com.")))
+            response.add_answer(RR("star.facebook.com.", QTYPE.A, ttl=60, rdata=A("203.0.113.35")))
+        else:
+            response.add_answer(RR(query.q.qname, QTYPE.A, ttl=60, rdata=A("203.0.113.8")))
+        return response.pack()
+
+    policy = DomainPolicy("blocklist", hard_block=("facebook.com",))
+    proxy = DNSProxy(
+        upstream_host="1.1.1.1",
+        policy=policy,
+        upstream_resolver=resolve,
+        on_block=blocked_notices.append,
+        on_allow=allowed_notices.append,
+    )
+
+    canary = DNSRecord.parse(proxy.handle_wire(DNSRecord.question("use-application-dns.net", "A").pack(), "udp"))
+    assert canary.header.rcode == RCODE.NXDOMAIN
+
+    ok = DNSRecord.parse(proxy.handle_wire(DNSRecord.question("portal.hcm.edu.vn", "A").pack(), "udp"))
+    assert ok.header.rcode == RCODE.NOERROR
+
+    cname_blocked = DNSRecord.parse(proxy.handle_wire(DNSRecord.question("alias.example.test", "A").pack(), "udp"))
+    assert cname_blocked.header.rcode == RCODE.NXDOMAIN
+
+    assert allowed_notices == ["portal.hcm.edu.vn"]
+    assert blocked_notices == ["use-application-dns.net", "alias.example.test"]

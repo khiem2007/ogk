@@ -339,6 +339,7 @@ class DNSProxy:
         client_max_ttl: int | None = None,
         upstream_resolver: UpstreamResolver | None = None,
         on_block: Callable[[str], None] | None = None,
+        on_allow: Callable[[str], None] | None = None,
     ) -> None:
         """Khởi tạo resolver với policy, cache và upstream; từ chối upstream không an toàn."""
         try:
@@ -365,6 +366,7 @@ class DNSProxy:
         self.upstream_port = upstream_port
         self.policy = policy
         self.on_block = on_block
+        self.on_allow = on_allow
         self.timeout = timeout
         self.client_max_ttl = client_max_ttl
         self.evaluator = DomainRuleEvaluator()
@@ -509,6 +511,13 @@ class DNSProxy:
             except Exception as error:
                 LOGGER.warning('DNS block notification failed (%s)', type(error).__name__)
 
+    def _notify_allow(self, query_domain: str) -> None:
+        if self.on_allow is not None:
+            try:
+                self.on_allow(query_domain)
+            except Exception as error:
+                LOGGER.warning('DNS allow notification failed (%s)', type(error).__name__)
+
     def handle_wire(self, query_data: bytes, protocol: str) -> bytes:
         """Kiểm tra gói truy vấn, áp policy rồi chặn, viết lại SafeSearch hoặc chuyển tiếp lên upstream."""
         if protocol not in {"udp", "tcp"}:
@@ -540,6 +549,7 @@ class DNSProxy:
             and policy.safesearch_enabled
             and query_domain == GOOGLE_SEARCH_DOMAIN
         ):
+            self._notify_allow(query_domain)
             return self._safesearch_reply(request,protocol)
         response_data = self._forward(query_data, protocol)
         if query_domain is not None:
@@ -559,6 +569,8 @@ class DNSProxy:
                 ):
                     self._notify_block(query_domain)
                     return self._blocked_reply(request)
+            if policy is not None:
+                self._notify_allow(query_domain)
         return self._cap_response_ttl(response_data)
 
     def _forward(self,query_data: bytes,protocol: str) -> bytes:

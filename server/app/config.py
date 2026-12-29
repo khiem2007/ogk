@@ -51,6 +51,7 @@ def validate_runtime_config(environ: Mapping[str, str] | None = None) -> None:
         "OGK_ENROLLMENT_PEPPER",
         "OGK_POLICY_SIGNING_KEY_ID",
         "OGK_POLICY_SIGNING_PRIVATE_KEY",
+        "OGK_FIELD_ENCRYPTION_KEY",
     )
     missing = [name for name in required if not config.get(name, "").strip()]
     if missing:
@@ -63,9 +64,11 @@ def validate_runtime_config(environ: Mapping[str, str] | None = None) -> None:
         raise ValueError("Production OGK_ENROLLMENT_PEPPER must contain at least 32 bytes")
 
     from contracts.policy_signing import decode_private_key, validate_policy_key_id
+    from server.app.auth.encryption import decode_encryption_key
 
     validate_policy_key_id(config["OGK_POLICY_SIGNING_KEY_ID"].strip())
     decode_private_key(config["OGK_POLICY_SIGNING_PRIVATE_KEY"].strip())
+    decode_encryption_key(config["OGK_FIELD_ENCRYPTION_KEY"].strip())
 
 
 def ensure_sqlite_parent(database_url: str) -> None:

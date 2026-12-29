@@ -135,3 +135,53 @@ def test_child_view_cannot_read_another_child(auth_session: tuple[TestClient, se
     assert login.status_code == 200
     children = client.get("/api/v1/auth/children")
     assert [item["id"] for item in children.json()] == ["aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"]
+
+
+def test_ip_rate_limit_blocks_across_multiple_accounts_and_recovers_after_window(
+    auth_session: tuple[TestClient, sessionmaker[Session]],
+) -> None:
+    from datetime import timedelta
+    from server.app.models.entities import LoginAttempt
+
+    client, TestSession = auth_session
+    seed_parent(TestSession, email="real-parent@example.test")
+    headers = {"X-Forwarded-For": "198.51.100.55"}
+
+    # Five failed attempts across five different emails from the same IP.
+    for idx in range(5):
+        resp = client.post(
+            "/api/v1/auth/login",
+            headers=headers,
+            json={"email": f"spray-{idx}@example.test", "password": "wrongpassword123"},
+        )
+        assert resp.status_code == 401
+
+    # Next attempt from the same IP is blocked even with a valid account and password.
+    blocked = client.post(
+        "/api/v1/auth/login",
+        headers=headers,
+        json={"email": "real-parent@example.test", "password": "correct horse battery"},
+    )
+    assert blocked.status_code == 429
+    assert blocked.json()["detail"] == "LOGIN_IP_RATE_LIMITED"
+
+    # A different IP is unaffected.
+    other_ip = client.post(
+        "/api/v1/auth/login",
+        headers={"X-Forwarded-For": "203.0.113.9"},
+        json={"email": "real-parent@example.test", "password": "correct horse battery"},
+    )
+    assert other_ip.status_code == 200
+
+    # Once the 15-minute lockout window expires, the original IP can log in again.
+    with TestSession() as db:
+        ip_row = db.query(LoginAttempt).filter_by(email="*", ip_address="198.51.100.55").one()
+        ip_row.locked_until = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=1)
+        db.commit()
+
+    recovered = client.post(
+        "/api/v1/auth/login",
+        headers=headers,
+        json={"email": "real-parent@example.test", "password": "correct horse battery"},
+    )
+    assert recovered.status_code == 200

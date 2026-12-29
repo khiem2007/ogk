@@ -19,6 +19,8 @@ from agent.windows.session_events import SessionSignals,SessionStateProbe,regist
 from agent.windows.diagnostics import timed
 from agent.windows.wts import active_console_session
 
+TRAY_UNAVAILABLE_EXIT_CODE = 78
+
 
 def unlocked_desktop():
     user = ctypes.WinDLL('user32', use_last_error=True)
@@ -134,8 +136,11 @@ class HelperIPC(IPCClient):
 def _run():
     from PySide6.QtCore import QTimer,Slot
     from PySide6.QtWidgets import QSystemTrayIcon
-    from agent.tray.app import OgkTrayApp
+    from agent.tray.app import OgkTrayApp, ensure_tray_available
     from agent.tray.models import TrayState
+    if not ensure_tray_available():
+        logging.error('tray_unavailable_startup_fail_stop')
+        return TRAY_UNAVAILABLE_EXIT_CODE
     ipc=HelperIPC()
     class B05Tray(OgkTrayApp):
         last_block = 0
@@ -200,16 +205,30 @@ def _run():
     app=B05Tray(ipc=ipc,state=TrayState(queue_db_path=queue_path))
     notifications=register_notifications(app,ipc.signals)
     ipc.session_probe.start()
+    tray_unavailable=False
     timer=QTimer(app)
     def visible():
+        nonlocal tray_unavailable
         ipc.visible=app._tray.isVisible() and QSystemTrayIcon.isSystemTrayAvailable()
         if not ipc.visible:
-            app.quit()
+            tray_unavailable=True
+            logging.error('tray_unavailable_fail_stop')
+            app.exit(TRAY_UNAVAILABLE_EXIT_CODE)
     timer.timeout.connect(visible)
     timer.start(250)
     visible()
+    if tray_unavailable:
+        ipc.session_probe.close()
+        notifications[2]()
+        ipc.visible=False
+        if app._ipc_thread is not None:
+            app._ipc_thread.quit()
+            app._ipc_thread.wait(5000)
+        app.state.close()
+        return TRAY_UNAVAILABLE_EXIT_CODE
     try:
-        return app.exec()
+        rc=app.exec()
+        return TRAY_UNAVAILABLE_EXIT_CODE if tray_unavailable else rc
     finally:
         ipc.session_probe.close()
         notifications[2]()

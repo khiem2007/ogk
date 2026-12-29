@@ -21,6 +21,8 @@ from agent.windows.process_executor import WindowsProcessExecutor
 from agent.windows.diagnostics import timed
 from agent.windows import wts
 
+TRAY_UNAVAILABLE_EXIT_CODE = 78
+
 
 class RestartBudget:
     def __init__(self):
@@ -126,6 +128,8 @@ class Runtime:
         self.dns=None
         self.domain_notices=queue.Queue(maxsize=64)
         self.recent_domain_notices=OrderedDict()
+        self.domain_queries=queue.Queue(maxsize=128)
+        self.recent_domain_queries=OrderedDict()
         if self.config.get('server'):
             from agent.windows.coordinator import Coordinator
             self.coordinator=Coordinator(self.config,self.state,self.counter,self.broker,self.stop)
@@ -139,6 +143,12 @@ class Runtime:
             self.domain_notices.put_nowait(domain)
         except queue.Full:
             pass  # Notification pressure must never delay a DNS block reply.
+
+    def domain_allowed(self,domain):
+        try:
+            self.domain_queries.put_nowait(domain)
+        except queue.Full:
+            pass  # Query telemetry must never delay an allowed DNS reply.
 
     def dns_filtering_active(self):
         with self.broker.lock:
@@ -174,6 +184,33 @@ class Runtime:
             if self.coordinator is not None:
                 self.coordinator.record_domain_block(domain)
 
+    def publish_domain_queries(self):
+        from contracts.telemetry import extract_report_domain
+        for _ in range(32):
+            try:
+                domain=self.domain_queries.get_nowait()
+            except queue.Empty:
+                break
+            try:
+                subject=extract_report_domain(domain)
+            except ValueError:
+                continue
+            now=time.monotonic()
+            with self.broker.lock:
+                sample=self.broker.sample
+                if not self.broker.fresh() or not sample['session_active'] or sample['locked'] or sample['sleeping']:
+                    continue
+                # Deduplicate parallel A/AAAA/HTTPS lookups for the same domain in a 5s window.
+                previous=self.recent_domain_queries.get(subject)
+                if previous is not None and now-previous<5:
+                    continue
+                self.recent_domain_queries[subject]=now
+                self.recent_domain_queries.move_to_end(subject)
+                if len(self.recent_domain_queries)>128:
+                    self.recent_domain_queries.popitem(last=False)
+            if self.coordinator is not None:
+                self.coordinator.record_domain_query(subject)
+
     def delete_child_cache(self):
         import winreg,shutil
         self.close_helper()
@@ -186,15 +223,50 @@ class Runtime:
         if target.exists():
             shutil.rmtree(target)
         self.recent_domain_notices.clear()
+        self.recent_domain_queries.clear()
         while not self.domain_notices.empty():
             try:
                 self.domain_notices.get_nowait()
+            except queue.Empty:
+                break
+        while not self.domain_queries.empty():
+            try:
+                self.domain_queries.get_nowait()
             except queue.Empty:
                 break
         with self.broker.lock:
             self.broker.status.clear()
             self.broker.status.update(connectivity='offline',source='deleted',authorized=False,
                 agent_disabled=True,service_pid=os.getpid())
+
+    def handle_helper_exit(self,exit_code):
+        """F5.9 / NT1: If the tray cannot be displayed, fail-stop monitoring and restore DNS."""
+        if exit_code!=TRAY_UNAVAILABLE_EXIT_CODE:
+            return False
+        logging.error('service_stopping_tray_unavailable exit_code=%d',exit_code)
+        self.close_helper()
+        if self.dns is not None:
+            try:
+                self.dns.shutdown()
+            except Exception:
+                logging.exception('dns_shutdown_failed_on_tray_unavailable')
+        with self.broker.lock:
+            self.broker.status.update(
+                connectivity='offline',
+                source='tray_unavailable',
+                authorized=False,
+                agent_disabled=True,
+                tray_visible=False,
+                locked=False,
+                session_active=False,
+            )
+            snapshot=dict(self.broker.status)
+        try:
+            (self.state/'status.json').write_text(json.dumps(snapshot),encoding='utf-8')
+        except OSError:
+            logging.exception('status_write_failed_on_tray_unavailable')
+        self.stop.set()
+        return True
 
     def close_helper(self):
         import win32api,win32event,pywintypes
@@ -278,7 +350,8 @@ class Runtime:
                     excluded_ips.append(host)
             self.dns=DNSLifecycle(self.config['dns'],self.state/'dns-backups',
                 lambda:self.coordinator.policy if self.coordinator else None,self.domain_blocked,
-                filtering_source=self.dns_filtering_active,excluded_ips=excluded_ips)
+                filtering_source=self.dns_filtering_active,excluded_ips=excluded_ips,
+                on_allow=self.domain_allowed)
             if any((self.state/'dns-backups').glob('*.json')):
                 self.dns.recover()
         if self.coordinator:
@@ -309,6 +382,14 @@ class Runtime:
                         self.stop.set()
                     continue
                 alive=self.helper is not None and win32event.WaitForSingleObject(self.helper,0)==258
+                if self.helper is not None and not alive:
+                    import win32process
+                    try:
+                        exit_code=win32process.GetExitCodeProcess(self.helper)
+                    except pywintypes.error:
+                        exit_code=None
+                    if self.handle_helper_exit(exit_code):
+                        break
                 with self.broker.lock:
                     known_active=bool(self.broker.fresh() and self.broker.sample['session_active'])
                 with timed('service.session'):
@@ -389,6 +470,7 @@ class Runtime:
                 if fresh and sample['session_active'] and not sample['locked'] and not (self.coordinator and self.coordinator.effects.deleted):
                     self.enforce(session)
                 self.publish_domain_notices()
+                self.publish_domain_queries()
         finally:
             self.close_helper()
             self.pipe.close()

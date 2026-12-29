@@ -20,6 +20,7 @@ def _production_config() -> dict[str, str]:
         "OGK_ENROLLMENT_PEPPER": "p" * 32,
         "OGK_POLICY_SIGNING_KEY_ID": "prod-key",
         "OGK_POLICY_SIGNING_PRIVATE_KEY": base64.b64encode(private_key).decode("ascii"),
+        "OGK_FIELD_ENCRYPTION_KEY": base64.b64encode(bytes(range(32))).decode("ascii"),
     }
 
 
@@ -39,6 +40,7 @@ def test_application_startup_rejects_missing_production_config(monkeypatch: pyte
         "OGK_ENROLLMENT_PEPPER",
         "OGK_POLICY_SIGNING_KEY_ID",
         "OGK_POLICY_SIGNING_PRIVATE_KEY",
+        "OGK_FIELD_ENCRYPTION_KEY",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -59,6 +61,8 @@ def test_production_config_accepts_valid_file_database_and_signing_key() -> None
         ("OGK_ENROLLMENT_PEPPER", "short", "at least 32 bytes"),
         ("OGK_DATABASE_URL", "sqlite:///:memory:", "file-backed"),
         ("OGK_POLICY_SIGNING_PRIVATE_KEY", "not-base64", "base64-encoded"),
+        ("OGK_FIELD_ENCRYPTION_KEY", "not-base64", "base64-encoded"),
+        ("OGK_FIELD_ENCRYPTION_KEY", base64.b64encode(b"short").decode("ascii"), "32 bytes"),
     ],
 )
 def test_production_config_rejects_invalid_values(

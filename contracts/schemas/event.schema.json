@@ -36,7 +36,16 @@
                 "usage.interval",
                 "app.blocked",
                 "domain.blocked",
-                "telemetry.gap"
+                "telemetry.gap",
+                "app_start",
+                "app_stop",
+                "domain_query",
+                "blocked_app",
+                "blocked_domain",
+                "quota_warning",
+                "locked",
+                "unlock_request",
+                "override_granted"
             ]
         },
         "payload": {
@@ -138,7 +147,7 @@
                             },
                             "domain": {
                                 "type": "string",
-                                "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+                                "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?){1,2}$"
                             },
                             "subject_type": {
                                 "type": "string",
@@ -191,6 +200,58 @@
                                     "CLOCK_SUSPECT",
                                     "SLEEP_GAP"
                                 ]
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "if": {
+                "properties": {
+                    "event_type": {
+                        "enum": [
+                            "app_start",
+                            "app_stop",
+                            "domain_query",
+                            "blocked_app",
+                            "blocked_domain",
+                            "quota_warning",
+                            "locked",
+                            "unlock_request",
+                            "override_granted"
+                        ]
+                    }
+                },
+                "required": [
+                    "event_type"
+                ]
+            },
+            "then": {
+                "properties": {
+                    "payload": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "subject"
+                        ],
+                        "properties": {
+                            "subject": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 255
+                            },
+                            "duration_sec": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 86400
+                            },
+                            "policy_id": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "maxLength": 64
                             }
                         }
                     }

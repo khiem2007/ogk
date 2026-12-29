@@ -52,11 +52,40 @@ def _client_ip(request: Request) -> str:
     return (get_client_ip(request) or "unknown")[:45]
 
 
+LOGIN_LOCK_WINDOW = timedelta(minutes=15)
+LOGIN_MAX_FAILED_ATTEMPTS = 5
+IP_RATE_LIMIT_SENTINEL = "*"
+
+
+def _login_ip_max_attempts() -> int:
+    """Ngưỡng giới hạn đăng nhập sai độc lập theo IP (mặc định 5 lần / 15 phút trên mọi tài khoản)."""
+    raw = os.getenv("OGK_LOGIN_IP_MAX_ATTEMPTS", str(LOGIN_MAX_FAILED_ATTEMPTS)).strip()
+    try:
+        value = int(raw)
+        return value if value >= 1 else LOGIN_MAX_FAILED_ATTEMPTS
+    except ValueError:
+        return LOGIN_MAX_FAILED_ATTEMPTS
+
+
+def _reset_if_expired(attempt: LoginAttempt | None, now) -> None:
+    """Đặt lại bộ đếm khi cửa sổ 15 phút hoặc thời hạn khóa đã trôi qua."""
+    if attempt is None:
+        return
+    if attempt.locked_until and attempt.locked_until <= now:
+        attempt.failed_count = 0
+        attempt.locked_until = None
+        attempt.updated_at = now
+    elif attempt.locked_until is None and attempt.updated_at + LOGIN_LOCK_WINDOW <= now:
+        attempt.failed_count = 0
+        attempt.updated_at = now
+
+
 @router.post("/login", status_code=status.HTTP_200_OK)
 def login(payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db_session)) -> MeResponse:
-    """Xác thực email/mật khẩu, ghi session vào DB rồi mới phát cookie phiên và CSRF cho trình duyệt."""
+    """Xác thực email/mật khẩu, áp giới hạn theo (email, IP) và độc lập theo IP (F5.1), rồi cấp cookie phiên + CSRF."""
     email = payload.email.strip().lower()
     ip_address = _client_ip(request)
+    now = utc_now()
 
     if not validate_password_length(payload.password):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="PASSWORD_TOO_SHORT")
@@ -65,9 +94,17 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
         LoginAttempt.email == email,
         LoginAttempt.ip_address == ip_address,
     ).first()
-    now = utc_now()
+    ip_attempt = db.query(LoginAttempt).filter(
+        LoginAttempt.email == IP_RATE_LIMIT_SENTINEL,
+        LoginAttempt.ip_address == ip_address,
+    ).first()
+    _reset_if_expired(attempt, now)
+    _reset_if_expired(ip_attempt, now)
+
     if attempt and attempt.locked_until and attempt.locked_until > now:
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="LOGIN_LOCKED")
+    if ip_attempt and ip_attempt.locked_until and ip_attempt.locked_until > now:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="LOGIN_IP_RATE_LIMITED")
 
     user = db.query(User).filter(User.email == email).first()
     valid = bool(user and verify_password(user.password_hash, payload.password))
@@ -85,8 +122,24 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
             db.add(attempt)
         attempt.failed_count += 1
         attempt.updated_at = now
-        if attempt.failed_count >= 5:
-            attempt.locked_until = now + timedelta(minutes=15)
+        if attempt.failed_count >= LOGIN_MAX_FAILED_ATTEMPTS:
+            attempt.locked_until = now + LOGIN_LOCK_WINDOW
+
+        if ip_attempt is None:
+            ip_attempt = LoginAttempt(
+                id=str(uuid.uuid4()),
+                email=IP_RATE_LIMIT_SENTINEL,
+                ip_address=ip_address,
+                failed_count=0,
+                locked_until=None,
+                updated_at=now,
+            )
+            db.add(ip_attempt)
+        ip_attempt.failed_count += 1
+        ip_attempt.updated_at = now
+        if ip_attempt.failed_count >= _login_ip_max_attempts():
+            ip_attempt.locked_until = now + LOGIN_LOCK_WINDOW
+
         db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="INVALID_CREDENTIALS")
 

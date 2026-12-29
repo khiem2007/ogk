@@ -6,7 +6,12 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
-from contracts.telemetry import executable_basename, report_domain
+from contracts.telemetry import (
+    SPEC_ACTIVITY_EVENT_TYPES,
+    executable_basename,
+    report_domain,
+    validate_activity_subject,
+)
 
 from server.app.auth.agent import get_current_device
 from server.app.auth.security import utc_now
@@ -41,7 +46,21 @@ class EventEnvelope(BaseModel):
     boot_id: str = Field(min_length=36, max_length=36)
     sequence: int = Field(ge=0)
     observed_at: datetime
-    event_type: Literal["usage.interval", "app.blocked", "domain.blocked", "telemetry.gap"]
+    event_type: Literal[
+        "usage.interval",
+        "app.blocked",
+        "domain.blocked",
+        "telemetry.gap",
+        "app_start",
+        "app_stop",
+        "domain_query",
+        "blocked_app",
+        "blocked_domain",
+        "quota_warning",
+        "locked",
+        "unlock_request",
+        "override_granted",
+    ]
     payload: dict[str, Any]
 
 
@@ -126,6 +145,26 @@ def _validate_payload(event: EventEnvelope) -> dict[str, Any]:
             if payload["reason_code"] not in {"HELPER_UNAVAILABLE", "SESSION_UNKNOWN", "CLOCK_SUSPECT", "SLEEP_GAP"}:
                 raise ValueError
             return payload
+
+        if event.event_type in SPEC_ACTIVITY_EVENT_TYPES:
+            if set(payload) - {"subject", "duration_sec", "policy_id"}:
+                raise ValueError
+            if "subject" not in payload:
+                raise ValueError
+            subject = validate_activity_subject(event.event_type, payload["subject"])
+            duration_sec = payload.get("duration_sec", 0)
+            if not isinstance(duration_sec, int) or isinstance(duration_sec, bool) or not 0 <= duration_sec <= 86400:
+                raise ValueError
+            policy_id = payload.get("policy_id")
+            if policy_id is not None:
+                if not isinstance(policy_id, str) or not policy_id.strip() or len(policy_id.strip()) > 64:
+                    raise ValueError
+                policy_id = policy_id.strip()
+            return {
+                "subject": subject,
+                "duration_sec": duration_sec,
+                "policy_id": policy_id,
+            }
     except (KeyError, TypeError, ValueError, OverflowError) as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="EVENT_PAYLOAD_INVALID") from exc
     raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="EVENT_PAYLOAD_INVALID")
@@ -256,14 +295,26 @@ def ingest_event_batch(
             reason_code = normalized.get("reason_code")
             if event.event_type == "telemetry.gap":
                 reason_code = str(normalized["reason_code"])
+            stored_payload = normalized
+            if event.event_type in SPEC_ACTIVITY_EVENT_TYPES:
+                # F3.1: Store exact 7-field activity record (sync/dedup fields stay in envelope columns).
+                stored_payload = {
+                    "ts": _utc_iso(event.observed_at),
+                    "device_id": device.id,
+                    "child_id": device.child_id,
+                    "type": event.event_type,
+                    "subject": normalized["subject"],
+                    "duration_sec": normalized["duration_sec"],
+                    "policy_id": normalized["policy_id"],
+                }
             db.add(DeviceEvent(
                 id=str(uuid.uuid4()),
                 event_id=event.event_id,
                 device_id=device.id,
                 event_type=event.event_type,
                 observed_at=_db_datetime(event.observed_at),
-                reason_code=reason_code,
-                payload_json=json.dumps(normalized, separators=(",", ":"), ensure_ascii=False),
+                reason_code=str(reason_code) if reason_code is not None else None,
+                payload_json=json.dumps(stored_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False),
             ))
 
         seen.add(event.event_id)

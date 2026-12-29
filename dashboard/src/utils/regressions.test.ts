@@ -5,6 +5,7 @@ import { DemoOgkClient, HttpOgkClient, getLocalDateIso, getLocalMondayIso, initi
 import { DOMAIN_CATALOG } from '../data/domainCatalog';
 import { OverviewPage } from '../pages/OverviewPage';
 import { formatDuration, validateScheduleSlots } from './validation';
+import { buildReportCsv, escapeCsvCell } from './reportExport';
 import { getEffectiveDomainAccess, setDomainAccessPermission } from './webFilter';
 
 afterEach(() => {
@@ -175,4 +176,43 @@ it('maps audit ip_address, actor_label, and policy before/after diff from the se
   expect(logs[0].actor_ip).toBe('198.51.100.77');
   expect(logs[0].before_summary).toContain('"manual_lock":false');
   expect(logs[0].after_summary).toContain('"manual_lock":true');
+});
+
+it('maps allowed_count and blocked_count in top_10_domains from the report API (F3.2)', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+    device_id: 'd1',
+    machine_total_seconds: 900,
+    top_10_domains: [
+      { domain: 'hcm.edu.vn', count: 5, allowed_count: 5, blocked_count: 0 },
+      { domain: 'tiktok.com', count: 3, allowed_count: 0, blocked_count: 3 },
+    ],
+  }))));
+  const client = new HttpOgkClient();
+  const report = await client.getReport('d1', 'daily', 'Asia/Ho_Chi_Minh');
+  expect(report.top_domains).toEqual([
+    { name: 'hcm.edu.vn', category: 'web', seconds: 0, allowed_count: 5, blocked_count: 0 },
+    { name: 'tiktok.com', category: 'web', seconds: 0, allowed_count: 0, blocked_count: 3 },
+  ]);
+});
+
+it('builds UTF-8 BOM CSV reports and neutralizes spreadsheet formula injection (F3 export)', async () => {
+  const demo = new DemoOgkClient({ startAuthenticated: true });
+  const [device] = await demo.listDevices();
+  const [child] = await demo.listChildren();
+  const report = await demo.getReport(device.id, 'weekly');
+  const csv = buildReportCsv(
+    {
+      ...report,
+      top_domains: [
+        { name: 'hcm.edu.vn', category: 'education', seconds: 0, allowed_count: 7, blocked_count: 0 },
+        { name: '=CMD()', category: 'web', seconds: 0, allowed_count: 0, blocked_count: 2 },
+      ],
+    },
+    { ...child, display_name: '+Evil, "Child"' },
+  );
+  expect(csv.startsWith('\uFEFF')).toBe(true);
+  expect(escapeCsvCell('=1+1')).toBe("'=1+1");
+  expect(csv).toContain(`"'+Evil, ""Child"" (${report.date_label})"`);
+  expect(csv).toContain('Top_Domain,hcm.edu.vn,education,0,7,0');
+  expect(csv).toContain("Top_Domain,'=CMD(),web,0,0,2");
 });

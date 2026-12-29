@@ -50,5 +50,5 @@ $global:addresses += '192.0.2.53'
 if ((& ./scripts/detect_dns.ps1).upstream -ne '192.0.2.53') { throw 'fallback' }
 if ((& ./scripts/detect_dns.ps1 -DnsUpstream '2001:db8::53').upstream -ne '2001:db8::53') { throw 'override' }
 """
-    subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command',
+    subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command',
                     '& { ' + script + ' }'], check=True, timeout=30)

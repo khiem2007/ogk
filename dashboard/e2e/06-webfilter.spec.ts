@@ -18,10 +18,13 @@ test.describe('T11 — Web Filter, Protected Allowlist & SafeSearch', () => {
     authedPage: page,
   }) => {
     await page.getByRole('button', { name: 'Lọc web' }).click();
-    await expect(page.getByRole('heading', { name: /Bảng phân loại tên miền \(215 mục \/ 6 nhóm\)/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Bảng phân loại tên miền \(220 mục \/ 6 nhóm\)/i })).toBeVisible();
 
     await page.getByLabel('Tìm kiếm trong bảng phân loại').fill('khanacademy');
     await expect(page.getByRole('cell', { name: 'khanacademy.org', exact: true })).toBeVisible();
+
+    await page.getByLabel('Tìm kiếm trong bảng phân loại').fill('dns.google');
+    await expect(page.getByRole('cell', { name: 'dns.google', exact: true })).toBeVisible();
 
     await page.getByLabel('Tìm kiếm trong bảng phân loại').fill('');
     await page.getByLabel('Lọc theo nhóm').selectOption('education');

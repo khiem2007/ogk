@@ -20,9 +20,10 @@ DEFAULT_CLIENT_MAX_TTL = 5
 
 class DNSLifecycle:
     def __init__(self,config,state: Path,policy_source,notice=None,*,filtering_source=lambda: True,
-                 excluded_ips=(),connection_blocker=None):
+                 excluded_ips=(),connection_blocker=None,on_allow=None):
         self.config,self.state,self.policy_source=config,state,policy_source
         self.notice=notice
+        self.on_allow=on_allow
         self.filtering_source=filtering_source
         self.excluded_ips=tuple(excluded_ips)
         self.connection_blocker=connection_blocker or WindowsConnectionBlocker()
@@ -159,6 +160,7 @@ class DNSLifecycle:
             policy=self.policy,
             client_max_ttl=client_max_ttl,
             on_block=self._on_domain_blocked,
+            on_allow=self.on_allow,
         )
         self.proxy=proxy
         try:

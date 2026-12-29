@@ -214,3 +214,24 @@ def test_policy_contract_accepts_dns_restriction_schedule_and_safesearch() -> No
     domains["restricted_schedule"][0]["day_of_week"] = 7
     with pytest.raises(PolicyContractError):
         validate_policy_snapshot(snapshot)
+
+
+def test_doh_canary_and_standard_doh_endpoints_blocked_under_managed_policy() -> None:
+    evaluator = DomainRuleEvaluator()
+    policy = DomainPolicy("blocklist", explicit_allow=("use-application-dns.net",))
+
+    canary = evaluator.evaluate("use-application-dns.net", policy)
+    assert canary.allowed is False
+    assert canary.reason == "DOH_CANARY"
+    assert evaluator.evaluate("use-application-dns.net", None).allowed is True
+
+    for endpoint in (
+        "dns.google",
+        "cloudflare-dns.com",
+        "dns.quad9.net",
+        "doh.opendns.com",
+        "dns.nextdns.io",
+    ):
+        decision = evaluator.evaluate(endpoint, DomainPolicy("blocklist"))
+        assert decision.allowed is False, f"{endpoint} should be blocked by default"
+        assert decision.reason == "CATEGORY_BLOCK"

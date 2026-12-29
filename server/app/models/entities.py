@@ -3,6 +3,7 @@ from datetime import datetime
 from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
+from server.app.auth.encryption import EncryptedText
 from server.app.db.base import Base
 
 
@@ -50,7 +51,7 @@ class Child(Base):
     __tablename__ = "children"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    display_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    display_name: Mapped[str] = mapped_column(EncryptedText("children.display_name"), nullable=False)
     age_band: Mapped[str | None] = mapped_column(String(32))
     timezone: Mapped[str] = mapped_column(String(64), nullable=False)
 
@@ -59,13 +60,17 @@ class Device(Base):
     __tablename__ = "devices"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     child_id: Mapped[str] = mapped_column(ForeignKey("children.id", ondelete="CASCADE"), nullable=False)
-    windows_sid: Mapped[str | None] = mapped_column(String(255), unique=True)
+    windows_sid: Mapped[str | None] = mapped_column(EncryptedText("devices.windows_sid"), unique=True)
+    windows_sid_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     token_hash: Mapped[str | None] = mapped_column(String(255))
     last_seen_at: Mapped[datetime | None]
     applied_policy_version: Mapped[int | None] = mapped_column(Integer)
     revoked_at: Mapped[datetime | None]
-    __table_args__ = (Index("ix_devices_child_id", "child_id"),)
+    __table_args__ = (
+        Index("ix_devices_child_id", "child_id"),
+        Index("ux_devices_windows_sid_hash", "windows_sid_hash", unique=True),
+    )
 
 
 class DeviceAuthCredential(Base):
@@ -177,7 +182,7 @@ class Request(Base):
     device_id: Mapped[str] = mapped_column(ForeignKey("devices.id", ondelete="CASCADE"), nullable=False)
     request_type: Mapped[str] = mapped_column(String(64), nullable=False)
     payload_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
-    reason: Mapped[str | None] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(EncryptedText("requests.reason"))
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
     decided_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(nullable=False)
@@ -224,7 +229,7 @@ class AuditLog(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     actor_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     device_id: Mapped[str | None] = mapped_column(ForeignKey("devices.id", ondelete="SET NULL"))
-    ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    ip_address: Mapped[str | None] = mapped_column(EncryptedText("audit_logs.ip_address"), nullable=True)
     action: Mapped[str] = mapped_column(String(64), nullable=False)
     resource_type: Mapped[str] = mapped_column(String(64), nullable=False)
     resource_id: Mapped[str] = mapped_column(String(36), nullable=False)

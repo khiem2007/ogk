@@ -182,28 +182,53 @@ def _build_report(db: Session, device: Device, child: Child, start_date: datetim
     ).order_by(DeviceEvent.observed_at.desc()).all()
     blocks = db.query(DeviceEvent).filter(
         DeviceEvent.device_id == device.id,
-        DeviceEvent.event_type.in_(["app.blocked", "domain.blocked"]),
+        DeviceEvent.event_type.in_(["app.blocked", "domain.blocked", "blocked_app", "blocked_domain"]),
+        DeviceEvent.observed_at >= start_utc,
+        DeviceEvent.observed_at < end_utc,
+    ).all()
+    allowed_queries = db.query(DeviceEvent).filter(
+        DeviceEvent.device_id == device.id,
+        DeviceEvent.event_type == "domain_query",
         DeviceEvent.observed_at >= start_utc,
         DeviceEvent.observed_at < end_utc,
     ).all()
 
-    domain_counts: dict[str, int] = {}
+    domain_allowed_counts: dict[str, int] = {}
+    domain_blocked_counts: dict[str, int] = {}
     app_block_counts: dict[str, int] = {}
+    for query_event in allowed_queries:
+        try:
+            payload = json.loads(query_event.payload_json)
+        except json.JSONDecodeError:
+            payload = {}
+        key = str(payload.get("subject", payload.get("domain", ""))).strip()
+        if key:
+            domain_allowed_counts[key] = domain_allowed_counts.get(key, 0) + 1
+
     for block in blocks:
         try:
             payload = json.loads(block.payload_json)
         except json.JSONDecodeError:
             payload = {}
-        if block.event_type == "domain.blocked":
-            key = str(payload.get("domain", payload.get("rule_id", "redacted")))
-            domain_counts[key] = domain_counts.get(key, 0) + 1
+        if block.event_type in {"domain.blocked", "blocked_domain"}:
+            key = str(payload.get("subject", payload.get("domain", payload.get("rule_id", "redacted"))))
+            domain_blocked_counts[key] = domain_blocked_counts.get(key, 0) + 1
         else:
-            key = str(payload.get("app_id", payload.get("rule_id", "redacted")))
+            key = str(payload.get("subject", payload.get("app_id", payload.get("rule_id", "redacted"))))
             app_block_counts[key] = app_block_counts.get(key, 0) + 1
 
+    all_domain_keys = set(domain_allowed_counts) | set(domain_blocked_counts)
     top_domains = sorted(
-        ({"domain": name, "count": count} for name, count in domain_counts.items()),
-        key=lambda item: (-item["count"], item["domain"]),
+        (
+            {
+                "domain": name,
+                "count": domain_allowed_counts.get(name, 0) + domain_blocked_counts.get(name, 0),
+                "allowed_count": domain_allowed_counts.get(name, 0),
+                "blocked_count": domain_blocked_counts.get(name, 0),
+            }
+            for name in all_domain_keys
+        ),
+        key=lambda item: (-item["count"], -item["blocked_count"], item["domain"]),
     )[:10]
     top_apps_with_blocks = sorted(
         ({"app_id": name, "count": count} for name, count in app_block_counts.items()),
@@ -232,10 +257,11 @@ def _build_report(db: Session, device: Device, child: Child, start_date: datetim
         "category_breakdown": category_breakdown,
         "block_counts": {
             "total": len(blocks),
-            "app": sum(row.event_type == "app.blocked" for row in blocks),
-            "domain": sum(row.event_type == "domain.blocked" for row in blocks),
+            "app": sum(row.event_type in {"app.blocked", "blocked_app"} for row in blocks),
+            "domain": sum(row.event_type in {"domain.blocked", "blocked_domain"} for row in blocks),
             "top_apps": top_apps_with_blocks,
         },
+        "allowed_domain_queries": len(allowed_queries),
         "request_summary": request_summary,
         "missing_telemetry": missing,
         "telemetry_status": "missing" if missing else "measured",
@@ -315,6 +341,59 @@ def weekly_report(
     ]
     report.update({"week_start": week_start, "period": "weekly", "start_date": week_start, "end_date": (start + timedelta(days=6)).strftime("%Y-%m-%d")})
     return report
+
+
+@router.get("/reports/activity")
+def activity_events_report(
+    device_id: str = Query(...),
+    limit: int = Query(default=100, ge=1, le=500),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db_session),
+) -> dict:
+    """Trả danh sách sự kiện chuẩn hóa đúng 7 trường F3.1 (ts, device_id, child_id, type, subject, duration_sec, policy_id)."""
+    from contracts.telemetry import SPEC_ACTIVITY_EVENT_TYPES
+
+    if user.role not in {"parent", "admin", "child-view"}:
+        raise HTTPException(status_code=403, detail="ROLE_FORBIDDEN")
+    device_id = _uuid(device_id, "device_id")
+    device = db.get(Device, device_id)
+    if device is None:
+        raise HTTPException(status_code=404, detail="DEVICE_NOT_FOUND")
+    child = db.get(Child, device.child_id)
+    if child is None:
+        raise HTTPException(status_code=404, detail="CHILD_NOT_FOUND")
+    if user.role == "child-view":
+        if user.child_id != child.id:
+            raise HTTPException(status_code=404, detail="DEVICE_NOT_FOUND")
+    elif user.role == "parent" and child.owner_id != user.id:
+        raise HTTPException(status_code=404, detail="DEVICE_NOT_FOUND")
+
+    rows = (
+        db.query(DeviceEvent)
+        .filter(
+            DeviceEvent.device_id == device.id,
+            DeviceEvent.event_type.in_(sorted(SPEC_ACTIVITY_EVENT_TYPES)),
+        )
+        .order_by(DeviceEvent.observed_at.desc(), DeviceEvent.id.desc())
+        .limit(limit)
+        .all()
+    )
+    items = []
+    for row in rows:
+        try:
+            payload = json.loads(row.payload_json)
+        except json.JSONDecodeError:
+            payload = {}
+        items.append({
+            "ts": payload.get("ts") or _utc_iso(row.observed_at),
+            "device_id": device.id,
+            "child_id": child.id,
+            "type": row.event_type,
+            "subject": payload.get("subject", ""),
+            "duration_sec": int(payload.get("duration_sec", 0)),
+            "policy_id": payload.get("policy_id"),
+        })
+    return {"items": items}
 
 
 def _audit_cursor(row: AuditLog) -> str:

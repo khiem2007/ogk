@@ -9,8 +9,10 @@ from agent.core.engine import warning_level
 from agent.core.models import Decision, ReasonCode
 
 
+# F1.2 / F1.4: Daily/category quotas grant a 60-second save-your-work grace
+# period; outside-schedule transitions enforce immediately so session lock
+# completes within the <= 5 second requirement.
 _GRACE_REASONS = {
-    ReasonCode.OUTSIDE_SCHEDULE,
     ReasonCode.DAILY_QUOTA_EXCEEDED,
     ReasonCode.CATEGORY_QUOTA_EXCEEDED,
 }

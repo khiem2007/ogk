@@ -179,6 +179,7 @@ export interface TopUsageItem {
   name: string;
   category: string;
   seconds: number;
+  allowed_count?: number;
   blocked_count: number;
 }
 

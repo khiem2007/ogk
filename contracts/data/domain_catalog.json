@@ -1296,6 +1296,36 @@
       "category": "uncategorized",
       "defaultDecision6To11": "restrict",
       "sourceNote": "Miền chưa phân loại dùng để kiểm thử quy tắc mặc định"
+    },
+    {
+      "domain": "dns.google",
+      "category": "uncategorized",
+      "defaultDecision6To11": "block",
+      "sourceNote": "Điểm cuối DNS-over-HTTPS (DoH) Google — chặn mặc định để ngăn vượt bộ lọc DNS (F2.5)"
+    },
+    {
+      "domain": "cloudflare-dns.com",
+      "category": "uncategorized",
+      "defaultDecision6To11": "block",
+      "sourceNote": "Điểm cuối DNS-over-HTTPS (DoH) Cloudflare — chặn mặc định để ngăn vượt bộ lọc DNS (F2.5)"
+    },
+    {
+      "domain": "dns.quad9.net",
+      "category": "uncategorized",
+      "defaultDecision6To11": "block",
+      "sourceNote": "Điểm cuối DNS-over-HTTPS (DoH) Quad9 — chặn mặc định để ngăn vượt bộ lọc DNS (F2.5)"
+    },
+    {
+      "domain": "doh.opendns.com",
+      "category": "uncategorized",
+      "defaultDecision6To11": "block",
+      "sourceNote": "Điểm cuối DNS-over-HTTPS (DoH) OpenDNS — chặn mặc định để ngăn vượt bộ lọc DNS (F2.5)"
+    },
+    {
+      "domain": "dns.nextdns.io",
+      "category": "uncategorized",
+      "defaultDecision6To11": "block",
+      "sourceNote": "Điểm cuối DNS-over-HTTPS (DoH) NextDNS — chặn mặc định để ngăn vượt bộ lọc DNS (F2.5)"
     }
   ]
 }

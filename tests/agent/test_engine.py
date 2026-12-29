@@ -37,3 +37,18 @@ def test_app_exception_does_not_bypass_quota():
     p = policy(app_rules=(AppRule("block", "game", "game.exe"),), grants=(grant,))
     assert evaluate(p, now=NOW, daily_used_seconds=180, app_id="game").reason_code is ReasonCode.DAILY_QUOTA_EXCEEDED
     assert evaluate(p, now=NOW, daily_used_seconds=0, app_id="game").reason_code is ReasonCode.ALLOWED_BY_GRANT
+
+
+def test_signed_weekend_quota_uses_local_midnight_and_keeps_zero():
+    from agent.core.policy_adapter import core_policy
+
+    quotas = {"total_daily_seconds": 180}
+    snapshot = {"policy_version": 1, "policy": {"timezone": "Asia/Ho_Chi_Minh", "quotas": quotas}}
+    saturday = datetime(2026, 11, 6, 17, tzinfo=timezone.utc)
+    assert evaluate(core_policy(snapshot), now=saturday, daily_used_seconds=0).remaining_seconds == 180
+    quotas["weekend_daily_seconds"] = 0
+    model = core_policy(snapshot)
+    assert evaluate(model, now=saturday-timedelta(seconds=1), daily_used_seconds=0).allowed
+    assert not evaluate(model, now=saturday, daily_used_seconds=0).allowed
+    assert not evaluate(model, now=saturday+timedelta(days=1), daily_used_seconds=0).allowed
+    assert evaluate(model, now=saturday+timedelta(days=2), daily_used_seconds=0).allowed

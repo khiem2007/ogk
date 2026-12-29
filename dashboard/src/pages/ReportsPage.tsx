@@ -6,6 +6,7 @@ import type {
   DeviceInfo,
   ReportSummary,
 } from '../types/ogk';
+import { buildReportCsv, triggerCsvDownload } from '../utils/reportExport';
 import { formatDuration, formatTimeShort } from '../utils/validation';
 
 interface ReportsPageProps {
@@ -53,7 +54,7 @@ export function ReportsPage({
                 : `Tổng hợp từ interval đã chống trùng (retention 90 ngày). Thời gian ứng dụng là tập con thời gian máy, không cộng đôi.`}
             </p>
           </div>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <button
               type="button"
               className={`btn btn-sm ${period === 'daily' ? 'btn-primary' : ''}`}
@@ -68,6 +69,19 @@ export function ReportsPage({
             >
               Theo tuần
             </button>
+            {report && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  const csv = buildReportCsv(report, child);
+                  const safeName = child.display_name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'child';
+                  triggerCsvDownload(`ogk-report-${safeName}-${period}.csv`, csv);
+                }}
+              >
+                Xuất CSV
+              </button>
+            )}
           </div>
         </div>
       </section>
@@ -141,7 +155,7 @@ export function ReportsPage({
                     <tr>
                       <th>Tên miền</th>
                       <th>Nhóm</th>
-                      <th>Thời lượng/Ước lượng</th>
+                      <th>Truy vấn cho phép</th>
                       <th>Bị chặn</th>
                     </tr>
                   </thead>
@@ -152,7 +166,7 @@ export function ReportsPage({
                           <code>{item.name}</code>
                         </td>
                         <td>{item.category}</td>
-                        <td>{item.seconds > 0 ? formatDuration(item.seconds) : '—'}</td>
+                        <td>{item.allowed_count ?? (item.seconds > 0 ? formatDuration(item.seconds) : 0)}</td>
                         <td>{item.blocked_count}</td>
                       </tr>
                     ))}
