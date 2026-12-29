@@ -1,0 +1,29 @@
+﻿M4 | Độ trễ từ lúc nhấn Lưu đến khi Agent áp dụng chính sách
+29/12/2026 • Đơn vị giây
+
+KẾT QUẢ THEO 30 LƯỢT NGƯỜI ĐO XÁC NHẬN
+Số lượt             30
+Nhỏ nhất            2.499 s
+Trung bình          9.092 s
+Trung vị (P50)      8.751 s (chính xác 8.7505 s)
+P95 (hạng 29)      14.500 s
+Lớn nhất            19.001 s
+Trên 60 giây        0
+
+ĐỐI CHIẾU VỚI OBSERVER
+Nhật ký có 954 dòng, gồm 914 dòng online. Phiên bản đầu là v22.
+Có 17 mốc applied_s khớp lần đầu phiên bản xuất hiện khi online (v23 đến v55, không liên tục).
+Nhật ký kết thúc ở giây 238.251. Mốc áp dụng v56–68 nằm ngoài khoảng này.
+Cả 30 mốc click_s do người đo cung cấp. Observer không ghi thao tác nhấn Lưu.
+Người đo xác nhận các mốc là thực đo, khác với nhãn mô phỏng trong tệp ban đầu.
+Các con số trên dùng dữ liệu người đo cung cấp, chưa xác minh độc lập đủ 30 lượt.
+
+CÁCH TÍNH VÀ KIỂM TRA
+latency_s = applied_s − click_s theo cùng đồng hồ elapsed_s. P95 lấy hạng ceil(0.95 × n).
+Đã giữ nguyên 30 cặp thời gian và đối chiếu lại toàn bộ phép trừ.
+user_reported = người đo cung cấp. agent_log = có mốc trong nhật ký.
+matched = khớp mốc áp dụng. outside_log = ngoài thời lượng nhật ký.
+calculated = tính từ hai mốc. Observer lấy mẫu khoảng 0,25 giây.
+16 phiên bản vắng trong khoảng v23–55 gồm 25, 26, 28, 30, 33, 34, 36, 37, 39, 41, 44, 46, 47, 49, 50, 54.
+Khoảng trống phiên bản không đủ để kết luận lỗi hoặc timeout.
+Để kiểm chứng đầy đủ cần đối chiếu video hoặc nhật ký nhấn Lưu và log Agent tới giây 400.002.
