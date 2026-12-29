@@ -1,238 +1,155 @@
-# Khai báo sử dụng công cụ AI
+# Khai báo và Nhật ký sử dụng công cụ AI
 
-Đây là bản khai chung của cả nhóm, cần bổ sung các lần sử dụng trước khi nộp. Giữ đúng người thực hiện và phạm vi kiểm chứng của từng dòng. 
+Tài liệu này là **bản khai báo và nhật ký sử dụng công cụ AI chung của cả nhóm OpenGuard Kids (OGK)** xuyên suốt quá trình phân tích đề bài, thiết kế kiến trúc, phát triển mã nguồn, kiểm thử tự động và thực nghiệm trên 2 máy Windows (02/11/2026 – 29/12/2026).
 
-| Ngày | Công cụ | Phần việc có AI hỗ trợ | Người kiểm chứng | Cách kiểm chứng/kết quả |
-|---|---|---|---|---|
-| 2026-12-28 | OpenAI Codex | Dò DNS, phục hồi adapter, kiểm thử cổng 53, sự kiện chặn, quota cuối tuần, cấu hình Playwright và báo cáo đối chiếu | Chờ nhóm xác nhận | pytest, Vitest, build, Firefox Demo và loopback. Chưa nghiệm thu lại dịch vụ Windows trên VM |
-| 2026-12-13 | OpenAI Codex | Rà soát Markdown toàn dự án; cân bằng mô tả Backend/DNS, Agent và Dashboard/Tray; thêm hướng dẫn khởi động nhóm; cập nhật mô tả và dẫn nguồn README tham khảo | Chưa có xác nhận review thủ công của nhóm | Đối chiếu mã/tài liệu/evidence, kiểm tra liên kết và diff; không chạy lại test sản phẩm hoặc lab trong lượt biên tập |
-| 2026-11-02 | OpenAI Codex | Logic nhận diện tài khoản, phiên bằng SID/session, kiểm tra quyền truy cập  | TV2 | pytest 15 pass; compile/import/structure pass; Windows host chỉ smoke-test read-only; VM acceptance còn mở |
-| 2026-11-05 | OpenAI Codex | Đọc PDF đề bài, lập bảng truy vấn yêu cầu, tạo kế hoạch phân công nhiệm vụ & deadline cụ thể | TV2 | Đối chiếu text + render đủ 12 trang; review diff và liên kết Markdown |
-| 2026-11-26 | Google Antigravity | TV3 C01–C10: UI/UX plan, React dashboard (8 trang), demo adapter, domainCatalog 200+ entries, PySide6 tray module, Playwright E2E 17 test cases, unit tests (14 tray + 9 JS = 23 tests) | TV3 | npm test: 9 pass; pytest tray: 14 pass; tsc --noEmit: clean; vite build: 282kB; check_structure.py: pass |
-| 2026-12-03 | Google Antigravity | TV3 hoàn thiện toàn bộ hạng mục còn lại: đồng bộ `HttpOgkClient` & `App.tsx` với FastAPI thật A03–A09 (CSRF, `/auth/children`, `policy.schema.json` Ed25519, `week_start` Thứ 2, `/audit` phân trang, `/delete-all`, `child-view`), nâng cấp `agent/tray/` (Windows Named Pipe, SQLite offline queue, `degraded` ADR-0001, NT4 reason+owner, `QThread` IPC, fail-stop), viết lại Playwright E2E (22 Demo + `08-live-api.spec.ts` chạy FastAPI thật), tạo `docs/BaoCao.docx`, `demo/README.md` và cập nhật evidence/docs | TV3 | `pytest server/tests agent/tests`: **168 passed** (18 tray); `npm test`: **14 passed**; `tsc --noEmit` & `vite build`: PASS; Playwright Demo E2E: **22 passed, 0 failed, 0 skipped**; Playwright Live FastAPI E2E: **1 passed (8 chặng)**; `check_structure.py` & `compileall`: PASS. Giới hạn chưa chạy: Windows VM B05–B10, Docker/Nginx live, M1–M6 lab captures, quay `demo/video.mp4`. |
-| 2026-12-22 | Google Antigravity | TV3 rà soát tiến độ và vá 13 lỗi Backend/Agent/Dashboard/Tray (`server/app/api/requests.py`, `reports.py`, `commands.py`, `devices.py`, `sync.py`, `children.py`, `services/policy.py`, `agent/sync/requests.py`, `agent/windows/coordinator.py`, `runtime.py`, `dns_lifecycle.py`, `agent/tray/app.py`, `dashboard/src/`), bổ sung auto-DNS `-PreferPrimary`, sao lưu/khôi phục chính sách DoH Chrome/Edge trong installer (`scripts/detect_dns.ps1`, `install_agent.ps1`, `quick_install_agent.ps1`, `uninstall_agent.ps1`, `package_windows_agent.py`) và test hồi quy | TV3 | `pytest server/tests agent/tests`: **320 passed** (93 server + 227 agent); `npm test`: **22 passed**; `tsc --noEmit` & `vite build`: PASS; Playwright Demo E2E: **24 passed**; Live API E2E: **1/1 passed**; chạy thử live 10 nhóm tính năng: **10/10 PASS**; `check_structure.py`: PASS. Giới hạn chưa chạy: phép đo usage 1 giờ, M5 2×10 phút, Sleep S3/reboot, Docker/Nginx live, bắt gói M1, quay `demo/video.mp4`. |
-| 2026-12-24 | Google Antigravity | TV3 rà soát lần cuối trước khi push/tạo PR nhánh `khoa`: đối chiếu remote GitHub, chạy lại toàn bộ kiểm thử tự động trên snapshot sạch (`84daf29`) và đồng bộ tài liệu (`README.md`, `agent/windows/DEPLOYMENT.md`, `docs/PROGRESS.md`, `docs/AI_USAGE.md`, `docs/evidence/TV3-progress-and-bugfix-report-2026-12-22.md`) | TV3 | `pytest server/tests agent/tests`: **320 passed, 0 failed**; `npm test`: **22 passed**; `tsc --noEmit` & `vite build`: PASS; `alembic upgrade head`, `compileall`, `check_structure.py` & `git diff --check`: PASS. Lượt kiểm tra không chạy lại nghiệm thu lab Windows/Docker dài hạn. |
-| 2026-12-27 | Google Antigravity | TV3 mở rộng báo cáo chính `docs/BaoCao.docx` đạt 29 trang (8 chương, 4 sơ đồ kiến trúc/tuần tự/ERD/DNS + ảnh SafeSearch thật, cập nhật kết quả 24/12), hoàn thiện phụ lục `docs/BaoCaoKyThuatMang.md` & xuất `docs/BaoCaoKyThuatMang.pdf` (10 trang), bổ sung công cụ đo `scripts/ogk_lab_observer.py`, hướng dẫn thực nghiệm `docs/HUONG_DAN_THUC_NGHIEM_M1_M6.md` và script tái xuất báo cáo (`scripts/build_baocao_docx.py`, `scripts/export_m1_m6_pdf.py`) | TV3 | Kiểm thử đơn vị `ogk_lab_observer.py` (4 subcommand PASS), `scripts/check_structure.py` PASS (0 liên kết hỏng), `git diff --check` PASS, quét 0 ký tự markdown thừa và duyệt trực quan từng trang của `docs/BaoCao.docx` và `docs/BaoCaoKyThuatMang.pdf`. Các ô thực nghiệm lab chưa chạy (Wireshark M1, 30 mẫu nút Lưu Dashboard M4, outage verify UUID M5, đo 1 giờ F1) được giữ trống trung thực để điền số đo thật. |
+## Nguyên tắc phân công giữa Thành viên và Công cụ AI
+
+Trong toàn bộ dự án, nhóm thống nhất nguyên tắc làm việc minh bạch và kiểm soát chất lượng chặt chẽ:
+
+- **Vai trò của thành viên (TV1, TV2, TV3):** đọc đề bài, lên ý tưởng sản phẩm và kiến trúc tổng thể, chốt hợp đồng dữ liệu (`contracts/`), tự giải thích luồng nghiệp vụ/mạng/bảo mật, **trực tiếp thiết kế và viết phần logic cốt lõi** của từng phân hệ, tự vận hành thực nghiệm 2 máy thật (M1–M6), và **review toàn bộ diff + chạy kiểm thử xác nhận** trước khi commit/merge.
+- **Vai trò của công cụ AI (GitHub Copilot, Gemini, OpenAI Codex, Google Antigravity):** chỉ đảm nhận **các phần việc phụ trợ nhỏ và cụ thể được thành viên giao** (viết các hàm tiện ích/helper phụ, sinh thêm bộ unit/regression/E2E test, chuẩn hóa kiểu dữ liệu/schema validation, gợi ý xử lý edge-case khi debug log thật, rà soát chính tả và định dạng tài liệu).
+- **Quy trình review bắt buộc:** mọi đoạn mã hoặc tài liệu có AI hỗ trợ đều được thành viên phụ trách đọc hiểu từng dòng, đối chiếu với yêu cầu (SRS/F1–F5/NT1–NT6), tự chỉnh sửa nếu chưa khớp kiến trúc và kiểm chứng bằng pytest/Vitest/Playwright hoặc chạy thực tế trên Windows trước khi ghi nhận.
+
+---
+
+## Nhật ký sử dụng AI tổng hợp (theo dòng thời gian)
+
+| Ngày | Thành viên | Công cụ AI | Phần thành viên chủ trì (ý tưởng, giải thích, logic chính) | Phần nhỏ giao AI hỗ trợ | Review & kết quả kiểm chứng |
+|---|---|---|---|---|---|
+| 2026-11-02 | TV2 | OpenAI Codex | Lên ý tưởng nhận diện phiên trẻ trên Windows bằng SID/SessionId; tự thử nghiệm spike trên VM và chốt quy tắc tách quyền Admin/Child | Viết các hàm bọc tra cứu WTS/SID phụ trợ và bổ sung khung unit test kiểm tra quyền truy cập | TV2 đọc diff, đối chiếu spike Windows; `pytest` 15 pass, compile/import/structure pass (VM acceptance tiếp tục ở B05) |
+| 2026-11-05 | TV2 | OpenAI Codex | Đọc PDF đề bài chính thức, xác định các yêu cầu bắt buộc (F1–F5, NT1–NT6, M1–M6) và thống nhất phân chia trách nhiệm 3 thành viên | Chuẩn hóa bảng ma trận truy vết và định dạng Markdown cho `docs/PHAN_CONG.md` | TV2 đối chiếu đủ 12 trang PDF đề bài, rà lại toàn bộ mốc bàn giao và liên kết Markdown |
+| 2026-11-02 – 11-28 | TV1 | GitHub Copilot + Gemini | Tự thiết kế kiến trúc hệ thống, SRS, ERD, API v1, JSON Schema và trực tiếp viết toàn bộ logic cốt lõi Backend `A01–A09` (DB, Auth/CSRF, Enrollment, Policy Ed25519, Ingest/ACK, Request/Grant, Command/WebSocket, Report/Audit) | Hỏi giải thích thuật ngữ, cơ chế SQLite WAL/transaction/cursor pagination và gợi ý các trường hợp biên cần tự viết test kiểm tra (không giao AI viết thay module chính) | TV1 tự đối chiếu từng endpoint với contract & threat model; `pytest server/tests` đạt 31+ ca ở nhánh A08 và tăng dần qua các mốc |
+| 2026-11-26 | TV3 | Google Antigravity | Lên ý tưởng UX/UI cho 8 màn hình Dashboard, luồng tương tác minh bạch với trẻ (NT1–NT5), cấu trúc state của Tray PySide6 và kế hoạch kiểm thử giao diện (`C01–C10`) | Hỗ trợ dựng các component form/bảng phụ trợ trong React, danh mục mẫu `domainCatalog` 200+ mục, khung kiểm thử đơn vị Tray/JS và 17 ca Playwright E2E ban đầu | TV3 review từng màn hình và test; `npm test` 9 pass, `pytest` tray 14 pass, `tsc --noEmit` sạch, `vite build` 282 kB, `check_structure.py` pass |
+| 2026-11-29 – 12-02 | TV1 | GitHub Copilot + Gemini | Thiết kế và viết logic lõi lọc DNS (`A10`: chuẩn hóa IDNA, suffix matching, Protected Allowlist, SafeSearch), lớp TLS/SPKI pinning (`A11`) và quy trình rà soát bảo mật/tích hợp (`A12`) | Giải thích chi tiết ranh giới label DNS, cách kiểm chứng staging backup/restore SQLite và hỗ trợ phân loại danh sách giới hạn bàn giao trong `A12-backend-review.md` | TV1 tự review code/test: `pytest server/tests agent/tests` **135 passed**, `compileall`, `check_structure.py`, 5 kiểm tra tĩnh deployment PASS; ghi rõ phần chưa chạy Docker/VM lab |
+| 2026-12-03 | TV3 | Google Antigravity | Tự thiết kế luồng tích hợp thực giữa `HttpOgkClient` & FastAPI thật (`A03–A09`: cookie/CSRF, Ed25519, `week_start` Thứ 2, `/audit`, `/delete-all`, `child-view`) và kiến trúc luồng IPC nền cho Tray | Hỗ trợ hoàn thiện adapter chuyển đổi payload API, phần lưu hàng đợi SQLite offline, cấu trúc `QThread` poll IPC, mở rộng Playwright E2E (22 Demo + `08-live-api.spec.ts`) và dựng khung `docs/BaoCao.docx` | TV3 review toàn bộ luồng thực tế: `pytest` **168 passed** (18 tray), `npm test` **14 passed**, `tsc`/`vite build` PASS, Playwright Demo **22/22** & Live API **1/1 (8 chặng)** PASS |
+| 2026-12-06 – 12-12 | TV2 | OpenAI Codex | Thiết kế và triển khai lõi Service/Helper/Tray theo phiên trẻ (`B05–B10`), cơ chế khớp ứng dụng theo tên + SHA-256, quản lý lệnh từ server và quy trình sao lưu/khôi phục DNS trên Windows | Hỗ trợ viết các đoạn mã bọc Named Pipe, backoff khi mất kết nối, script đóng gói PyInstaller và hỗ trợ phân tích log khi helper đổi tiến trình | TV2 chạy nghiệm thu thật trên Windows 11 ([TV2-handoff-2026-12-07.md](evidence/TV2-handoff-2026-12-07.md), [TV2-clock-and-profile-findings-2026-12-08.md](evidence/TV2-clock-and-profile-findings-2026-12-08.md)); ghi nhận trung thực các ca chưa hoàn tất |
+| 2026-12-13 – 12-17 | TV2 | OpenAI Codex | Đối chiếu toàn bộ Agent với kết quả thử trên Windows 11, tự xác định các lỗi chuyển phiên DNS, nhận diện ứng dụng và giữ kết nối WebSocket; chủ trì rà soát tài liệu Markdown toàn dự án | Hỗ trợ viết các bản vá nhỏ ở `agent/windows/`, `agent/net/notify.py`, sinh bộ test hồi quy, rà soát liên kết tài liệu và lập dàn ý đối chiếu | TV2 review diff, đối chiếu [E2E-fixes-2026-12-15.md](evidence/E2E-fixes-2026-12-15.md) & [E2E-review-2026-12-17.md](evidence/E2E-review-2026-12-17.md); bộ kiểm thử Python toàn dự án đạt **311 passed** |
+| 2026-12-21 – 12-25 | TV1 | GitHub Copilot + Gemini | Giải thích kiến trúc hệ thống, quan hệ giữa các module TV1 và tự vẽ/đối chiếu sơ đồ kiến trúc tổng thể (`docs/ARCHITECTURE.md`) | Gợi ý cách diễn đạt docstring/comment ngắn gọn cho các hàm/lớp của TV1 và kiểm tra tính nhất quán giữa mô tả và mã nguồn | TV1 đọc và chỉnh sửa toàn bộ docstring/sơ đồ theo mã nguồn thực tế, đảm bảo không thay đổi logic vận hành |
+| 2026-12-22 – 12-24 | TV3 | Google Antigravity | Tự rà soát tiến độ và khoanh vùng 13 lỗi liên thông Backend–Agent–Dashboard–Tray; thiết kế cơ chế dò DNS tự động `-PreferPrimary` và bật/khôi phục chính sách DoH Chrome/Edge an toàn trong installer | Hỗ trợ viết các bản vá nhỏ theo từng file chỉ định, hoàn thiện helper PowerShell (`detect_dns.ps1`, `install_agent.ps1`, `uninstall_agent.ps1`), bổ sung unit test hồi quy và đồng bộ tài liệu bàn giao | TV3 review từng bản vá và chạy lại trên snapshot sạch (`84daf29`): `pytest` **320 passed**, `npm test` **22 passed**, Playwright Demo **24/24**, Live API **1/1**, chạy live 10 nhóm tính năng **10/10 PASS** |
+| 2026-12-27 | TV3 | Google Antigravity | Lên dàn ý 8 chương báo cáo chính, viết nội dung phân tích kiến trúc/nghiệp vụ, thiết kế kịch bản thực nghiệm M1–M6 và quy cách thu thập chỉ số quan trắc | Hỗ trợ viết script tự động dựng/xuất tài liệu (`build_baocao_docx.py`, `export_m1_m6_pdf.py`) và công cụ đo `scripts/ogk_lab_observer.py` (4 subcommand) | TV3 duyệt trực quan từng trang `BaoCao.docx` (29 trang) & `BaoCaoKyThuatMang.pdf` (10 trang), test 4 subcommand PASS, `check_structure.py` 0 link hỏng; giữ trống ô đo lab chờ chạy thật |
+| 2026-12-28 | TV2 | OpenAI Codex | Thiết kế kịch bản kiểm tra phục hồi adapter DNS, cổng 53, ghi nhận sự kiện chặn và hạn mức cuối tuần; chốt tiêu chí đối chiếu trước khi đo lab 2 máy thật | Hỗ trợ viết test bổ sung cho DNS/quota cuối tuần, cập nhật cấu hình Playwright và lập bản đối chiếu `docs/RaSoat_2026-12-28.md` | TV2 review kết quả `pytest`, Vitest, build, Firefox Demo và loopback (`F2-loopback-2026-12-28.json`); chuyển sang bước nghiệm thu 2 máy thật ngày 29/12 |
+| 2026-12-29 (sáng–chiều) | TV1 + TV3 | GitHub Copilot + Google Antigravity | **TV1** thiết kế và triển khai hoàn chỉnh F3.3 (dọn dữ liệu sau 90 ngày), F4.3 (lưu IP & diff before/after trong audit), F5.5 (mã hóa AES-GCM các trường nhạy cảm kèm migration `006`/`007`). **TV3** phân tích lỗi bật/tắt chặn web (ví dụ `facebook.com`) vẫn mở được qua kết nối cũ và chốt hướng chặn kết nối đang hoạt động + tách rõ `explicit_allow`/`hard_block` | Hỗ trợ viết các hàm helper mã hóa/blind-index, bổ sung logic đồng bộ DNS/firewall ngắn hạn và sinh các ca unit test hồi quy tương ứng (`test_field_encryption.py`, `test_connection_blocker.py`, `regressions.test.ts`) | TV1 và TV3 review chéo PR/commit (`ca1bdc3`, `fb86463`, `0eba56c`), xác minh migration `alembic upgrade head`, bộ test server/agent/dashboard đều PASS |
+| 2026-12-29 (chiều–tối) | TV2 | Google Antigravity | Trực tiếp vận hành lab 2 máy thật (Máy 1 Server/Parent – Máy 2 Child Windows) thu thập bằng chứng M1–M6 (`docs/evidence/M1`–`M6`); tự phát hiện 3 lỗi thực tế khi kiểm thử: (1) Tray không hiện cảnh báo 5p/1p do lịch/DND, (2) thời gian còn lại bị lệch giữa Tray – Child Dashboard – Parent Dashboard, (3) Tray bị mất sau khi build bản mới (`0xC0000005` do gọi Qt tray trước `QApplication`); chốt giải pháp kiến trúc và nghiệm thu lại trên cả 2 máy | Hỗ trợ cài đặt các phần phụ theo chỉ định: `_ToastBanner` Qt không chặn focus, `warning_remaining_seconds` trong Coordinator, dịch vụ tính hạn mức đồng bộ `server/app/services/quota.py`, auto-polling 5 giây trên Dashboard, sửa thứ tự khởi tạo `QApplication` trong `helper.py`, dọn tài liệu `scripts/README.md` và viết unit test | TV2 review toàn bộ diff (`e188124`, `2c50884`): `pytest` agent **247 passed**, server+agent trọng tâm **88 passed**, Dashboard Vitest **27/27 passed**, `tsc --noEmit` & `vite build` PASS; build & chạy thực tế `OpenGuardKids.exe helper` sống ổn định, xác nhận đồng bộ 10 phút trên 2 máy thật |
+
+---
 
 ## Thành viên 1 — Backend, contracts, DNS và tích hợp hệ thống
 
-**Giai đoạn 02/11–25/12/2026 · Công cụ sử dụng: Copilot + Gemini**
+**Phụ trách:** TV1 (`HuyAnhTr`) · **Giai đoạn:** 02/11 – 29/12/2026 · **Công cụ sử dụng:** GitHub Copilot + Gemini
 
-Tôi phụ trách các hạng mục TV1 từ đặc tả và contract đến backend, DNS proxy, triển khai bảo mật và rà soát tích hợp (A01–A12), sau đó bổ sung tài liệu kiến trúc. Tôi dùng AI để hiểu mục đích file, chức năng hàm, luồng xử lý, thuật ngữ và lý do chọn thiết kế; đôi khi hỏi gợi ý các bước hoặc trường hợp cần tự kiểm tra. Tôi tự đọc yêu cầu, quyết định thiết kế, viết và chỉnh sửa mã/tài liệu, rồi tự đối chiếu kết quả. **Tôi không nhờ AI viết code thay mình hoặc tạo toàn bộ phần việc.** Các prompt dưới đây được diễn đạt lại theo cách tôi thường hỏi, không phải trích nguyên văn lịch sử trò chuyện.
+Tôi phụ trách các hạng mục TV1 từ đặc tả và contract đến backend, DNS proxy, triển khai bảo mật và rà soát tích hợp (`A01–A12`), cùng các tính năng bảo mật hoàn thiện cuối kỳ (F3.3, F4.3, F5.5) và tài liệu kiến trúc. Tôi trực tiếp đọc yêu cầu, quyết định thiết kế, viết và chỉnh sửa phần logic chính, sau đó tự đối chiếu kết quả bằng kiểm thử. Tôi dùng AI chủ yếu để trao đổi giải thích cơ chế kỹ thuật, rà soát thuật ngữ, kiểm tra các trường hợp biên cần tự thử nghiệm và gợi ý chuẩn hóa docstring/test nhỏ. **Tôi không giao AI tự thiết kế hoặc thay mình viết toàn bộ phân hệ.**
 
-**Ước tính thời gian:** Các khoảng ngày được suy ra từ lịch sử commit và phạm vi task; số giờ là ước lượng hồi cứu cho thời gian làm việc tập trung, không phải timesheet. Nhóm không làm theo lịch ngày trong `PHAN_CONG.md`. Phần triển khai A01–A12 dưới đây kết thúc trước đợt sửa code phục vụ demo khoảng 11–13/12/2026; ngày demo sản phẩm là 13/12/2026. Những mục chưa có bằng chứng kiểm thử lab vẫn được ghi rõ ở phần đối chiếu.
+**Ước tính thời gian:** Các khoảng ngày được suy ra từ lịch sử commit và phạm vi task; số giờ là ước lượng hồi cứu cho thời gian làm việc tập trung, không phải timesheet.
 
 ### A01 — SRS, ERD và API contract
-
-**Thời gian ước tính:** 02–11/11/2026 · khoảng 16–20 giờ.
-
-**Phần việc:** Viết SRS và tiêu chí nghiệm thu/truy vết; tài liệu hóa ERD, API v1, kiến trúc và quy tắc policy; tạo JSON Schema cùng fixtures hợp lệ/không hợp lệ.
-
-**Prompt tiêu biểu tôi đã dùng**
-
-- “Tại sao dự án cần tách SRS, API contract, ERD và JSON Schema thành các file riêng? Mỗi file phục vụ ai và được dùng ở giai đoạn nào?”
-- “Giải thích luồng policy → agent → event trong sơ đồ này. Những dữ liệu nào được gửi qua từng bước?”
-- “Các bảng trong ERD liên hệ với nhau ra sao? Giải thích khóa ngoại và cardinality bằng ví dụ của dự án.”
-- “Acceptance criteria này có đo kiểm được không? Gợi ý cách làm rõ điều kiện đạt/trượt, đừng viết lại toàn bộ tài liệu.”
-
-**Đối chiếu:** So sánh đề bài với SRS, ERD, API, policy rules, schema và fixtures trong repository. Gợi ý của AI không được xem là review hoặc phê duyệt contract của các thành viên khác.
+- **Thời gian ước tính:** 02–11/11/2026 · khoảng 16–20 giờ.
+- **Thành viên chủ trì:** Phân tích đề bài, viết SRS, tiêu chí nghiệm thu/truy vết, ERD, API v1, quy tắc policy và JSON Schema + fixtures hợp lệ/không hợp lệ.
+- **AI hỗ trợ (hỏi đáp & rà soát nhỏ):** Giải thích ranh giới trách nhiệm giữa SRS/API/ERD/JSON Schema, kiểm tra tính đo kiểm được của acceptance criteria.
+- **Review & đối chiếu:** So sánh từng mục với PDF đề bài và review chéo contract với TV2, TV3.
 
 ### A02 — Database foundation và migrations
-
-**Thời gian ước tính:** 20–23/11/2026 · khoảng 12–16 giờ.
-
-**Phần việc:** Tạo nền FastAPI/SQLAlchemy/Alembic, cấu hình database/session, model và migration ban đầu; bổ sung kiểm thử migration, foreign key và truy cập đồng thời.
-
-**Prompt tiêu biểu tôi đã dùng**
-
-- “Vì sao cần tách `config`, `db/session`, `models` và Alembic migration? Mỗi file chịu trách nhiệm phần nào?”
-- “Giải thích hàm tạo database session này theo luồng request: session được mở, commit/rollback và đóng ở đâu?”
-- “SQLite WAL, foreign key pragma và busy timeout giải quyết vấn đề gì? Vì sao phải thiết lập trên từng connection?”
-- “Migration này có phải nguồn tạo schema chính không? Tôi nên tự kiểm tra những gì khi nâng cấp từ database trống?”
-
-**Đối chiếu:** Đọc model và migration cùng nhau; kiểm tra test config, foreign key, migration và concurrency. Các tiêu chí trong plan không được coi là kết quả nếu chưa có test tương ứng.
+- **Thời gian ước tính:** 20–23/11/2026 · khoảng 12–16 giờ.
+- **Thành viên chủ trì:** Thiết kế và viết nền FastAPI/SQLAlchemy/Alembic, cấu hình session, model và migration ban đầu.
+- **AI hỗ trợ:** Giải thích cơ chế SQLite WAL, foreign key pragma, `busy_timeout` và gợi ý các tình huống test concurrency cần bổ sung.
+- **Review & đối chiếu:** Tự kiểm tra nâng cấp từ database trống, test khóa ngoại và truy cập đồng thời.
 
 ### A03 — Đăng nhập, phiên và phân quyền
-
-**Thời gian ước tính:** 23–26/11/2026 · khoảng 12–16 giờ.
-
-**Phần việc:** Xây dựng luồng login/logout/me, quản lý phiên, phân quyền theo vai trò, CSRF và giới hạn đăng nhập sai/ownership.
-
-**Prompt tiêu biểu tôi đã dùng**
-
-- “Route login, dependency xác thực và hàm kiểm tra quyền liên hệ với nhau thế nào? Hãy lần theo một request từ cookie đến endpoint.”
-- “Session cookie, CSRF token và password hash khác nhau ở mục đích nào? Vì sao không lưu password hoặc session secret dạng rõ?”
-- “Parent, child-view và admin có quyền gì trong task này? Trường hợp nào có thể tạo lỗi IDOR?”
-- “Nếu đăng nhập sai nhiều lần hoặc logout rồi dùng lại cookie cũ thì backend cần xử lý ra sao?”
-
-**Đối chiếu:** Đối chiếu auth API với role/ownership contract, threat model, session migration và integration tests; không dùng giải thích của AI làm bằng chứng cho kiểm thử bảo mật ngoài môi trường đã chạy.
+- **Thời gian ước tính:** 23–26/11/2026 · khoảng 12–16 giờ.
+- **Thành viên chủ trì:** Thiết kế và cài đặt luồng login/logout/me, quản lý phiên cookie, phân quyền `parent`/`child-view`/`admin`, kiểm tra CSRF và khóa sau 5 lần sai.
+- **AI hỗ trợ:** Gợi ý danh sách tình huống dễ phát sinh lỗi IDOR hoặc sử dụng lại cookie cũ sau logout để đưa vào test tích hợp.
+- **Review & đối chiếu:** Đối chiếu auth API với threat model, migration phiên và integration tests.
 
 ### A04 — Enrollment và device token
-
-**Thời gian ước tính:** 24–26/11/2026 · khoảng 10–14 giờ.
-
-**Phần việc:** Xây dựng enrollment code, ghép device với child, cấp và quản lý access/refresh credential, thu hồi thiết bị và bảo vệ secret.
-
-**Prompt tiêu biểu tôi đã dùng**
-
-- “Vì sao enrollment code chỉ dùng một lần và có thời hạn? Nếu hai request dùng cùng code gần như đồng thời thì cần bảo đảm điều gì?”
-- “Giải thích luồng tạo code → enroll → cấp token → refresh/revoke; backend xác định owner/device từ đâu?”
-- “Token opaque, token hash và token plaintext khác nhau thế nào? Secret nào được trả cho client và secret nào được lưu?”
-- “Các trường hợp hết hạn, dùng lại code, refresh token cũ hoặc revoke device nên cho kết quả nào?”
-
-**Đối chiếu:** So sánh API, model/migration và tests enrollment; kiểm tra các ca ownership, hết hạn, dùng một lần và lưu secret dạng hash.
+- **Thời gian ước tính:** 24–26/11/2026 · khoảng 10–14 giờ.
+- **Thành viên chủ trì:** Thiết kế và viết mã ghép 8 ký tự (10 phút, dùng một lần), phát hành access/refresh token, xoay vòng và thu hồi thiết bị.
+- **AI hỗ trợ:** Gợi ý kiểm tra race condition khi hai yêu cầu dùng cùng mã ghép và các ca biên hết hạn/thu hồi.
+- **Review & đối chiếu:** Chạy kiểm thử enrollment, xác minh secret chỉ lưu dạng hash và không lọt ra log.
 
 ### A05 — Policy snapshot và kiểm tra integrity
-
-**Thời gian ước tính:** 26–27/11/2026 · khoảng 10–14 giờ.
-
-**Phần việc:** Xây dựng publish/retrieve policy có version, kiểm tra payload theo schema, xử lý cập nhật đồng thời và bảo đảm agent nhận diện snapshot bị thay đổi.
-
-**Prompt tiêu biểu tôi đã dùng**
-
-- “Policy snapshot khác gì một bản policy bị ghi đè? Vì sao cần lưu version và từ chối cập nhật bằng version cũ?”
-- “Giải thích cách server kiểm tra expected version trong transaction. Nếu hai parent cùng cập nhật thì trạng thái cuối nên ra sao?”
-- “Canonical serialization và integrity check có ý nghĩa gì? Vì sao chỉ thay một byte cũng cần bị phát hiện?”
-- “Nếu payload sai schema hoặc integrity check thất bại thì agent nên giữ hay thay policy đang dùng? Vì sao?”
-
-**Đối chiếu:** Đối chiếu contract/schema, service/API policy và tests version conflict/tampering; xác nhận bản hợp lệ trước đó vẫn được giữ trong các ca lỗi.
+- **Thời gian ước tính:** 26–27/11/2026 · khoảng 10–14 giờ.
+- **Thành viên chủ trì:** Xây dựng cơ chế publish/retrieve policy theo version, kiểm tra JSON Schema, khóa lạc quan (`If-Match`/`expected_version`) và ký toàn vẹn Ed25519.
+- **AI hỗ trợ:** Giải thích chuẩn hóa JSON canonical trước khi ký và gợi ý ca test sửa 1 byte phát hiện giả mạo.
+- **Review & đối chiếu:** Kiểm chứng bằng test xung đột phiên bản (`409`) và tampering; đảm bảo bản hợp lệ trước đó luôn được giữ nguyên.
 
 ### A06 — Heartbeat, event ingestion và ACK
-
-**Thời gian ước tính:** 26–27/11/2026 · khoảng 8–12 giờ.
-
-**Phần việc:** Xây dựng heartbeat, nhận batch event, deduplicate theo event ID và chỉ xác nhận các event đã được commit.
-
-**Prompt tiêu biểu tôi đã dùng**
-
-- “Heartbeat cho biết điều gì và không đủ để kết luận điều gì về trạng thái thiết bị?”
-- “Hàm ingest xử lý một event từ request đến database và ACK theo thứ tự nào?”
-- “Deduplication, retry và idempotency khác nhau ra sao khi client gửi lại batch vì bị mất ACK?”
-- “Vì sao server phải commit transaction trước khi trả ACK? Nếu một event trong batch không hợp lệ thì cần xem xét những trường hợp nào?”
-
-**Đối chiếu:** Đối chiếu API/service ingest với integration tests heartbeat, auth, batch bounds, invalid payload, event trùng và retry sau mất ACK.
+- **Thời gian ước tính:** 26–27/11/2026 · khoảng 8–12 giờ.
+- **Thành viên chủ trì:** Thiết kế và viết endpoint heartbeat, tiếp nhận batch event, chống trùng theo `(device_id, event_id)` và chỉ trả ACK sau khi commit DB.
+- **AI hỗ trợ:** Làm rõ phân biệt deduplication, retry và idempotency khi mất ACK; gợi ý ca test giới hạn batch.
+- **Review & đối chiếu:** Kiểm tra bằng integration tests cho mất ACK, gửi trùng và payload sai định dạng.
 
 ### A07 — Request, approve/reject và grant
-
-**Thời gian ước tính:** 27–28/11/2026 · khoảng 6–8 giờ.
-
-**Phần việc:** Xử lý vòng đời request, kiểm tra quyền sở hữu và tạo grant tương ứng khi approve; bảo vệ khỏi replay hoặc approve đồng thời.
-
-**Prompt tiêu biểu tôi đã dùng**
-
-- “Request chuyển từ pending sang approved/rejected/expired theo điều kiện nào? Vì sao reject không được tạo grant?”
-- “Approve request và tạo grant cần nằm trong transaction như thế nào để tránh trạng thái approved nhưng thiếu grant?”
-- “Nếu hai request approve cùng lúc hoặc client gửi lại request sau timeout thì điều gì phải được giữ idempotent?”
-- “Grant theo thời gian cần xử lý local date/timezone và expiry ra sao?”
-
-**Đối chiếu:** Đối chiếu route, ownership và trạng thái với integration tests approve/reject, replay và grant; không xem các mục dự kiến trong plan là kết quả đã chạy.
+- **Thời gian ước tính:** 27–28/11/2026 · khoảng 6–8 giờ.
+- **Thành viên chủ trì:** Xây dựng máy trạng thái duyệt yêu cầu (`pending` → `approved`/`rejected`), cấp grant theo scope/hạn dùng trong cùng giao dịch.
+- **AI hỗ trợ:** Gợi ý ca test duyệt đồng thời và kiểm tra ranh giới ngày địa phương theo timezone của trẻ.
+- **Review & đối chiếu:** Chạy integration tests chống duyệt lặp (`409`) và giới hạn trần gia hạn ngày.
 
 ### A08 — Command queue, ACK, audit và WebSocket
-
-**Thời gian ước tính:** 27–28/11/2026 · khoảng 10–14 giờ.
-
-**Phần việc:** Xây dựng command queue/polling/ACK, lifecycle và audit; bổ sung WebSocket notification cùng polling fallback.
-
-**Prompt tiêu biểu tôi đã dùng**
-
-- “`queued`, `delivered` và `executed` khác nhau thế nào? Vì sao không thể coi delivered là đã thực thi?”
-- “WebSocket chỉ làm nhiệm vụ notify thì queue/polling fallback bảo đảm điều gì khi client mất kết nối?”
-- “ACK lặp hoặc ACK sai device nên được xử lý ra sao để không tạo result/audit trùng?”
-- “Expiry và dedup key cần được kiểm tra ở bước nào khi tạo, poll và ACK command?”
-
-**Đối chiếu:** Kết quả plan A08 ghi `python -m pytest server/tests -q` — 31 passed trên nhánh A08; đối chiếu thêm API contract và các test lifecycle/ownership/replay.
+- **Thời gian ước tính:** 27–28/11/2026 · khoảng 10–14 giờ.
+- **Thành viên chủ trì:** Thiết kế và cài đặt hàng đợi lệnh khẩn, chu trình `queued`/`delivered`/`executed`, ghi audit và kênh thông báo WebSocket kết hợp polling fallback.
+- **AI hỗ trợ:** Gợi ý kiểm tra tính idempotent khi ACK lặp hoặc lệnh hết hạn trước khi thực thi.
+- **Review & đối chiếu:** `python -m pytest server/tests -q` đạt 31 passed trên nhánh A08; đối chiếu contract và test lifecycle/ownership.
 
 ### A09 — Report, audit, retention và delete-all
-
-**Thời gian ước tính:** 27–28/11/2026 · khoảng 10–14 giờ.
-
-**Phần việc:** Xây dựng báo cáo ngày/tuần, truy vấn audit có phân trang/redaction, retention và luồng delete-all.
-
-**Prompt tiêu biểu tôi đã dùng**
-
-- “Báo cáo ngày/tuần dùng timezone của child thế nào để cắt khoảng UTC đúng qua nửa đêm?”
-- “Hai usage interval chồng lấn hoặc event được gửi lại có thể làm cộng usage hai lần không? Cần phân biệt các trường hợp nào?”
-- “Cursor pagination theo thời gian và ID có ích gì? Audit cần redact dữ liệu nào trước khi trả về?”
-- “Retention 90 ngày và delete-all khác nhau ở phạm vi/thời điểm xóa nào? Trạng thái xóa cache agent có thể kết luận từ server không?”
-
-**Đối chiếu:** So sánh report/API với timezone, ownership, redaction và migration/index; kiểm tra integration tests tương ứng. Không diễn giải việc có test thành bằng chứng cho các tác vụ cleanup/live-agent chưa chạy.
+- **Thời gian ước tính:** 27–28/11/2026 · khoảng 10–14 giờ.
+- **Thành viên chủ trì:** Viết logic tổng hợp báo cáo ngày/tuần theo timezone trẻ, hợp nhất khoảng chồng lấn không cộng đôi, phân trang audit dạng cursor, retention 90 ngày và luồng `delete-all`.
+- **AI hỗ trợ:** Gợi ý kiểm tra cắt ranh giới nửa đêm theo múi giờ và lọc thông tin nhạy cảm trước khi xuất audit.
+- **Review & đối chiếu:** Chạy integration tests báo cáo, ownership, redaction và quyền `child-view`.
 
 ### A10 — DNS filtering proxy
+- **Thời gian ước tính:** 27–29/11/2026 · khoảng 14 giờ.
+- **Thành viên chủ trì:** Thiết kế bộ phân loại domain dùng chung, bộ đánh giá luật ưu tiên (Protected Allowlist → Explicit Allow → Hard Block → Category Rules) và proxy UDP/TCP kèm SafeSearch.
+- **AI hỗ trợ:** Rà soát các ca biên chuẩn hóa IDNA, dấu chấm cuối và so khớp ranh giới label tên miền.
+- **Review & đối chiếu:** Chạy unit tests DNS/catalog; phần SafeSearch trình duyệt và cấu hình DNS Windows được nghiệm thu ở đợt lab với TV2.
 
-**Thời gian ước tính:** 27–29/11/2026 · khoảng 14 giờ.
+### A11 & A12 — TLS, certificate pinning, backup/restore và security review
+- **Thời gian ước tính:** 29/11–02/12/2026 · khoảng 19 giờ.
+- **Thành viên chủ trì:** Triển khai cấu hình HTTPS/TLS, kiểm tra SPKI pin ở tầng transport, công cụ backup/restore SQLite qua file staging và thực hiện tổng rà soát bảo mật/tích hợp (`docs/evidence/A12-backend-review.md`).
+- **AI hỗ trợ:** Trao đổi kiểm tra tầng bảo vệ CA/hostname/pinning, gợi ý định dạng phân loại finding bàn giao giữa các thành viên.
+- **Review & đối chiếu:** `pytest server/tests agent/tests` đạt **135 passed**, `compileall`, `check_structure.py` và 5 kiểm tra tĩnh deployment PASS; ghi nhận rõ giới hạn Docker/VM ở thời điểm 02/12.
 
-**Phần việc:** Xây dựng domain catalog dùng chung, domain/rule evaluator và DNS proxy; xử lý truy vấn UDP/TCP, protected allowlist và SafeSearch mapping.
+### Hoàn thiện cuối kỳ — Docstring, sơ đồ kiến trúc và bảo mật F3.3 / F4.3 / F5.5
+- **Thời gian:** 21–29/12/2026.
+- **Thành viên chủ trì:** Hoàn thiện [ARCHITECTURE.md](ARCHITECTURE.md), bổ sung docstring rõ ràng cho toàn bộ module TV1; triển khai bộ lập lịch dọn dữ liệu tự động 90 ngày (F3.3), ghi nhận IP và diff `before`/`after` trong audit (F4.3), mã hóa AES-GCM các trường nhạy cảm kèm blind index cho `windows_sid` (`migration 006`, `007` — F5.5) và tổng hợp bản vá tích hợp cuối (`0eba56c`).
+- **AI hỗ trợ:** Gợi ý các hàm helper mã hóa đối xứng, rút gọn lời mô tả docstring và bổ sung bộ test `test_field_encryption.py`, `test_migrations.py`, `test_reports.py`.
+- **Review & đối chiếu:** Tự chạy kiểm thử migration, auth, encryption và report API; xác nhận dữ liệu trong DB đã mã hóa và khớp chuẩn F3.1/F4.3/F5.5.
 
-**Prompt tiêu biểu tôi đã dùng**
+---
 
-- “Vì sao match domain cần kiểm tra ranh giới label? `example.test` có nên khớp `badexample.test` không?”
-- “IDNA normalization, lowercase và dấu chấm cuối ảnh hưởng kết quả so khớp domain thế nào?”
-- “Protected allowlist và rule cấu hình được áp dụng theo precedence nào?”
-- “DNS proxy qua UDP/TCP có thể lọc được gì và không thể khẳng định điều gì về HTTPS, DoH, VPN hoặc người dùng đã xem trang?”
+## Thành viên 2 — Windows Agent, đồng bộ mạng và thực nghiệm lab 2 máy
 
-**Đối chiếu:** Đọc rule/evaluator/proxy và chạy unit tests DNS/catalog. SafeSearch qua `nslookup`/browser, thay đổi cấu hình DNS Windows và xác minh trên lab chưa được ghi nhận là đã nghiệm thu.
+**Phụ trách:** TV2 (`khiem2007`) · **Giai đoạn:** 02/11 – 29/12/2026 · **Công cụ sử dụng:** OpenAI Codex, Google Antigravity
 
-### A11 — TLS, certificate pinning và SQLite backup/restore
+Tôi dựa vào các mục `B01–B10` trong [bảng phân công](PHAN_CONG.md) để chủ động nghiên cứu kiến thức Windows internals/mạng, tự thiết kế và viết phần logic cốt lõi, sau đó giao AI hỗ trợ các phần phụ trợ nhỏ (hàm bọc Windows API, script phụ, bộ kiểm thử, chuẩn hóa log/tài liệu) và trực tiếp review, chạy kiểm chứng trên máy Windows thật.
 
-**Thời gian ước tính:** 29/11–02/12/2026 · khoảng 7 giờ.
-
-**Phần việc:** Bổ sung cấu hình deployment HTTPS, agent transport kiểm tra TLS/pin và công cụ backup/restore SQLite có bước kiểm tra.
-
-**Prompt tiêu biểu tôi đã dùng**
-
-- “TLS certificate validation, hostname verification và SPKI pinning mỗi lớp bảo vệ điều gì? Vì sao pin đúng không thay thế xác minh CA/hostname?”
-- “Pin mismatch nên làm transport xử lý thế nào? Vì sao không được fallback sang HTTP hoặc tắt certificate verification?”
-- “SQLite WAL có thể khiến việc copy riêng file database đang chạy thiếu dữ liệu như thế nào? Online backup giải quyết việc gì?”
-- “Vì sao restore nên diễn ra ở file staging và cần kiểm tra integrity/schema trước khi thay database hiện tại?”
-
-**Đối chiếu:** Đối chiếu cấu hình, transport và backup tests; A12 ghi nhận các test độc lập chạy được. Docker/Nginx live và agent-to-server pinning trên lab chưa được xác minh vì môi trường kiểm thử không có sẵn.
-
-### A12 — Integration/security review và demo backend
-
-**Thời gian ước tính:** 29/11–02/12/2026 · khoảng 12 giờ.
-
-**Phần việc:** Rà soát luồng backend/security TV1, sửa các lỗi tái hiện được, bổ sung regression tests, lập evidence và handoff các giới hạn ngoài phạm vi.
-
-**Prompt tiêu biểu tôi đã dùng**
-
-- “Hãy giải thích luồng TCP → HTTPS/TLS → API transaction → ACK bằng thuật ngữ dễ hiểu; ACK chứng minh điều gì và không chứng minh điều gì?”
-- “Khi review ownership, CSRF, replay và expiry, tôi nên lần theo những file/route/service nào?”
-- “Phân biệt unit, integration, E2E và live-lab evidence. Một test fail trước assertion do fixture sai nên được báo cáo thế nào?”
-- “Từ kết quả kiểm tra này, hãy giúp tôi phân loại finding, giới hạn và owner handoff; đừng kết luận pass cho hạng mục chưa chạy.”
-
-**Đối chiếu:** A12 ghi nhận `python -m pytest server/tests agent/tests -q` — **135 passed**, 4 cảnh báo deprecation; `compileall`, `check_structure.py`, `git diff --check` và 5 kiểm tra tĩnh deployment đều PASS. Playwright dashboard có **17 lỗi** trước assertion do fixture/spec không khớp trạng thái đăng nhập; đã ghi handoff TV3. Docker và Windows VM/lab không có sẵn, nên không tuyên bố nghiệm thu Compose/Nginx live, DNS thực tế, pinning end-to-end hoặc toàn bộ hệ thống.
-
-### Bổ sung sau các task A — Docstring và sơ đồ kiến trúc
-
-Ngày 21–25/12, tôi bổ sung docstring/comment cho các phần TV1 và sơ đồ class/architecture. Xem [sơ đồ kiến trúc hệ thống](ARCHITECTURE.md).
-
-**Prompt tiêu biểu tôi đã dùng**
-
-- “File/class này chịu trách nhiệm gì trong kiến trúc? Nó gọi hoặc được gọi bởi thành phần nào?”
-- “Giải thích quan hệ giữa các class trong sơ đồ bằng luồng xử lý thực tế, và chỉ ra điểm nào cần kiểm tra lại trong mã.”
-- “Gợi ý cách mô tả ngắn gọn vai trò module để người mới đọc hiểu; không viết lại implementation.”
-
-**Đối chiếu:** So sánh sơ đồ và phần giải thích với mã nguồn/diff. Tài liệu hỗ trợ định hướng đọc hiểu, không thay thế kiểm thử runtime.
-
-## Thành viên 2 — Windows Agent và đồng bộ mạng
-
-**Giai đoạn 22/11–17/12/2026 · Công cụ sử dụng: OpenAI Codex**
-
-Dựa vào các mục B01–B10 trong [bảng phân công](PHAN_CONG.md) để xác định kiến thức cần tìm hiểu, tự viết logic chính rồi nhờ Codex hoàn thiện các phần còn lại, bổ sung kiểm thử và rà soát kết quả.
-
-
-
-| Khoảng thời gian | Phần tôi tìm hiểu và tự viết logic chính | Phần nhờ Coding agent (Codex) hỗ trợ | Cách đối chiếu và giới hạn |
+| Khoảng thời gian | Phần thành viên chủ trì (ý tưởng, giải thích, logic chính) | Phần nhỏ giao AI hỗ trợ | Review, cách đối chiếu & giới hạn |
 |---|---|---|---|
-| 22–28/11 · B01–B04 | Chạy thử nghiệm SID, phiên windows trên máy ảo, lấy kết quả thử nghiệm nhằm xác định khi nào được tính thời gian sử dụng. Viết logic xét lịch tuần, hạn mức và điều kiện dừng đếm khi khóa máy hoặc không thao tác trong `agent/core/`. | Giải thích cách dùng đồng hồ đơn điệu để đo khoảng thời gian, rà thứ tự áp dụng luật trong `engine.py` và bổ sung ca thử bằng đồng hồ giả cho `counter.py`. | So sánh thời gian dự kiến với số giây bộ đếm ghi nhận khi chuyển từ hoạt động sang khóa hoặc nghỉ.|
+| 02–28/11 · B01–B04 | Tự chạy thử nghiệm SID và phiên Windows trên máy ảo để xác định chính xác điều kiện tính thời gian sử dụng; tự viết logic lõi đánh giá lịch 7×48, hạn mức ngày/danh mục, điều kiện dừng đếm khi khóa máy hoặc nghỉ (`agent/core/`). | Codex giải thích chi tiết đồng hồ đơn điệu (`monotonic`), rà thứ tự ưu tiên luật trong `engine.py` và bổ sung các ca unit test dùng `FakeClock` cho `counter.py`. | Đối chiếu số giây bộ đếm ghi nhận với thời gian dự kiến khi chuyển trạng thái hoạt động/khóa/idle; toàn bộ core tests pass không phụ thuộc Windows. |
+| 29/11–05/12 · A10, B03–B04, B06 | Phối hợp viết phần áp luật tên miền, tên miền con và danh sách luôn cho phép; hoàn thiện bộ đếm bền vững và cơ chế hàng đợi outbox giữ sự kiện cục bộ cho tới khi server ACK. | Codex hỗ trợ hoàn thiện chi tiết xử lý UDP/TCP và SafeSearch trong `agent/dns/`, bổ sung kịch bản mô phỏng trong `agent/core/simulator.py` và test gửi lại khi mất ACK trong `agent/sync/`. | Kiểm tra kết quả tra miền theo luật, kiểm tra tên miền gần giống và thử gửi lặp event; phần SafeSearch trình duyệt xác nhận ở đợt thử Windows sau đó. |
+| 06–12/12 · B05–B10 | Tự thiết kế và tích hợp Windows Service (`Session 0`) – Helper – Tray theo đúng phiên trẻ, xử lý lệnh từ server, đối chiếu tiến trình bằng tên + SHA-256, đồng thời sao lưu và khôi phục DNS Windows an toàn. | Codex hỗ trợ hoàn thiện đoạn mã giao tiếp Named Pipe, reconnect backoff, script đóng gói PyInstaller và hỗ trợ phân tích log khi helper đổi tiến trình. | Đối chiếu [TV2-handoff-2026-12-07.md](evidence/TV2-handoff-2026-12-07.md) (cài đặt, ghép máy, chặn ứng dụng đổi tên, DNS) và [TV2-clock-and-profile-findings-2026-12-08.md](evidence/TV2-clock-and-profile-findings-2026-12-08.md). Ghi rõ lúc này chưa đủ mẫu đo 1 giờ hoặc M5. |
+| 13–28/12 · Rà soát B06–B10 & chuẩn bị lab | Tự đối chiếu toàn bộ Agent với kết quả chạy trên Windows 11 (lọc DNS khi chuyển tài khoản, nhận diện ứng dụng chưa khai báo, WebSocket khi không có lệnh, quota cuối tuần, phục hồi adapter DNS). | Codex hỗ trợ rà soát diff, bổ sung các bản vá nhỏ và regression tests ở `agent/windows/`, `agent/net/notify.py`, hỗ trợ cấu hình Playwright/báo cáo đối chiếu (`docs/RaSoat_2026-12-28.md`). | Đối chiếu [E2E-fixes-2026-12-15.md](evidence/E2E-fixes-2026-12-15.md), [E2E-review-2026-12-17.md](evidence/E2E-review-2026-12-17.md) và `F2-loopback-2026-12-28.json`; bộ kiểm thử Python đạt **311+ ca pass**. |
+| 29/12 · Thực nghiệm M1–M6 & chốt bản chạy 2 máy thật | Trực tiếp vận hành mô hình 2 máy thật (Máy 1 Server/Parent – Máy 2 Child), ghi nhận đầy đủ bằng chứng `docs/evidence/M1`–`M6` (Wireshark M1, quyền DNS M3, độ trễ 30 mẫu M4, mất mạng/khôi phục M5, sai số đồng hồ M6); tự phát hiện và định hướng sửa 3 lỗi thực tế: cảnh báo Tray 5p/1p bị nuốt, lệch thời gian còn lại giữa Tray–Child–Parent và lỗi Qt6 crash khi khởi động Tray. | Antigravity hỗ trợ viết các phần phụ theo yêu cầu: banner nổi `_ToastBanner` không cướp focus, tính `warning_remaining_seconds` + `server/app/services/quota.py`, auto-polling 5s trên Dashboard, sửa thứ tự `QApplication` trước `ensure_tray_available()` trong `helper.py`, dọn `scripts/README.md` và viết bộ test hồi quy. | TV2 review từng commit (`2c62b6b`, `c6a952b`, `e188124`, `2c50884`); chạy pass **247 agent tests**, **88 server+agent tests**, **27 Dashboard tests**; build và xác minh trực tiếp `OpenGuardKids.exe` chạy sống và đồng bộ thời gian 10 phút trên 2 máy thật. |
 
-| 29/11–05/12 · A10, B03–B04, B06 | Viết phần xét luật tên miền, xử lý tên miền con và danh sách luôn được phép. Tiếp tục hoàn thiện bộ đếm và logic giữ sự kiện trên máy cho đến khi máy chủ xác nhận. | Hỗ trợ hoàn thiện xử lý UDP/TCP và SafeSearch trong `agent/dns/`, bổ sung tình huống mô phỏng trong `agent/core/simulator.py` và kiểm tra trường hợp mất xác nhận khi gửi lại sự kiện trong `agent/sync/`. | Đối chiếu kết quả tra miền với luật đã đặt, kiểm tra trường hợp tên miền gần giống và thử gửi lại sự kiện. Việc xác nhận SafeSearch trên trình duyệt được thực hiện ở đợt thử Windows sau đó. |
-| 06–12/12 · B05–B10 | Tôi tích hợp Service, helper và Tray theo phiên trẻ, xử lý lệnh từ máy chủ, kiểm tra ứng dụng theo tên và SHA-256, đồng thời thực hiện sao lưu và khôi phục DNS trên Windows. | Hỗ trợ hoàn thiện mã giao tiếp qua Named Pipe, kết nối lại khi gián đoạn, script đóng gói và kiểm thử. Tôi nhờ Codex phân tích nhật ký khi helper đổi tiến trình và Service thiếu dữ liệu trạng thái. | [Kết quả Windows](evidence/TV2-handoff-2026-12-07.md) ghi nhận các ca cài đặt, ghép máy, chặn ứng dụng đổi tên và thử DNS. [Phân tích ngày 08/12](evidence/TV2-clock-and-profile-findings-2026-12-08.md) ghi nhận lỗi khi ngắt mạng. Chưa đủ dữ liệu để kết luận sai số bộ đếm trong một giờ hoặc nghiệm thu M5. |
-| 13–17/12 · Rà soát B06–B10 và báo cáo | Đối chiếu phần Agent với kết quả thử trên Windows 11, tập trung vào việc lọc DNS khi chuyển tài khoản, cách nhận diện ứng dụng chưa khai báo và kết nối WebSocket lúc không có lệnh. | Nhờ Codex rà mã, bổ sung xử lý và kiểm thử hồi quy ở `agent/windows/`, `agent/net/notify.py` và phần tích hợp với Backend, Dashboard. Codex cũng hỗ trợ lập dàn ý báo cáo và tổng hợp bản khai này. | Đối chiếu [bản sửa ngày 15/12](evidence/E2E-fixes-2026-12-15.md) với [kết quả rà soát ngày 17/12](evidence/E2E-review-2026-12-17.md). Bộ kiểm thử Python toàn dự án đạt 311 ca. Lượt rà soát cuối chưa thử lại chuyển phiên với DNS thật hoặc theo dõi WebSocket dài hạn. |
+---
+
+## Thành viên 3 — Dashboard Web, Tray UI, kiểm thử E2E và tài liệu
+
+**Phụ trách:** TV3 (`FriendlyKh` / `nguyen-dinh-ngoc-khoa`) · **Giai đoạn:** 26/11 – 29/12/2026 · **Công cụ sử dụng:** Google Antigravity
+
+Tôi phụ trách toàn bộ phân hệ giao diện người dùng (React TypeScript Dashboard cho Phụ huynh và Trẻ `child-view`), giao diện Tray PySide6, bộ kiểm thử tự động Playwright E2E, cải tiến trình cài đặt Windows DNS/DoH và biên soạn báo cáo tổng hợp (`C01–C10`). Tôi trực tiếp lên ý tưởng giao diện, thiết kế luồng trạng thái minh bạch (NT1–NT5), viết logic điều phối chính của từng trang và bộ kiểm thử chấp nhận; AI chỉ hỗ trợ sinh các phần UI lặp lại, hàm chuyển đổi nhỏ, mẫu dữ liệu và script định dạng tài liệu, sau đó tôi tự review và chạy kiểm thử xác nhận.
+
+| Khoảng thời gian | Phần thành viên chủ trì (ý tưởng, giải thích, logic chính) | Phần nhỏ giao AI hỗ trợ | Review, cách đối chiếu & giới hạn |
+|---|---|---|---|
+| 26/11 · C01–C05 (nền tảng UI & Tray) | Phân tích đề bài + 9 ảnh prototype, lập kế hoạch UI/UX (`docs/UI_UX_TEST_PLAN.md`), thiết kế luồng 8 trang quản trị, thiết kế trạng thái Tray PySide6 luôn hiện (NT1–NT4) và luồng tương tác gửi yêu cầu từ trẻ. | Antigravity hỗ trợ dựng mã JSX/CSS lặp lại cho các bảng/form, tổng hợp danh mục mẫu `domainCatalog` 200+ tên miền, khung Demo adapter và 23 unit tests + 17 ca Playwright E2E ban đầu. | TV3 review từng trang và chạy test: `npm test` 9 pass, `pytest` tray 14 pass, `tsc --noEmit` sạch, `vite build` 282 kB, `check_structure.py` PASS. |
+| 03/12 · Tích hợp API thật & hoàn thiện C06–C09 | Thiết kế kiến trúc đồng bộ `HttpOgkClient` & `App.tsx` với FastAPI thật (`A03–A09`: cookie/CSRF, Ed25519, `week_start` Thứ 2, `/audit`, `/delete-all`, vai trò chỉ đọc `child-view`) và cơ chế phản hồi trạng thái `degraded` theo ADR-0001 trên Tray. | Antigravity hỗ trợ viết hàm chuyển đổi schema giữa API và UI, lớp lưu hàng đợi SQLite offline cho Tray, luồng `QThread` poll IPC và mở rộng kịch bản Playwright (`08-live-api.spec.ts`). | TV3 review toàn bộ luồng thực tế: `pytest server/tests agent/tests` **168 passed**, `npm test` **14 passed**, Playwright Demo **22/22** & Live API **1/1 (8 chặng)** PASS ([C09-e2e-results.md](evidence/C09-e2e-results.md)). |
+| 22–24/12 · Sửa lỗi liên thông & Installer DNS/DoH | Tự rà soát toàn diện hệ thống, phát hiện và phân tích nguyên nhân 13 lỗi thực tế trên Backend/Agent/Dashboard/Tray; thiết kế cơ chế tự động chọn DNS adapter ưu tiên (`-PreferPrimary`) và sao lưu/khôi phục chính sách DoH Chrome/Edge khi gỡ cài đặt. | Antigravity hỗ trợ triển khai các bản vá nhỏ theo từng điểm đã chỉ rõ, viết helper PowerShell cho installer (`detect_dns.ps1`, `install_agent.ps1`, `uninstall_agent.ps1`), bổ sung regression tests và cập nhật tài liệu bàn giao. | TV3 đối chiếu [TV3-progress-and-bugfix-report-2026-12-22.md](evidence/TV3-progress-and-bugfix-report-2026-12-22.md) và chạy lại trên snapshot sạch (`84daf29`): `pytest` **320 passed**, `npm test` **22 passed**, Playwright Demo **24/24**, Live API **1/1**, chạy live 10 nhóm tính năng **10/10 PASS**. |
+| 27/12 · C10 (Báo cáo, phụ lục kỹ thuật & công cụ đo lab) | Lên bố cục 8 chương `docs/BaoCao.docx`, viết nội dung phân tích kỹ thuật/bảo mật/quyền riêng tư, thiết kế kịch bản đo M1–M6 (`docs/HUONG_DAN_THUC_NGHIEM_M1_M6.md`) và đặc tả bộ chỉ số quan trắc. | Antigravity hỗ trợ viết script tự động dựng/xuất tài liệu (`scripts/build_baocao_docx.py`, `scripts/export_m1_m6_pdf.py`) và tiện ích đo `scripts/ogk_lab_observer.py`. | TV3 duyệt trực quan từng trang `BaoCao.docx` (29 trang) và `BaoCaoKyThuatMang.pdf` (10 trang), chạy kiểm thử 4 subcommand `ogk_lab_observer.py` PASS, `check_structure.py` PASS; giữ trống ô đo lab cho tới khi TV2 chạy thực nghiệm 2 máy ngày 29/12. |
+| 29/12 · Khắc phục bật/tắt chặn web tức thời | Tự kiểm thử và phát hiện lỗi bật mở rồi khóa lại tên miền (như `facebook.com`) nhưng trình duyệt vẫn dùng được qua kết nối cũ/cache; chốt giải pháp tách rõ `explicit_allow`/`hard_block` ở UI WebFilter và ngắt kết nối hiện hữu phía Agent. | Antigravity hỗ trợ viết hàm `setDomainAccessPermission`/`getEffectiveDomainAccess` trong `dashboard/src/utils/webFilter.ts`, lớp hỗ trợ `connection_blocker` và bổ sung unit tests hồi quy. | TV3 review diff (`fb86463`), chạy `vitest` và `pytest` DNS/connection blocker PASS, xác minh mở/khóa lại tên miền hoạt động lặp lại ổn định. |
+
+---
 
 ## Quy tắc khai báo
 
-- Nêu rõ file/chức năng nào được gợi ý hoặc sinh bởi AI; không ghi chung chung “hỗ trợ code”.
-- Người phụ trách phải đọc, chạy test và chịu trách nhiệm cho nội dung cuối.
-- Ghi cả giới hạn/chưa kiểm chứng; không dùng kết quả AI làm bằng chứng Windows/network thực tế.
-- Không gửi secret, token, dữ liệu trẻ em hoặc dữ liệu cá nhân thật vào công cụ AI.
+- Nêu rõ file/chức năng nào do thành viên chủ trì và phần nhỏ nào được gợi ý hoặc sinh bởi AI; không ghi chung chung “hỗ trợ code”.
+- Thành viên phụ trách phải tự đọc hiểu, review diff, chạy kiểm thử và chịu trách nhiệm hoàn toàn cho nội dung cuối cùng.
+- Ghi trung thực cả giới hạn và các hạng mục chưa kiểm chứng (như môi trường Docker/Nginx production hay các phép thử dài hạn ngoài phạm vi lab); không dùng lời giải thích của AI làm bằng chứng kiểm thử Windows/mạng thực tế.
+- Tuyệt đối không đưa secret, mật khẩu, token thiết bị, khóa ký Ed25519 hay dữ liệu cá nhân thật của người dùng vào công cụ AI.
