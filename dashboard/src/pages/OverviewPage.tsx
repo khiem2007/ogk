@@ -7,7 +7,14 @@ import type {
   PolicySnapshotResponse,
   ReportSummary,
 } from '../types/ogk';
-import { DAY_LABELS, formatDuration, formatTimeShort } from '../utils/validation';
+import {
+  DAY_LABELS,
+  describeRemainingLimitSource,
+  formatDuration,
+  formatRemainingTime,
+  formatTimeShort,
+  resolveSyncedRemainingTime,
+} from '../utils/validation';
 
 interface OverviewPageProps {
   child: ChildProfile;
@@ -32,14 +39,15 @@ export function OverviewPage({
   // JS getDay(): 0=Sun..6=Sat -> convert to Python weekday 0=Mon..6=Sun
   const jsDay = new Date(`${getLocalDateIso(child.timezone)}T00:00:00Z`).getUTCDay();
   const todayWeekday = jsDay === 0 ? 6 : jsDay - 1;
-  const quotas = policySnapshot?.policy.quotas;
-  const totalQuota = todayWeekday >= 5 ? quotas?.weekend_daily_seconds ?? quotas?.total_daily_seconds : quotas?.total_daily_seconds;
+  const synced = resolveSyncedRemainingTime(device, policySnapshot, dailyReport, todayWeekday);
+  const totalQuota = synced.dailyQuotaSeconds ?? undefined;
   const entQuota = policySnapshot?.policy.quotas.category_daily_seconds.entertainment;
-  const todayMeasured = dailyReport?.measured_total_seconds ?? 0;
+  const todayMeasured = synced.usedSeconds;
   const entUsed = dailyReport?.category_breakdown?.find((item) => item.category === 'entertainment')?.seconds ?? 0;
   const entRemaining = entQuota === undefined || !dailyReport ? null : Math.max(0, entQuota - entUsed);
   const usedPercent = totalQuota ? Math.min(100, Math.round((todayMeasured / totalQuota) * 100)) : 0;
   const entPercent = entQuota && entRemaining !== null ? Math.min(100, Math.round((entRemaining / entQuota) * 100)) : 0;
+  const limitSourceLabel = describeRemainingLimitSource(synced.limitSource);
 
   const maxWeekly = Math.max(
     3600,
@@ -99,13 +107,34 @@ export function OverviewPage({
 
       <div className="ogk-grid-3">
         <article className="card">
-          <div className="metric-sub">Thời gian dùng máy hôm nay (đo được)</div>
-          <div className="metric-value">
-            {formatDuration(todayMeasured)}{' '}
-            <span style={{ fontSize: '0.95rem', fontWeight: 500, color: 'var(--text-muted)' }}>
-              / {totalQuota === undefined ? 'Chưa có chính sách' : formatDuration(totalQuota)}
-            </span>
+          <div className="metric-sub">Thời gian còn lại hôm nay (đồng bộ Tray)</div>
+          <div
+            className="metric-value"
+            style={{
+              color:
+                synced.remainingSeconds !== null && synced.remainingSeconds <= 300
+                  ? '#b91c1c'
+                  : undefined,
+            }}
+          >
+            {synced.remainingSeconds === null
+              ? 'Chưa có chính sách'
+              : formatRemainingTime(synced.remainingSeconds)}
           </div>
+          <div className="metric-sub" style={{ marginTop: 4 }}>
+            Đã dùng {formatDuration(todayMeasured)} /{' '}
+            {totalQuota === undefined ? '—' : formatDuration(totalQuota)}
+            {synced.extraTimeSeconds > 0 && ` (+${formatDuration(synced.extraTimeSeconds)} gia hạn)`}
+          </div>
+          {limitSourceLabel && (
+            <div className="metric-sub" style={{ marginTop: 2 }}>
+              {limitSourceLabel}
+              {synced.dailyRemainingSeconds !== null &&
+                synced.remainingSeconds !== null &&
+                synced.dailyRemainingSeconds !== synced.remainingSeconds &&
+                ` · Hạn mức ngày còn ${formatRemainingTime(synced.dailyRemainingSeconds)}`}
+            </div>
+          )}
           <div className="progress-track">
             <div className="progress-fill" style={{ width: `${usedPercent}%` }} />
           </div>

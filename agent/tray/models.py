@@ -168,10 +168,14 @@ class OfflineRequestStore:
 
 @dataclass
 class TrayState:
-    # Thời gian còn lại (giây) trong phiên hôm nay
+    # Thời gian còn lại (giây) trong phiên hôm nay (hạn mức ngày)
     remaining_seconds: int = 0
 
-    # Hạn mức (giây) toàn ngày
+    # Thời gian còn lại hiệu lực (đồng bộ với khung giờ / miễn trừ / nhóm ứng dụng)
+    warning_remaining_seconds: Optional[int] = None
+    remaining_limit_source: Optional[str] = None
+
+    # Hạn mức (giây) toàn ngày (đã cộng gia hạn)
     quota_seconds: int = 0
 
     # Đã nhận bản tin trạng thái đầu tiên từ agent core hay chưa
@@ -264,12 +268,12 @@ class TrayState:
         self.last_block_explanation = explain_reason_code(reason_code, self.rule_owner, target)
         return self.last_block_explanation
 
-    def compute_warning_level(self) -> int:
+    def compute_warning_level(self, remaining_seconds: Optional[int] = None) -> int:
         """
-        Tính mức cảnh báo dựa trên remaining_seconds.
-        Grace period (4) = 60 giây cuối sau khi quota hết.
+        Tính mức cảnh báo dựa trên remaining_seconds (hoặc ngưỡng sắp đóng khung giờ/nhóm app).
+        Grace period (4) = 60 giây cuối sau khi hết hạn mức hoặc hết khung giờ.
         """
-        s = self.remaining_seconds
+        s = self.remaining_seconds if remaining_seconds is None else remaining_seconds
         if s <= 0:
             return 4   # grace 60s — agent bắt đầu đếm ngược 60s rồi khóa
         elif s <= 60:

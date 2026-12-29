@@ -171,20 +171,34 @@ def _run():
             self.state.connectivity=payload.get('connectivity','degraded')
             self.state.online=self.state.connectivity=='online'
             self.state.last_telemetry_monotonic=time.monotonic()
-            if payload.get('quota_available') and isinstance(payload.get('remaining_seconds'),int):
+            warn_rem=payload.get('warning_remaining_seconds')
+            has_quota=payload.get('quota_available') and isinstance(payload.get('remaining_seconds'),int)
+            has_warn_rem=isinstance(warn_rem,int)
+            limit_src=payload.get('remaining_limit_source')
+            self.state.remaining_limit_source=limit_src if isinstance(limit_src,str) else None
+            if has_quota:
                 self.state.initialized=True
                 self.state.quota_seconds=payload['quota_seconds']
                 self.state.remaining_seconds=payload['remaining_seconds']
+                self.state.warning_remaining_seconds=max(0,warn_rem) if has_warn_rem else None
+            elif has_warn_rem:
+                self.state.initialized=True
+                self.state.quota_seconds=payload.get('quota_seconds',0)
+                self.state.remaining_seconds=max(0,warn_rem)
+                self.state.warning_remaining_seconds=max(0,warn_rem)
             else:
                 self.state.initialized=False
                 self.state.quota_seconds=0
                 self.state.remaining_seconds=0
-            level=self.state.compute_warning_level() if self.state.initialized else 0
-            if level==4 and not payload.get('grace_remaining_seconds'):
+                self.state.warning_remaining_seconds=None
+            effective_rem=self.state.warning_remaining_seconds if self.state.warning_remaining_seconds is not None else self.state.remaining_seconds
+            level=self.state.compute_warning_level(effective_rem) if self.state.initialized else 0
+            if payload.get('grace_remaining_seconds'):
+                level=4
+            elif level==4:
                 level=0
             self.state.warning_level=level
-            if self.state.remaining_seconds>600:
-                self._warned.clear()
+            self._rearm_warnings_for_level(level)
             if level and level not in self._warned:
                 self._warned.add(level)
                 self._show_warning(level)
@@ -221,6 +235,8 @@ def _run():
         ipc.session_probe.close()
         notifications[2]()
         ipc.visible=False
+        if app._toast_banner is not None:
+            app._toast_banner.close()
         if app._ipc_thread is not None:
             app._ipc_thread.quit()
             app._ipc_thread.wait(5000)
@@ -233,6 +249,8 @@ def _run():
         ipc.session_probe.close()
         notifications[2]()
         ipc.visible=False
+        if app._toast_banner is not None:
+            app._toast_banner.close()
         if app._ipc_thread is not None:
             app._ipc_thread.quit()
             app._ipc_thread.wait(5000)

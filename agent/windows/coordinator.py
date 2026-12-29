@@ -365,12 +365,43 @@ class Coordinator:
                     import logging
                     logging.warning('policy_disconnect_failed session=%d',session)
         with self.broker.lock:
+            extra=sum(g.amount_seconds or 0 for g in grants if g.scope=='EXTRA_TIME')
             remaining=result.remaining_seconds
             if remaining is None and quota is not None:
-                extra=sum(g.amount_seconds or 0 for g in grants if g.scope=='EXTRA_TIME')
                 remaining=max(0,quota+extra-self.counter.seconds(day))
-            self.broker.status.update(quota_seconds=quota or 0,remaining_seconds=remaining,
-                quota_available=quota is not None,reason_code=result.reason_code.value,
+            warning_remaining=remaining
+            limit_source='daily_quota' if isinstance(remaining,int) else None
+            if model.manual_lock:
+                warning_remaining=0
+                limit_source='manual_lock'
+            elif step.grace_remaining_seconds is not None and step.grace_remaining_seconds>0:
+                warning_remaining=0
+                limit_source='grace'
+            elif result.reason_code.value=='OUTSIDE_SCHEDULE':
+                warning_remaining=0
+                limit_source='outside_schedule'
+            elif result.allowed:
+                candidates=[('daily_quota',warning_remaining)] if isinstance(warning_remaining,int) else []
+                time_exemption=any(g.scope in {'TIME_EXEMPTION','EXEMPT_15_MINUTES','EXEMPT_TODAY'} for g in grants)
+                if result.next_transition_at is not None:
+                    future=evaluate(model,now=result.next_transition_at,daily_used_seconds=self.counter.seconds(day),
+                        category_used_seconds=category_used,app_id=app['app_id'] if app else None,category_id=category)
+                    if not future.allowed:
+                        transition_secs=max(0,int((result.next_transition_at-now).total_seconds()))
+                        if time_exemption:
+                            candidates=[('time_exemption',transition_secs)]
+                        else:
+                            candidates.append(('schedule',transition_secs))
+                if category is not None and not time_exemption:
+                    for cq in model.category_quotas:
+                        if cq.category_id==category:
+                            candidates.append(('category_quota',max(0,cq.limit_seconds-category_used)))
+                if candidates:
+                    limit_source,warning_remaining=min(candidates,key=lambda item:item[1])
+            effective_quota=(quota+extra) if quota is not None else 0
+            self.broker.status.update(quota_seconds=effective_quota,remaining_seconds=remaining,
+                warning_remaining_seconds=warning_remaining,remaining_limit_source=limit_source,
+                quota_available=quota is not None or warning_remaining is not None,reason_code=result.reason_code.value,
                 grace_remaining_seconds=step.grace_remaining_seconds,manual_lock=model.manual_lock,rule_owner='Phụ huynh')
             desired=None
             if self.pending_lock:

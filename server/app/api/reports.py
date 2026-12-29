@@ -13,6 +13,8 @@ from server.app.auth.network import get_client_ip
 from server.app.auth.security import utc_now
 from server.app.db.session import get_db_session
 from server.app.services.app_catalog import prune_unused_apps
+from server.app.services.policy import get_current_policy
+from server.app.services.quota import compute_device_time_status, effective_manual_lock
 from server.app.models.entities import (
     AppCatalog,
     AuditLog,
@@ -293,10 +295,23 @@ def daily_report(
     elif user.role == "parent" and child.owner_id != user.id:
         raise HTTPException(status_code=404, detail="DEVICE_NOT_FOUND")
 
-    date = date or _local_today(child).isoformat()
+    today_iso = _local_today(child).isoformat()
+    date = date or today_iso
     local_day = _parse_local_date(date)
     report = _build_report(db, device, child, local_day, local_day + timedelta(days=1))
     report.update({"date": date, "period": "daily", "start_date": date, "end_date": date})
+    if date == today_iso:
+        current = get_current_policy(db, device_id=device.id)
+        manual_lock = effective_manual_lock(db, device_id=device.id, current_policy=current)
+        time_status = compute_device_time_status(
+            db,
+            device=device,
+            child=child,
+            current_policy=current,
+            manual_lock=manual_lock,
+            now_utc=utc_now(),
+        )
+        report.update(time_status)
     return report
 
 

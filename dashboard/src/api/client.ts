@@ -14,6 +14,7 @@ import type {
   PolicyDocument,
   PolicySignature,
   PolicySnapshotResponse,
+  RemainingLimitSource,
   ReportSummary,
   RuleDecision,
   ScheduleSlot,
@@ -645,6 +646,12 @@ export class HttpOgkClient implements OgkClient {
         applied_policy_version?: number | null;
         manual_lock?: boolean;
         clock_suspect?: boolean;
+        remaining_seconds_today?: number | null;
+        daily_remaining_seconds?: number | null;
+        daily_quota_seconds_today?: number | null;
+        extra_time_seconds_today?: number;
+        used_seconds_today?: number;
+        remaining_limit_source?: RemainingLimitSource | null;
       }>
     >('/devices');
     const nowMs = Date.now();
@@ -667,7 +674,25 @@ export class HttpOgkClient implements OgkClient {
             ? 'verified'
             : 'pending',
         revoked_at: isRevoked ? (dev.revoked_at ?? dev.last_seen_at ?? new Date().toISOString()) : null,
-        remaining_seconds_today: null,
+        remaining_seconds_today:
+          typeof dev.remaining_seconds_today === 'number'
+            ? Math.max(0, dev.remaining_seconds_today)
+            : null,
+        daily_remaining_seconds:
+          typeof dev.daily_remaining_seconds === 'number'
+            ? Math.max(0, dev.daily_remaining_seconds)
+            : null,
+        daily_quota_seconds_today:
+          typeof dev.daily_quota_seconds_today === 'number'
+            ? Math.max(0, dev.daily_quota_seconds_today)
+            : null,
+        extra_time_seconds_today:
+          typeof dev.extra_time_seconds_today === 'number'
+            ? Math.max(0, dev.extra_time_seconds_today)
+            : 0,
+        used_seconds_today:
+          typeof dev.used_seconds_today === 'number' ? Math.max(0, dev.used_seconds_today) : 0,
+        remaining_limit_source: dev.remaining_limit_source ?? null,
         manual_lock: Boolean(dev.manual_lock),
         clock_suspect: Boolean(dev.clock_suspect),
       };
@@ -859,6 +884,11 @@ export class HttpOgkClient implements OgkClient {
       missing_telemetry?: boolean;
       gaps?: Array<{ observed_at: string; reason_code: string }>;
       weekly_bars?: ReportSummary['weekly_bars'];
+      remaining_seconds_today?: number | null;
+      daily_remaining_seconds?: number | null;
+      daily_quota_seconds_today?: number | null;
+      extra_time_seconds_today?: number;
+      remaining_limit_source?: RemainingLimitSource | null;
     }>(`/reports/${period}?${query}`);
 
     const totalMeasured = raw.machine_total_seconds ?? raw.measured_total_seconds ?? 0;
@@ -916,6 +946,23 @@ export class HttpOgkClient implements OgkClient {
       top_apps: topApps,
       top_domains: topDomains,
       category_breakdown: raw.category_breakdown ?? [],
+      remaining_seconds_today:
+        typeof raw.remaining_seconds_today === 'number'
+          ? Math.max(0, raw.remaining_seconds_today)
+          : undefined,
+      daily_remaining_seconds:
+        typeof raw.daily_remaining_seconds === 'number'
+          ? Math.max(0, raw.daily_remaining_seconds)
+          : undefined,
+      daily_quota_seconds_today:
+        typeof raw.daily_quota_seconds_today === 'number'
+          ? Math.max(0, raw.daily_quota_seconds_today)
+          : undefined,
+      extra_time_seconds_today:
+        typeof raw.extra_time_seconds_today === 'number'
+          ? Math.max(0, raw.extra_time_seconds_today)
+          : undefined,
+      remaining_limit_source: raw.remaining_limit_source ?? undefined,
     };
   }
 

@@ -14,6 +14,15 @@ export type RuleDecision = 'allow' | 'restrict' | 'block';
 
 export type ConnectivityState = 'online' | 'offline' | 'degraded';
 
+export type RemainingLimitSource =
+  | 'daily_quota'
+  | 'schedule'
+  | 'time_exemption'
+  | 'outside_schedule'
+  | 'manual_lock'
+  | 'category_quota'
+  | 'grace';
+
 export type RequestStatus = 'pending' | 'approved' | 'rejected' | 'expired';
 
 export type IssuableCommandType =
@@ -61,6 +70,11 @@ export interface DeviceInfo {
   policy_integrity_status: 'verified' | 'mismatch' | 'pending';
   revoked_at: string | null;
   remaining_seconds_today: number | null;
+  daily_remaining_seconds?: number | null;
+  daily_quota_seconds_today?: number | null;
+  extra_time_seconds_today?: number;
+  used_seconds_today?: number;
+  remaining_limit_source?: RemainingLimitSource | null;
   manual_lock: boolean;
   clock_suspect: boolean;
 }
@@ -196,6 +210,11 @@ export interface ReportSummary {
   top_apps: TopUsageItem[];
   top_domains: TopUsageItem[];
   category_breakdown?: Array<{ category: string; seconds: number }>;
+  remaining_seconds_today?: number | null;
+  daily_remaining_seconds?: number | null;
+  daily_quota_seconds_today?: number | null;
+  extra_time_seconds_today?: number;
+  remaining_limit_source?: RemainingLimitSource | null;
 }
 
 export interface AuditLogItem {

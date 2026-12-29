@@ -365,3 +365,71 @@ def test_record_activity_event_enforces_nt2_subject_validation(coordinator):
         coordinator.record_activity_event('app_start', r'C:\Users\Child\secret.exe')
     with pytest.raises(ValueError):
         coordinator.record_activity_event('domain_query', 'https://example.org/private')
+
+
+def test_warning_remaining_tracks_schedule_end_adjacent_slots_category_and_grace(coordinator):
+    from datetime import datetime, timedelta, timezone
+    from agent.core.clock import FakeClock
+    from agent.core.enforcement import GraceController
+
+    # 2026-12-07 is Monday (weekday == 0).
+    # Schedule 09:00-11:00, daily quota = 2 hours (7200s). At 10:55, only 5m remain before schedule end.
+    clock = FakeClock(datetime(2026, 12, 7, 10, 55, tzinfo=timezone.utc))
+    coordinator.clock = coordinator.effects.clock = clock
+    coordinator.grace = GraceController(clock)
+    policy = coordinator.policy['policy']
+    policy.update(
+        timezone='UTC',
+        manual_lock=False,
+        schedule=[{'day_of_week': 0, 'start': '09:00', 'end': '11:00'}],
+        quotas={'total_daily_seconds': 7200, 'category_daily_seconds': {}},
+    )
+    coordinator.decision({'locked': False}, session=2)
+    assert coordinator.broker.status['remaining_seconds'] == 7200
+    assert coordinator.broker.status['warning_remaining_seconds'] == 300
+    assert coordinator.broker.status['remaining_limit_source'] == 'schedule'
+    assert coordinator.broker.status['quota_available'] is True
+
+    # Adjacent schedule slots (09:00-11:00 + 11:00-13:00) must NOT falsely warn at 10:55.
+    policy['schedule'] = [
+        {'day_of_week': 0, 'start': '09:00', 'end': '11:00'},
+        {'day_of_week': 0, 'start': '11:00', 'end': '13:00'},
+    ]
+    coordinator.decision({'locked': False}, session=2)
+    assert coordinator.broker.status['warning_remaining_seconds'] == 7200
+
+    # Foreground app category quota remaining (60s left) must lower warning_remaining_seconds.
+    app = policy['apps'][0]
+    app['decision'] = 'allow'
+    app['category'] = 'games'
+    policy['quotas'] = {'total_daily_seconds': 7200, 'category_daily_seconds': {'games': 360}}
+    day = '2026-12-07'
+    coordinator.counter._credit(day, app['app_id'], 300)
+    coordinator.counter.connection.commit()
+    coordinator.decision({'locked': False, 'foreground_executable': app['executable_name']}, session=2)
+    assert coordinator.broker.status['remaining_seconds'] == 6900
+    assert coordinator.broker.status['warning_remaining_seconds'] == 60
+
+    # Hitting category quota triggers 60s grace: warning_remaining_seconds=0 and grace_remaining_seconds=60.
+    coordinator.counter._credit(day, app['app_id'], 60)
+    coordinator.counter.connection.commit()
+    coordinator.decision({'locked': False, 'foreground_executable': app['executable_name']}, session=2)
+    assert coordinator.broker.status['grace_remaining_seconds'] == 60
+    assert coordinator.broker.status['warning_remaining_seconds'] == 0
+    assert coordinator.broker.status['remaining_seconds'] == 0
+
+    # Active TEMPORARY_TIME_EXEMPTION expiring in 5 minutes while outside schedule warns at 300s.
+    policy['schedule'] = [{'day_of_week': 0, 'start': '09:00', 'end': '11:00'}]
+    clock.advance(360)  # 11:01 UTC -> outside schedule
+    coordinator.effects.apply({
+        'schema_version': 1,
+        'command_id': str(uuid4()),
+        'command_type': 'TEMPORARY_TIME_EXEMPTION',
+        'issued_at': clock.now_utc().isoformat(),
+        'expires_at': (clock.now_utc() + timedelta(minutes=5)).isoformat(),
+        'payload': {'grant_id': str(uuid4()), 'duration_seconds': 900, 'scope': 'time_limits'},
+        'status': 'delivered',
+    })
+    clock.advance(600)  # 15m exemption -> 5m (300s) left
+    coordinator.decision({'locked': False}, session=2)
+    assert coordinator.broker.status['warning_remaining_seconds'] == 300

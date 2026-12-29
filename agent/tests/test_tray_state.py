@@ -79,6 +79,14 @@ class TestTrayState:
         s.remaining_seconds = -10
         assert s.compute_warning_level() == 4
 
+        # Tham số remaining_seconds override (ví dụ warning_remaining_seconds của schedule/category)
+        s.remaining_seconds = 7200
+        assert s.compute_warning_level() == 0
+        assert s.compute_warning_level(600) == 1
+        assert s.compute_warning_level(300) == 2
+        assert s.compute_warning_level(60) == 3
+        assert s.compute_warning_level(0) == 4
+
     def test_offline_queue_accumulate_and_normalize_types(self):
         """Yêu cầu offline tích lũy và chuẩn hóa tên loại về contract request.schema.json."""
         s = TrayState()
@@ -347,9 +355,41 @@ class TestTrayAvailabilityAndOffscreenApp:
                 assert len(ipc.mock_sent_messages) == 1
                 assert ipc.mock_sent_messages[0]["message_type"] == "request.submit"
 
-                # _tick tại <= 10 phút phát cảnh báo mức 1
+                # _tick tại <= 10 phút phát cảnh báo mức 1 và hiển thị toast banner nổi
                 app_obj._tick()
                 assert 1 in app_obj._warned
+                assert app_obj._toast_banner is not None
+                assert app_obj._toast_banner.isVisible() is True
+                assert "10 phút" in app_obj._toast_banner._title_lbl.text()
+
+                # Xuống 5 phút (qua warning_remaining_seconds + schedule limit) -> menu & cảnh báo đồng bộ
+                app_obj.handle_ipc_message(
+                    {
+                        "message_type": "telemetry.sample",
+                        "payload": {
+                            "quota_seconds": 7200,
+                            "remaining_seconds": 3600,
+                            "warning_remaining_seconds": 300,
+                            "remaining_limit_source": "schedule",
+                            "rule_owner": "Mẹ Hoa",
+                        },
+                    }
+                )
+                app_obj._update_menu()
+                assert "00:05:00" in app_obj._time_action.text()
+                assert "hết khung giờ" in app_obj._time_action.text()
+                assert app_obj._rearm_warnings_for_level is not None
+                app_obj._show_warning(2)
+                app_obj._warned.add(2)
+                assert "5 phút" in app_obj._toast_banner._title_lbl.text()
+
+                # Khi phụ huynh cộng thêm giờ (từ 1 phút lên 6 phút, level giảm 3->1),
+                # _rearm_warnings_for_level phải mở khóa lại mức 2 & 3 để lần sau vẫn báo.
+                app_obj._warned.update({1, 2, 3})
+                app_obj._rearm_warnings_for_level(1)
+                assert app_obj._warned == {1}
+                app_obj._rearm_warnings_for_level(0)
+                assert app_obj._warned == set()
 
                 # Nhận command.lock → manual_lock + ghi nhận NT4 + gửi command.result
                 cmd_id = str(uuid.uuid4())

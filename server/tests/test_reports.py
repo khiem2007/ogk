@@ -528,3 +528,107 @@ def test_top_10_domains_combines_allowed_and_blocked_consistently_for_parent_and
             assert c_activity.json()["items"][0] == p_activity.json()["items"][0]
     finally:
         app.dependency_overrides.clear()
+
+
+def test_synchronized_remaining_time_matches_parent_and_child_across_grants_and_schedule(
+    migrated_sqlite: tuple[object, sessionmaker[Session]],
+    monkeypatch: pytest.MonkeyPatch,
+):
+    import json
+    from server.app.api import reports as reports_api
+    from server.app.models.entities import Grant, Policy
+    from server.app.services import quota as quota_service
+
+    _, TestSession = migrated_sqlite
+    # 2026-12-07 is Monday (day_of_week=0). 03:55 UTC = 10:55 Asia/Ho_Chi_Minh.
+    fixed_now = datetime(2026, 12, 7, 3, 55, 0)
+    monkeypatch.setattr(reports_api, "utc_now", lambda: fixed_now)
+    monkeypatch.setattr(quota_service, "utc_now", lambda: fixed_now)
+
+    child_user_id = "22222222-2222-2222-2222-222222222222"
+    child_session_id = "dddddddd-dddd-dddd-dddd-dddddddddddd"
+    policy_doc = {
+        "schema_version": 1,
+        "device_id": DEVICE_ID,
+        "policy_version": 1,
+        "issued_at": "2026-12-07T01:00:00Z",
+        "policy": {
+            "timezone": "Asia/Ho_Chi_Minh",
+            "idle_threshold_seconds": 300,
+            "manual_lock": False,
+            "schedule": [{"day_of_week": 0, "start": "09:00", "end": "11:00"}],
+            "quotas": {
+                "total_daily_seconds": 3600,
+                "weekend_daily_seconds": 7200,
+                "category_daily_seconds": {},
+            },
+            "apps": [],
+            "domains": {"mode": "blocklist", "hard_block": [], "explicit_allow": []},
+        },
+    }
+
+    real_now = utc_now()
+    with TestSession() as db:
+        db.add(User(id=PARENT_ID, email="sync-parent@example.test", password_hash="hash", role="parent", created_at=fixed_now))
+        db.flush()
+        db.add(Child(id=CHILD_ID, owner_id=PARENT_ID, display_name="Sync Child", timezone="Asia/Ho_Chi_Minh"))
+        db.flush()
+        db.add(User(id=child_user_id, email="sync-child@example.test", password_hash="hash", role="child-view", child_id=CHILD_ID, created_at=fixed_now))
+        db.add(Device(id=DEVICE_ID, child_id=CHILD_ID, name="Sync PC", token_hash=None, revoked_at=None))
+        db.flush()
+        db.add(AuthSession(id=SESSION_ID, user_id=PARENT_ID, csrf_token_hash=hash_csrf_token(CSRF), expires_at=real_now + timedelta(hours=1), revoked_at=None, created_at=real_now))
+        db.add(AuthSession(id=child_session_id, user_id=child_user_id, csrf_token_hash=hash_csrf_token(CSRF), expires_at=real_now + timedelta(hours=1), revoked_at=None, created_at=real_now))
+        db.add(Policy(id=str(uuid.uuid4()), device_id=DEVICE_ID, version=1, document_json=json.dumps(policy_doc), created_by=PARENT_ID, created_at=fixed_now - timedelta(hours=2)))
+        # 10 minutes (600s) measured usage today + 15 minutes (900s) approved EXTRA_TIME grant.
+        db.add(UsageInterval(
+            id=str(uuid.uuid4()), event_id=str(uuid.uuid4()), device_id=DEVICE_ID,
+            start_utc=datetime(2026, 12, 7, 2, 0), end_utc=datetime(2026, 12, 7, 2, 10),
+            active_seconds=600, app_id=None, sequence=1, boot_id=str(uuid.uuid4()),
+        ))
+        db.add(Grant(
+            id=str(uuid.uuid4()), request_id=None, device_id=DEVICE_ID,
+            scope_json=json.dumps({"local_date": "2026-12-07", "amount_seconds": 900}),
+            valid_from=fixed_now - timedelta(minutes=10),
+            valid_until=fixed_now + timedelta(hours=5),
+            amount_seconds=900,
+            local_date="2026-12-07",
+        ))
+        db.commit()
+
+    def override_db():
+        session = TestSession()
+        try:
+            yield session
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_db_session] = override_db
+    try:
+        with TestClient(app) as client:
+            # Schedule ends at 11:00 local (300s left), while daily quota + extra - used = 3600 + 900 - 600 = 3900s.
+            p_dev = client.get("/api/v1/devices", cookies=cookies()).json()[0]
+            c_dev = client.get("/api/v1/devices", cookies={"ogk_session": child_session_id}).json()[0]
+            p_daily = client.get(f"/api/v1/reports/daily?device_id={DEVICE_ID}", cookies=cookies()).json()
+            c_daily = client.get(f"/api/v1/reports/daily?device_id={DEVICE_ID}", cookies={"ogk_session": child_session_id}).json()
+
+            assert p_dev == c_dev
+            assert p_dev["remaining_seconds_today"] == 300
+            assert p_dev["daily_remaining_seconds"] == 3900
+            assert p_dev["daily_quota_seconds_today"] == 4500
+            assert p_dev["extra_time_seconds_today"] == 900
+            assert p_dev["used_seconds_today"] == 600
+            assert p_dev["remaining_limit_source"] == "schedule"
+
+            # /reports/daily matches /devices identically for both Parent and Child.
+            for rep in (p_daily, c_daily):
+                assert rep["remaining_seconds_today"] == 300
+                assert rep["daily_remaining_seconds"] == 3900
+                assert rep["daily_quota_seconds_today"] == 4500
+                assert rep["extra_time_seconds_today"] == 900
+                assert rep["remaining_limit_source"] == "schedule"
+    finally:
+        app.dependency_overrides.clear()

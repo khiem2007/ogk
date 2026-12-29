@@ -390,6 +390,76 @@ class InfoTabsDialog(QDialog):
 
 
 # ------------------------------------------------------------------ #
+#  _ToastBanner — thông báo nổi không chặn (không bị DND nuốt)        #
+# ------------------------------------------------------------------ #
+
+class _ToastBanner(QWidget):
+    """
+    Banner thông báo nổi góc dưới-phải, KHÔNG lấy focus của trẻ (non-blocking)
+    để cảnh báo 10/5/1 phút và grace 60s luôn hiển thị ngay cả khi Windows
+    Focus Assist / Do Not Disturb tắt toast hệ thống.
+    """
+
+    def __init__(self, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self.setWindowFlags(
+            Qt.WindowType.Tool
+            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.WindowDoesNotAcceptFocus
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+        self.setFixedWidth(360)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setSpacing(6)
+
+        header = QHBoxLayout()
+        self._title_lbl = QLabel("")
+        self._title_lbl.setWordWrap(True)
+        self._title_lbl.setStyleSheet("font-weight: 700; font-size: 14px; color: #111827;")
+        close_btn = QPushButton("✕")
+        close_btn.setFixedSize(24, 24)
+        close_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        close_btn.setStyleSheet(
+            "QPushButton { border: none; background: transparent; font-weight: 700; color: #4B5563; }"
+            "QPushButton:hover { color: #111827; }"
+        )
+        close_btn.clicked.connect(self.hide)
+        header.addWidget(self._title_lbl, 1)
+        header.addWidget(close_btn, 0, Qt.AlignmentFlag.AlignTop)
+        layout.addLayout(header)
+
+        self._body_lbl = QLabel("")
+        self._body_lbl.setWordWrap(True)
+        self._body_lbl.setStyleSheet("font-size: 13px; color: #374151;")
+        layout.addWidget(self._body_lbl)
+
+        self._hide_timer = QTimer(self)
+        self._hide_timer.setSingleShot(True)
+        self._hide_timer.timeout.connect(self.hide)
+
+    def show_notice(self, title: str, text: str, *, accent: str = "#F59E0B", duration_ms: int = 8000) -> None:
+        self._title_lbl.setText(title)
+        self._body_lbl.setText(text)
+        self.setStyleSheet(
+            f"QWidget {{ background-color: #FFFFFF; border: 2px solid {accent}; border-radius: 10px; }}"
+            "QLabel { border: none; background: transparent; }"
+        )
+        self.adjustSize()
+        screen = QApplication.primaryScreen()
+        if screen is not None:
+            area = screen.availableGeometry()
+            x = max(area.left() + 12, area.right() - self.width() - 16)
+            y = max(area.top() + 12, area.bottom() - self.height() - 16)
+            self.move(x, y)
+        self.show()
+        self.raise_()
+        self._hide_timer.start(duration_ms)
+
+
+# ------------------------------------------------------------------ #
 #  OgkTrayApp — entry point                                            #
 # ------------------------------------------------------------------ #
 
@@ -420,6 +490,7 @@ class OgkTrayApp(QApplication):
         self.state = state or TrayState()
         self.ipc = ipc or IPCClient(mock=os.environ.get("OGK_MOCK_IPC", "0") == "1")
         self._blocking_dialog: Optional[BlockingDialog] = None
+        self._toast_banner: Optional[_ToastBanner] = None
         self._warned: set[int] = set()
         self._grace_secs: int = 0
         self._ipc_thread: Optional[QThread] = None
@@ -512,15 +583,27 @@ class OgkTrayApp(QApplication):
             self._ipc_poll_pending = True
             self._poll_requested.emit()
 
+    def _show_toast_banner(self, title: str, text: str, *, accent: str = "#F59E0B", duration_ms: int = 8000) -> None:
+        if self._toast_banner is None:
+            self._toast_banner = _ToastBanner()
+        self._toast_banner.show_notice(title, text, accent=accent, duration_ms=duration_ms)
+
+    def _rearm_warnings_for_level(self, level: int) -> None:
+        """Xóa các mốc cảnh báo cao hơn mức hiện tại để báo lại nếu thời gian vừa được gia hạn."""
+        if level <= 0:
+            self._warned.clear()
+        else:
+            self._warned.difference_update({w for w in self._warned if w > level})
+
     def _show_warning(self, level: int) -> None:
         """Phát cảnh báo không chặn tại các ngưỡng 10 / 5 / 1 phút và grace 60s."""
         msgs = {
-            1: ("⚠️ Còn 10 phút", "Em còn khoảng 10 phút sử dụng máy. Nhớ lưu bài dần nhé!"),
-            2: ("⚠️ Còn 5 phút", "Em còn khoảng 5 phút. Hãy chuẩn bị lưu bài đang làm nhé!"),
-            3: ("🚨 Còn 1 phút!", "Chỉ còn 1 phút nữa. Hãy lưu bài ngay nhé!"),
-            4: ("🔒 Hết giờ — 60 giây lưu bài", "Em đã dùng hết giờ hôm nay. Máy sẽ khóa sau 60 giây."),
+            1: ("⚠️ Còn 10 phút", "Em còn khoảng 10 phút sử dụng máy. Nhớ lưu bài dần nhé!", "#F59E0B"),
+            2: ("⚠️ Còn 5 phút", "Em còn khoảng 5 phút. Hãy chuẩn bị lưu bài đang làm nhé!", "#F97316"),
+            3: ("🚨 Còn 1 phút!", "Chỉ còn 1 phút nữa. Hãy lưu bài ngay nhé!", "#EF4444"),
+            4: ("🔒 Hết giờ — 60 giây lưu bài", "Em đã dùng hết giờ hôm nay. Máy sẽ khóa sau 60 giây.", "#DC2626"),
         }
-        title, text = msgs.get(level, ("", ""))
+        title, text, accent = msgs.get(level, ("", "", "#F59E0B"))
         if title:
             self._tray.showMessage(
                 title,
@@ -528,6 +611,7 @@ class OgkTrayApp(QApplication):
                 QSystemTrayIcon.MessageIcon.Warning,
                 5000,
             )
+            self._show_toast_banner(title, text, accent=accent, duration_ms=9000 if level >= 3 else 7000)
 
     def show_block_notice(
         self,
@@ -548,6 +632,7 @@ class OgkTrayApp(QApplication):
             QSystemTrayIcon.MessageIcon.Information,
             5000,
         )
+        self._show_toast_banner("OpenGuard Kids — Giải thích giới hạn", explanation, accent="#2563EB", duration_ms=6000)
         return explanation
 
     def _show_blocking(self, reason_code: str, rule_owner: str = "Phụ huynh", target: str = "") -> None:
@@ -565,11 +650,37 @@ class OgkTrayApp(QApplication):
         pending_str = f" (Chưa gửi: {pending})" if pending > 0 else ""
 
         if not self.state.initialized and self.state.quota_seconds == 0:
-            self._time_action.setText(f"⏱ Chờ đồng bộ hạn mức...{pending_str}")
-        else:
+            time_label = f"⏱ Chờ đồng bộ hạn mức...{pending_str}"
+        elif self.state.manual_lock:
             rem = _fmt_seconds(self.state.remaining_seconds)
-            lock_indicator = " 🔒" if self.state.manual_lock else ""
-            self._time_action.setText(f"⏱ Còn lại: {rem}{lock_indicator}{pending_str}")
+            time_label = f"⏱ Đang khóa thủ công (ngày còn: {rem}) 🔒{pending_str}"
+        elif self.state.remaining_limit_source == "outside_schedule":
+            daily_rem = _fmt_seconds(self.state.remaining_seconds)
+            time_label = f"⏱ Ngoài khung giờ (ngày còn: {daily_rem}){pending_str}"
+        elif (
+            self.state.warning_remaining_seconds is not None
+            and self.state.remaining_limit_source in {"schedule", "time_exemption", "category_quota"}
+            and self.state.warning_remaining_seconds != self.state.remaining_seconds
+        ):
+            eff_rem = _fmt_seconds(self.state.warning_remaining_seconds)
+            daily_rem = _fmt_seconds(self.state.remaining_seconds)
+            if self.state.remaining_limit_source == "schedule":
+                time_label = f"⏱ Còn lại: {eff_rem} (hết khung giờ · ngày: {daily_rem}){pending_str}"
+            elif self.state.remaining_limit_source == "time_exemption":
+                time_label = f"⏱ Còn lại: {eff_rem} (miễn trừ tạm){pending_str}"
+            else:
+                time_label = f"⏱ Còn lại: {eff_rem} (nhóm app · ngày: {daily_rem}){pending_str}"
+        else:
+            effective = (
+                self.state.warning_remaining_seconds
+                if self.state.warning_remaining_seconds is not None
+                else self.state.remaining_seconds
+            )
+            rem = _fmt_seconds(effective)
+            time_label = f"⏱ Còn lại: {rem}{pending_str}"
+
+        self._time_action.setText(time_label)
+        self._tray.setToolTip(f"OpenGuard Kids — {time_label}")
 
         conn_labels = {
             "online": "🟢 Đang kết nối",
@@ -604,8 +715,12 @@ class OgkTrayApp(QApplication):
                 self.state.quota_seconds = max(0, payload["quota_seconds"])
             if "remaining_seconds" in payload and isinstance(payload["remaining_seconds"], int):
                 self.state.remaining_seconds = max(0, payload["remaining_seconds"])
-                if self.state.remaining_seconds > 600:
-                    self._warned.clear()
+                warn_rem = payload.get("warning_remaining_seconds")
+                self.state.warning_remaining_seconds = max(0, warn_rem) if isinstance(warn_rem, int) else None
+                limit_src = payload.get("remaining_limit_source")
+                self.state.remaining_limit_source = limit_src if isinstance(limit_src, str) else None
+                effective_rem = self.state.warning_remaining_seconds if self.state.warning_remaining_seconds is not None else self.state.remaining_seconds
+                self._rearm_warnings_for_level(self.state.compute_warning_level(effective_rem))
             if "rule_owner" in payload and isinstance(payload["rule_owner"], str):
                 self.state.rule_owner = payload["rule_owner"]
             if payload.get("manual_lock") is False and self.state.manual_lock:
@@ -711,6 +826,10 @@ class OgkTrayApp(QApplication):
 
     def shutdown(self) -> None:
         self._timer.stop()
+        if self._toast_banner is not None:
+            self._toast_banner.close()
+            self._toast_banner.deleteLater()
+            self._toast_banner = None
         if self._ipc_thread is not None:
             self._ipc_thread.quit()
             self._ipc_thread.wait(1500)

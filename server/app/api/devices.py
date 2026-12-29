@@ -22,6 +22,7 @@ from server.app.auth.security import (
 from server.app.db.session import get_db_session
 from server.app.services.policy import (get_current_policy, parse_policy_document,
     create_policy_snapshot, initial_policy, load_signing_material)
+from server.app.services.quota import compute_device_time_status, effective_manual_lock
 from server.app.models.entities import (
     AuditLog,
     Child,
@@ -84,6 +85,12 @@ class DeviceSummary(BaseModel):
     server_policy_version: int
     applied_policy_version: int | None
     manual_lock: bool
+    remaining_seconds_today: int | None = None
+    daily_remaining_seconds: int | None = None
+    daily_quota_seconds_today: int | None = None
+    extra_time_seconds_today: int = 0
+    used_seconds_today: int = 0
+    remaining_limit_source: str | None = None
 
 
 def _client_ip(request: Request) -> str:
@@ -474,17 +481,15 @@ def list_devices(
     summaries = []
     for device in rows:
         current = get_current_policy(db, device_id=device.id)
-        policy = parse_policy_document(current.document_json)["policy"] if current else {}
-        manual_lock = bool(policy.get("manual_lock", False))
-        latest_command = db.query(Command).filter(
-            Command.device_id == device.id,
-            Command.type.in_(["LOCK_SESSION", "CLEAR_MANUAL_LOCK"]),
-            Command.status == "executed",
-            Command.resolved_at.is_not(None),
-            *([or_(Command.resolved_at >= current.created_at, Command.issued_at >= current.created_at)] if current else []),
-        ).order_by(Command.issued_at.desc(), Command.resolved_at.desc()).first()
-        if latest_command:
-            manual_lock = latest_command.type == "LOCK_SESSION"
+        child = db.get(Child, device.child_id)
+        manual_lock = effective_manual_lock(db, device_id=device.id, current_policy=current)
+        time_status = compute_device_time_status(
+            db,
+            device=device,
+            child=child,
+            current_policy=current,
+            manual_lock=manual_lock,
+        )
         summaries.append(DeviceSummary(
             id=device.id,
             child_id=device.child_id,
@@ -495,6 +500,7 @@ def list_devices(
             server_policy_version=current.version if current else 0,
             applied_policy_version=device.applied_policy_version,
             manual_lock=manual_lock,
+            **time_status,
         ))
     return summaries
 

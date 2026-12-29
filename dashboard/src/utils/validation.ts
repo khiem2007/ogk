@@ -1,4 +1,10 @@
-import type { ScheduleSlot } from '../types/ogk';
+import type {
+  DeviceInfo,
+  PolicySnapshotResponse,
+  RemainingLimitSource,
+  ReportSummary,
+  ScheduleSlot,
+} from '../types/ogk';
 
 export const DAY_LABELS = [
   'Thứ 2',
@@ -108,6 +114,120 @@ export function formatDuration(seconds: number): string {
     return `${hours}g ${minutes}p`;
   }
   return `${minutes}p`;
+}
+
+/**
+ * Format remaining time with second-level precision in the <= 10 minute warning
+ * window so Dashboard matches Tray's HH:MM:SS countdown without rounding < 1m to 0p.
+ */
+export function formatRemainingTime(seconds: number): string {
+  const clamped = Math.max(0, Math.floor(seconds));
+  if (clamped === 0) {
+    return '0p';
+  }
+  const hours = Math.floor(clamped / 3600);
+  const minutes = Math.floor((clamped % 3600) / 60);
+  const secs = clamped % 60;
+  if (hours > 0) {
+    return `${hours}g ${minutes}p`;
+  }
+  if (clamped <= 600 && secs > 0) {
+    return minutes > 0 ? `${minutes}p ${String(secs).padStart(2, '0')}s` : `${secs}s`;
+  }
+  return `${minutes}p`;
+}
+
+export function describeRemainingLimitSource(source?: RemainingLimitSource | null): string | null {
+  switch (source) {
+    case 'manual_lock':
+      return 'Đang khóa thủ công';
+    case 'outside_schedule':
+      return 'Ngoài khung giờ được phép';
+    case 'schedule':
+      return 'Theo mốc kết thúc khung giờ';
+    case 'time_exemption':
+      return 'Đang miễn trừ tạm thời';
+    case 'category_quota':
+      return 'Theo hạn mức nhóm ứng dụng';
+    case 'grace':
+      return 'Đang trong 60 giây lưu bài';
+    case 'daily_quota':
+      return 'Theo hạn mức ngày';
+    default:
+      return null;
+  }
+}
+
+export interface SyncedRemainingTime {
+  remainingSeconds: number | null;
+  dailyRemainingSeconds: number | null;
+  dailyQuotaSeconds: number | null;
+  extraTimeSeconds: number;
+  usedSeconds: number;
+  limitSource: RemainingLimitSource | null;
+}
+
+export function resolveSyncedRemainingTime(
+  device: DeviceInfo | null,
+  policySnapshot: PolicySnapshotResponse | null,
+  dailyReport: ReportSummary | null,
+  todayWeekday: number,
+): SyncedRemainingTime {
+  const quotas = policySnapshot?.policy.quotas;
+  const fallbackBaseQuota =
+    todayWeekday >= 5
+      ? (quotas?.weekend_daily_seconds ?? quotas?.total_daily_seconds ?? null)
+      : (quotas?.total_daily_seconds ?? null);
+
+  const usedSeconds =
+    dailyReport?.measured_total_seconds ??
+    (typeof device?.used_seconds_today === 'number' ? device.used_seconds_today : 0);
+
+  const extraTimeSeconds =
+    typeof dailyReport?.extra_time_seconds_today === 'number'
+      ? dailyReport.extra_time_seconds_today
+      : typeof device?.extra_time_seconds_today === 'number'
+        ? device.extra_time_seconds_today
+        : 0;
+
+  const dailyQuotaSeconds =
+    typeof dailyReport?.daily_quota_seconds_today === 'number'
+      ? dailyReport.daily_quota_seconds_today
+      : typeof device?.daily_quota_seconds_today === 'number'
+        ? device.daily_quota_seconds_today
+        : fallbackBaseQuota !== null
+          ? fallbackBaseQuota + extraTimeSeconds
+          : null;
+
+  const dailyRemainingSeconds =
+    typeof dailyReport?.daily_remaining_seconds === 'number'
+      ? dailyReport.daily_remaining_seconds
+      : typeof device?.daily_remaining_seconds === 'number'
+        ? device.daily_remaining_seconds
+        : dailyQuotaSeconds !== null
+          ? Math.max(0, dailyQuotaSeconds - usedSeconds)
+          : null;
+
+  const remainingSeconds =
+    typeof dailyReport?.remaining_seconds_today === 'number'
+      ? dailyReport.remaining_seconds_today
+      : typeof device?.remaining_seconds_today === 'number'
+        ? device.remaining_seconds_today
+        : dailyRemainingSeconds;
+
+  const limitSource: RemainingLimitSource | null =
+    dailyReport?.remaining_limit_source ??
+    device?.remaining_limit_source ??
+    (device?.manual_lock ? 'manual_lock' : remainingSeconds !== null ? 'daily_quota' : null);
+
+  return {
+    remainingSeconds,
+    dailyRemainingSeconds,
+    dailyQuotaSeconds,
+    extraTimeSeconds,
+    usedSeconds,
+    limitSource,
+  };
 }
 
 export function formatTimeShort(isoString: string): string {

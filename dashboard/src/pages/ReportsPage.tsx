@@ -1,17 +1,27 @@
 import { useState } from 'react';
+import { getLocalDateIso } from '../api/client';
 import type {
   AuditLogItem,
   ChildProfile,
   DeleteAllStatus,
   DeviceInfo,
+  PolicySnapshotResponse,
   ReportSummary,
 } from '../types/ogk';
 import { buildReportCsv, triggerCsvDownload } from '../utils/reportExport';
-import { formatDuration, formatTimeShort } from '../utils/validation';
+import {
+  describeRemainingLimitSource,
+  formatDuration,
+  formatRemainingTime,
+  formatTimeShort,
+  resolveSyncedRemainingTime,
+} from '../utils/validation';
 
 interface ReportsPageProps {
   child: ChildProfile;
   device: DeviceInfo | null;
+  policySnapshot?: PolicySnapshotResponse | null;
+  dailyReport?: ReportSummary | null;
   report: ReportSummary | null;
   auditLogs: AuditLogItem[];
   deleteStatus: DeleteAllStatus;
@@ -26,6 +36,8 @@ interface ReportsPageProps {
 export function ReportsPage({
   child,
   device,
+  policySnapshot = null,
+  dailyReport = null,
   report,
   auditLogs,
   deleteStatus,
@@ -37,6 +49,15 @@ export function ReportsPage({
   onDemoCompleteAgentPurge,
 }: ReportsPageProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const jsDay = new Date(`${getLocalDateIso(child.timezone)}T00:00:00Z`).getUTCDay();
+  const todayWeekday = jsDay === 0 ? 6 : jsDay - 1;
+  const synced = resolveSyncedRemainingTime(
+    device,
+    policySnapshot,
+    dailyReport ?? (period === 'daily' ? report : null),
+    todayWeekday,
+  );
+  const limitSourceLabel = describeRemainingLimitSource(synced.limitSource);
 
   return (
     <div>
@@ -98,14 +119,41 @@ export function ReportsPage({
 
           <div className="ogk-grid-3">
             <article className="card">
-              <div className="metric-sub">Thời gian đo thật ({report.date_label})</div>
-              <div className="metric-value">{formatDuration(report.measured_total_seconds)}</div>
+              <div className="metric-sub">Thời gian còn lại hôm nay (đồng bộ Tray)</div>
+              <div
+                className="metric-value"
+                style={{
+                  color:
+                    synced.remainingSeconds !== null && synced.remainingSeconds <= 300
+                      ? '#b91c1c'
+                      : undefined,
+                }}
+              >
+                {synced.remainingSeconds === null
+                  ? 'Chưa có chính sách'
+                  : formatRemainingTime(synced.remainingSeconds)}
+              </div>
+              <div className="metric-sub" style={{ marginTop: 4 }}>
+                {synced.dailyQuotaSeconds !== null
+                  ? `Hôm nay đã dùng ${formatDuration(synced.usedSeconds)} / ${formatDuration(synced.dailyQuotaSeconds)}${synced.extraTimeSeconds > 0 ? ` (+${formatDuration(synced.extraTimeSeconds)} gia hạn)` : ''}`
+                  : `Thời gian đo thật (${report.date_label}): ${formatDuration(report.measured_total_seconds)}`}
+              </div>
+              {limitSourceLabel && (
+                <div className="metric-sub" style={{ marginTop: 2 }}>
+                  {limitSourceLabel}
+                  {synced.dailyRemainingSeconds !== null &&
+                    synced.remainingSeconds !== null &&
+                    synced.dailyRemainingSeconds !== synced.remainingSeconds &&
+                    ` · Hạn mức ngày còn ${formatRemainingTime(synced.dailyRemainingSeconds)}`}
+                </div>
+              )}
             </article>
             <article className="card">
-              <div className="metric-sub">Ước lượng khi degraded / Số lần bị chặn</div>
-              <div className="metric-value" style={{ fontSize: '1.35rem' }}>
-                {formatDuration(report.estimated_degraded_seconds)} · {report.blocked_attempts_count}{' '}
-                lần chặn
+              <div className="metric-sub">Thời gian đo thật ({report.date_label})</div>
+              <div className="metric-value">{formatDuration(report.measured_total_seconds)}</div>
+              <div className="metric-sub" style={{ marginTop: 4 }}>
+                Ước lượng degraded: {formatDuration(report.estimated_degraded_seconds)} ·{' '}
+                {report.blocked_attempts_count} lần chặn
               </div>
             </article>
             <article className="card">

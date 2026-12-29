@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { createOgkClient, initialDevicePolicy, OgkApiError, type ApiMode, type OgkClient } from './api/client';
+import { createOgkClient, getLocalDateIso, initialDevicePolicy, OgkApiError, type ApiMode, type OgkClient } from './api/client';
 import { AppsSchedulePage } from './pages/AppsSchedulePage';
 import { ChildrenDevicesPage } from './pages/ChildrenDevicesPage';
 import { CommandsPage } from './pages/CommandsPage';
@@ -24,6 +24,11 @@ import type {
   ReportSummary,
   UserRole,
 } from './types/ogk';
+import {
+  describeRemainingLimitSource,
+  formatRemainingTime,
+  resolveSyncedRemainingTime,
+} from './utils/validation';
 
 type NavTab =
   | 'overview'
@@ -238,6 +243,67 @@ export function App() {
 
   const isChildView = user?.role === 'child-view';
   const pendingRequestsCount = requests.filter((r) => r.status === 'pending').length;
+
+  const selectedTodayWeekday = useMemo(() => {
+    const jsDay = new Date(`${getLocalDateIso(selectedChild?.timezone)}T00:00:00Z`).getUTCDay();
+    return jsDay === 0 ? 6 : jsDay - 1;
+  }, [selectedChild?.timezone]);
+
+  const syncedRemaining = useMemo(
+    () => resolveSyncedRemainingTime(selectedDevice, policySnapshot, dailyReport, selectedTodayWeekday),
+    [selectedDevice, policySnapshot, dailyReport, selectedTodayWeekday],
+  );
+
+  // Live background sync (5s) in API mode so Parent Dashboard, Child Dashboard,
+  // and Windows Tray stay synchronized without resetting unsaved policy drafts.
+  useEffect(() => {
+    if (apiMode !== 'api' || !user || !selectedDevice?.id) {
+      return;
+    }
+    let active = true;
+    let inFlight = false;
+    const deviceId = selectedDevice.id;
+    const tz = selectedChild?.timezone;
+
+    const syncLiveStatus = async () => {
+      if (!active || inFlight) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      inFlight = true;
+      try {
+        const [devs, daily, reqs] = await Promise.all([
+          client.listDevices(),
+          client.getReport(deviceId, 'daily', tz),
+          client.listRequests(),
+        ]);
+        if (!active) return;
+        setDevices(devs);
+        setDailyReport(daily);
+        if (reportPeriod === 'daily') {
+          setReport(daily);
+        }
+        setRequests(reqs);
+      } catch {
+        // Keep current screen state on transient polling hiccup.
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      void syncLiveStatus();
+    }, 5000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void syncLiveStatus();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [apiMode, client, reportPeriod, selectedChild?.timezone, selectedDevice?.id, user]);
 
   async function handleSelectChild(nextChildId: string) {
     setSelectedChildId(nextChildId);
@@ -476,13 +542,47 @@ export function App() {
                 </label>
               </div>
 
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => void refreshAll(client)}
-              >
-                Làm mới dữ liệu
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                {selectedDevice && syncedRemaining.remainingSeconds !== null && (
+                  <span
+                    className="pill"
+                    style={{
+                      background:
+                        syncedRemaining.remainingSeconds <= 0 || syncedRemaining.limitSource === 'manual_lock'
+                          ? '#fee2e2'
+                          : syncedRemaining.remainingSeconds <= 300
+                            ? '#ffedd5'
+                            : '#dcfce7',
+                      color:
+                        syncedRemaining.remainingSeconds <= 0 || syncedRemaining.limitSource === 'manual_lock'
+                          ? '#991b1b'
+                          : syncedRemaining.remainingSeconds <= 300
+                            ? '#9a3412'
+                            : '#166534',
+                      fontWeight: 600,
+                    }}
+                    title={describeRemainingLimitSource(syncedRemaining.limitSource) ?? undefined}
+                  >
+                    ⏱ Còn lại: {formatRemainingTime(syncedRemaining.remainingSeconds)}
+                    {syncedRemaining.limitSource === 'outside_schedule'
+                      ? ' (Ngoài khung giờ)'
+                      : syncedRemaining.limitSource === 'manual_lock'
+                        ? ' (Khóa thủ công)'
+                        : syncedRemaining.limitSource === 'schedule'
+                          ? ' (Hết khung giờ)'
+                          : syncedRemaining.limitSource === 'time_exemption'
+                            ? ' (Miễn trừ tạm)'
+                            : ''}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => void refreshAll(client)}
+                >
+                  Làm mới dữ liệu
+                </button>
+              </div>
             </div>
 
             {isChildView && (
@@ -615,6 +715,8 @@ export function App() {
               <ReportsPage
                 child={selectedChild}
                 device={selectedDevice}
+                policySnapshot={policySnapshot}
+                dailyReport={dailyReport}
                 report={report}
                 auditLogs={auditLogs}
                 deleteStatus={deleteStatus}

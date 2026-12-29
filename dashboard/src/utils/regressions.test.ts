@@ -4,7 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { DemoOgkClient, HttpOgkClient, getLocalDateIso, getLocalMondayIso, initialDevicePolicy, serializePolicyForContract } from '../api/client';
 import { DOMAIN_CATALOG } from '../data/domainCatalog';
 import { OverviewPage } from '../pages/OverviewPage';
-import { formatDuration, validateScheduleSlots } from './validation';
+import { ReportsPage } from '../pages/ReportsPage';
+import { formatDuration, formatRemainingTime, validateScheduleSlots } from './validation';
 import { buildReportCsv, escapeCsvCell } from './reportExport';
 import { getEffectiveDomainAccess, setDomainAccessPermission } from './webFilter';
 
@@ -62,10 +63,11 @@ it('fills selected category domains from the shared catalog before saving', asyn
 it('does not turn absent server rules into saved defaults or zero remaining time', async () => {
   const demo = new DemoOgkClient({ startAuthenticated: true });
   const [device] = await demo.listDevices();
+  const serverDeviceWithoutQuota = { ...device, remaining_seconds_today: undefined };
   const snapshot = await demo.getPolicy(device.id);
   snapshot.policy.domains.category_rules = [];
   snapshot.policy.quotas.category_daily_seconds = {};
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(url.endsWith('/policy') ? snapshot : [device]))));
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(url.endsWith('/policy') ? snapshot : [serverDeviceWithoutQuota]))));
   const client = new HttpOgkClient();
   const actual = await client.getPolicy(device.id);
   expect(actual.policy.domains.category_rules).toEqual([]);
@@ -215,4 +217,75 @@ it('builds UTF-8 BOM CSV reports and neutralizes spreadsheet formula injection (
   expect(csv).toContain(`"'+Evil, ""Child"" (${report.date_label})"`);
   expect(csv).toContain('Top_Domain,hcm.edu.vn,education,0,7,0');
   expect(csv).toContain("Top_Domain,'=CMD(),web,0,0,2");
+});
+
+it('synchronizes remaining time across server API, Parent OverviewPage, and Child ReportsPage', async () => {
+  const demo = new DemoOgkClient({ startAuthenticated: true });
+  const [baseDevice] = await demo.listDevices();
+  const [child] = await demo.listChildren();
+  const snapshot = await demo.getPolicy(baseDevice.id);
+  const serverDevice = {
+    ...baseDevice,
+    remaining_seconds_today: 295,
+    daily_remaining_seconds: 4200,
+    daily_quota_seconds_today: 5400,
+    extra_time_seconds_today: 900,
+    used_seconds_today: 1200,
+    remaining_limit_source: 'schedule' as const,
+  };
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([serverDevice]))));
+  const client = new HttpOgkClient();
+  const [loadedDevice] = await client.listDevices();
+  expect(loadedDevice.remaining_seconds_today).toBe(295);
+  expect(loadedDevice.daily_remaining_seconds).toBe(4200);
+  expect(loadedDevice.extra_time_seconds_today).toBe(900);
+  expect(loadedDevice.remaining_limit_source).toBe('schedule');
+
+  const daily = {
+    ...(await demo.getReport(baseDevice.id, 'daily')),
+    measured_total_seconds: 1200,
+    remaining_seconds_today: 295,
+    daily_remaining_seconds: 4200,
+    daily_quota_seconds_today: 5400,
+    extra_time_seconds_today: 900,
+    remaining_limit_source: 'schedule' as const,
+  };
+
+  const parentHtml = renderToStaticMarkup(createElement(OverviewPage, {
+    child,
+    device: loadedDevice,
+    policySnapshot: snapshot,
+    report: daily,
+    dailyReport: daily,
+    requests: [],
+    onGoToRequests: () => {},
+  }));
+  const childHtml = renderToStaticMarkup(createElement(ReportsPage, {
+    child,
+    device: loadedDevice,
+    policySnapshot: snapshot,
+    dailyReport: daily,
+    report: daily,
+    auditLogs: [],
+    deleteStatus: {
+      status: 'idle',
+      requested_at: null,
+      server_purged: false,
+      agent_cache_purged: false,
+      message: '',
+    },
+    period: 'daily',
+    isChildView: true,
+    isDemoMode: false,
+    onPeriodChange: () => {},
+    onRequestDeleteAll: async () => {},
+  }));
+
+  expect(formatRemainingTime(295)).toBe('4p 55s');
+  expect(formatRemainingTime(45)).toBe('45s');
+  for (const html of [parentHtml, childHtml]) {
+    expect(html).toContain('4p 55s');
+    expect(html).toContain('(+15p gia hạn)');
+    expect(html).toContain('Hạn mức ngày còn 1g 10p');
+  }
 });
