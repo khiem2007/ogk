@@ -1,0 +1,79 @@
+\documentclass[12pt]{article}
+
+\usepackage{hcmus-report-template}
+\usepackage{array,tabularx,tikz}
+
+% Disable indentation on new paragraphs
+\setlength{\parindent}{0pt}
+
+% Line spacing 1.5
+\renewcommand{\baselinestretch}{1.5}
+
+% Support wrapping columns, inline identifiers, and TikZ diagrams without altering template layout
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\setlength{\emergencystretch}{2em}
+\tikzset{box/.style={draw,rounded corners=2pt,fill=blue!5,align=center,inner sep=5pt,font=\small}}
+\newcommand{\id}[1]{\texttt{\detokenize{#1}}}
+
+% Optional: graphic path
+% \graphicspath{PATH_TO_GRAPHIC_FOLDER}
+
+% To use Times font family, uncomment this row
+% \usepackage{mathptmx}
+
+% To use roman section / subsection, uncomment these rows
+% \renewcommand{\thesection}{\Roman{section}}
+% \renewcommand{\thesubsection}{\thesection.\Roman{subsection}}
+
+% Define course name, report name and report title.
+\newcommand{\coursename}{Mạng Máy Tính}
+\newcommand{\reportname}{OpenGuard Kids -- Xây dựng ứng dụng hỗ trợ quản lý việc sử dụng máy tính của trẻ em}
+\newcommand{\reporttitle}{Báo cáo Đồ án Mạng Máy Tính}
+
+\newcommand{\studentname}{TV1: Trần Hoàng Huy Anh -- 25122061\\TV2: Hoàng Ngọc Nhật Khiêm -- 25122073\\TV3: Nguyễn Đình Ngọc Khoa -- 25122075}
+\newcommand{\teachername}{Đỗ Hoàng Cường}
+
+% Header
+\lhead{\reporttitle}
+\rhead{
+Trường Đại học Khoa học Tự nhiên - ĐHQG HCM\\
+\coursename
+}
+
+% Footer
+\newcommand{\leftfooter}{Nhóm OpenGuard Kids -- \coursename}
+\lfoot{\leftfooter}
+
+% ============ DOCUMENT ============
+\begin{document}
+
+\pagenumbering{roman}
+\input{content/title.tex}
+
+\input{content/tomtat.tex}
+\pagebreak
+\tableofcontents
+\pagebreak
+\listoftables
+\pagebreak
+\listoffigures
+\pagebreak
+
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\input{content/ch1_baitoan}
+\input{content/ch2_kientruc}
+\input{content/ch3_maychu}
+\input{content/ch4_agent}
+\input{content/ch5_dashboard}
+\input{content/ch6_baomat}
+\input{content/ch7_kiemthu}
+\input{content/ch8_hanche}
+\input{content/ch9_phancong}
+
+% References
+\input{ref/ref.tex}
+
+\end{document}

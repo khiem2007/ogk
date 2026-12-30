@@ -18,7 +18,7 @@
 
 **Giai đoạn 02/11–25/12/2026 · Công cụ sử dụng: Copilot + Gemini**
 
-Tôi phụ trách các hạng mục TV1 từ đặc tả và contract đến backend, DNS proxy, triển khai bảo mật và rà soát tích hợp (A01–A12), sau đó bổ sung tài liệu kiến trúc. Tôi dùng AI để hiểu mục đích file, chức năng hàm, luồng xử lý, thuật ngữ và lý do chọn thiết kế; đôi khi hỏi gợi ý các bước hoặc trường hợp cần tự kiểm tra. Tôi tự đọc yêu cầu, quyết định thiết kế, viết và chỉnh sửa mã/tài liệu, rồi tự đối chiếu kết quả. **Tôi không nhờ AI viết code thay mình hoặc tạo toàn bộ phần việc.** Các prompt dưới đây được diễn đạt lại theo cách tôi thường hỏi, không phải trích nguyên văn lịch sử trò chuyện.
+Tôi phụ trách các hạng mục TV1 từ đặc tả và contract đến backend, DNS proxy, triển khai bảo mật và rà soát tích hợp (A01–A12), sau đó bổ sung tài liệu kiến trúc. Tôi dùng AI để hiểu mục đích file, chức năng hàm, luồng xử lý, thuật ngữ và lý do chọn thiết kế; đôi khi hỏi gợi ý các bước hoặc trường hợp cần tự kiểm tra. Tôi tự đọc yêu cầu, quyết định thiết kế, viết và chỉnh sửa mã/tài liệu, rồi tự đối chiếu kết quả. **Tôi không nhờ AI viết code thay mình hoặc tạo toàn bộ phần việc.** Prompt trong các mục A01–A12 được lấy từ phần prompt mẫu của plan tương ứng; đây là ví dụ soạn bổ sung, không phải trích nguyên văn hay xác nhận đã dùng trong lịch sử trò chuyện. Prompt ở mục “Bổ sung sau các task A” được giữ riêng vì thuộc phần docstring/sơ đồ, không nằm trong 12 plan.
 
 **Ước tính thời gian:** Các khoảng ngày được suy ra từ lịch sử commit và phạm vi task; số giờ là ước lượng hồi cứu cho thời gian làm việc tập trung, không phải timesheet. Nhóm không làm theo lịch ngày trong `PHAN_CONG.md`. Phần triển khai A01–A12 dưới đây kết thúc trước đợt sửa code phục vụ demo khoảng 11–13/12/2026; ngày demo sản phẩm là 13/12/2026. Những mục chưa có bằng chứng kiểm thử lab vẫn được ghi rõ ở phần đối chiếu.
 
@@ -28,12 +28,41 @@ Tôi phụ trách các hạng mục TV1 từ đặc tả và contract đến bac
 
 **Phần việc:** Viết SRS và tiêu chí nghiệm thu/truy vết; tài liệu hóa ERD, API v1, kiến trúc và quy tắc policy; tạo JSON Schema cùng fixtures hợp lệ/không hợp lệ.
 
-**Prompt tiêu biểu tôi đã dùng**
+**Prompt mẫu lấy từ `plans/A01_plan.md`**
 
-- “Tại sao dự án cần tách SRS, API contract, ERD và JSON Schema thành các file riêng? Mỗi file phục vụ ai và được dùng ở giai đoạn nào?”
-- “Giải thích luồng policy → agent → event trong sơ đồ này. Những dữ liệu nào được gửi qua từng bước?”
-- “Các bảng trong ERD liên hệ với nhau ra sao? Giải thích khóa ngoại và cardinality bằng ví dụ của dự án.”
-- “Acceptance criteria này có đo kiểm được không? Gợi ý cách làm rõ điều kiện đạt/trượt, đừng viết lại toàn bộ tài liệu.”
+1. “Trong task A01, SRS, ERD, API contract và JSON Schema khác nhau ở mục đích nào? Dùng
+   ví dụ giả lập một phụ huynh, một trẻ và một thiết bị để giải thích từng tài liệu được
+   thành phần nào sử dụng.”
+2. “Hãy giải thích luồng giả lập `parent tạo policy → server kiểm tra → agent nhận và áp
+   dụng → agent gửi event`. Mỗi bước dùng giao thức hoặc dữ liệu gì, và đâu là ranh giới
+   giữa HTTP ứng dụng với TCP/TLS?”
+3. “Với dữ liệu giả `user_id=U-101`, `child_id=C-202`, `device_id=D-303`, quan hệ ERD
+   parent → child → device hoạt động thế nào? Server cần kiểm tra ownership ở bước nào
+   trước khi trả dữ liệu?”
+4. “Cho một payload policy giả có `version=4` và client gửi `expected_version=3`. Giải
+   thích optimistic concurrency hoạt động ra sao, server nên phản hồi thế nào, và vì sao
+   không ghi đè snapshot mới hơn?”
+5. “JSON Schema Draft 2020-12 kiểm tra payload giả `{event_id: ..., observed_at: ...}`
+   như thế nào? Hãy nêu ví dụ trường bắt buộc bị thiếu và giải thích vì sao reject trường
+   không được khai báo giúp hai client diễn giải dữ liệu nhất quán.”
+6. “Mô tả cách enrollment code giả `ABCD-EFGH` đi từ lúc được tạo đến lúc agent enroll.
+   Vì sao code cần hết hạn, chỉ dùng một lần và được gắn với một child cụ thể?”
+7. “Nếu agent gửi event giả `EVT-001` nhưng mất phản hồi ACK rồi retry cùng ID, dedup,
+   transaction và ACK phối hợp thế nào để server không ghi nhận usage hai lần?”
+8. “Cho hai request giả cùng cập nhật policy từ version 4 lên version 5. Hãy mô tả các
+   bước transaction và giải thích request thứ hai nhận conflict trong trường hợp nào.”
+9. “Trong API giả, parent dùng session cookie còn agent dùng device bearer token. Hai
+   credential xác định danh tính và giới hạn quyền khác nhau thế nào? Vì sao server không
+   nên tin `device_id` do client gửi trong body?”
+10. “Với command giả `CMD-010`, giải thích các trạng thái `queued`, `delivered`,
+    `executed`, `failed` và `expired`. Vì sao phản hồi delivered chưa chứng minh lệnh đã
+    thực thi trên thiết bị?”
+11. “Dùng một event giả chỉ có `start_utc`, `end_utc`, `active_seconds` và `reason_code`
+    để giải thích privacy-by-design của A01. Những dữ liệu nào không cần gửi nếu mục tiêu
+    chỉ là tổng hợp thời lượng sử dụng?”
+12. “Nếu request giả thiếu `request_id` hoặc có timestamp sai định dạng, lỗi nên được
+    phát hiện ở schema, API hay database? Giải thích trách nhiệm từng lớp và cách error
+    envelope giúp client xử lý lỗi.”
 
 **Đối chiếu:** So sánh đề bài với SRS, ERD, API, policy rules, schema và fixtures trong repository. Gợi ý của AI không được xem là review hoặc phê duyệt contract của các thành viên khác.
 
@@ -43,12 +72,32 @@ Tôi phụ trách các hạng mục TV1 từ đặc tả và contract đến bac
 
 **Phần việc:** Tạo nền FastAPI/SQLAlchemy/Alembic, cấu hình database/session, model và migration ban đầu; bổ sung kiểm thử migration, foreign key và truy cập đồng thời.
 
-**Prompt tiêu biểu tôi đã dùng**
+**Prompt mẫu lấy từ `plans/A02_plan.md`**
 
-- “Vì sao cần tách `config`, `db/session`, `models` và Alembic migration? Mỗi file chịu trách nhiệm phần nào?”
-- “Giải thích hàm tạo database session này theo luồng request: session được mở, commit/rollback và đóng ở đâu?”
-- “SQLite WAL, foreign key pragma và busy timeout giải quyết vấn đề gì? Vì sao phải thiết lập trên từng connection?”
-- “Migration này có phải nguồn tạo schema chính không? Tôi nên tự kiểm tra những gì khi nâng cấp từ database trống?”
+1. “Trong A02, FastAPI/ASGI nhận một request giả tới `/health` qua những bước nào từ lúc
+   server mở port đến khi trả HTTP response?”
+2. “Giải thích vai trò của SQLAlchemy `Base`, model metadata và Alembic migration bằng
+   ví dụ một bảng giả `devices`. Vì sao runtime không nên tự gọi `create_all()`?”
+3. “Khi tạo database SQLite rỗng, migration `upgrade head` làm gì? Mô tả cách phân biệt
+   schema được tạo từ migration với dữ liệu được thêm bởi request.”
+4. “Vì sao foreign key pragma cần được bật trên từng SQLite connection? Cho ví dụ giả
+   về việc thêm một device tham chiếu tới child không tồn tại.”
+5. “SQLite WAL giúp reader và writer giả hoạt động đồng thời như thế nào? WAL không
+   loại bỏ những loại tranh chấp nào?”
+6. “`busy_timeout=5000` có ý nghĩa gì khi một transaction giả đang giữ write lock?
+   Điều gì xảy ra nếu lock kéo dài quá thời gian chờ?”
+7. “Vì sao deployment SQLite của task này giới hạn một worker? Nếu chạy hai worker,
+   rủi ro nằm ở kết nối, ghi dữ liệu hay migration?”
+8. “Health endpoint trả `200` nhưng database không mở được thì service đã thật sự
+   sẵn sàng chưa? Phân biệt liveness với readiness bằng ví dụ giả.”
+9. “Một request giả tạo child rồi ghi dữ liệu qua nhiều lớp. DB session được mở, commit
+   hoặc rollback và đóng ở thời điểm nào?”
+10. “Khi hai request giả cùng đọc một hàng, rồi một request cập nhật còn request kia
+    ghi sau, WAL và transaction boundary giúp gì và không tự giải quyết gì?”
+11. “Phân biệt bind backend vào loopback với bind ra interface LAN. Trong deployment có
+    reverse proxy, vì sao không nên public trực tiếp port app?”
+12. “Nếu migration mới thất bại giữa chừng trên database test giả, nên kiểm tra revision,
+    transaction và schema hiện tại ra sao trước khi chạy lại?”
 
 **Đối chiếu:** Đọc model và migration cùng nhau; kiểm tra test config, foreign key, migration và concurrency. Các tiêu chí trong plan không được coi là kết quả nếu chưa có test tương ứng.
 
@@ -58,12 +107,32 @@ Tôi phụ trách các hạng mục TV1 từ đặc tả và contract đến bac
 
 **Phần việc:** Xây dựng luồng login/logout/me, quản lý phiên, phân quyền theo vai trò, CSRF và giới hạn đăng nhập sai/ownership.
 
-**Prompt tiêu biểu tôi đã dùng**
+**Prompt mẫu lấy từ `plans/A03_plan.md`**
 
-- “Route login, dependency xác thực và hàm kiểm tra quyền liên hệ với nhau thế nào? Hãy lần theo một request từ cookie đến endpoint.”
-- “Session cookie, CSRF token và password hash khác nhau ở mục đích nào? Vì sao không lưu password hoặc session secret dạng rõ?”
-- “Parent, child-view và admin có quyền gì trong task này? Trường hợp nào có thể tạo lỗi IDOR?”
-- “Nếu đăng nhập sai nhiều lần hoặc logout rồi dùng lại cookie cũ thì backend cần xử lý ra sao?”
+1. “Vì sao backend lưu Argon2id password hash thay vì mật khẩu rõ? Dùng mật khẩu giả
+   `DemoPass-123!` để giải thích vai trò của salt và kiểm tra đăng nhập.”
+2. “Mô tả luồng login giả của `parent@example.test`: nhận thông tin, xác minh hash, tạo
+   session server-side và phát cookie. Cookie chứa gì và server giữ trạng thái gì?”
+3. “HttpOnly, SameSite=Lax và Secure bảo vệ cookie session giả ở những tình huống nào?
+   Vì sao các flag này không thay thế authorization?”
+4. “Trình duyệt tự gửi session cookie trong mutation giả. CSRF token được kiểm tra ra sao
+   để phân biệt request hợp lệ với request bị gửi từ site khác?”
+5. “CORS và CSRF giải quyết vấn đề nào khác nhau? Vì sao chỉ giới hạn CORS không đủ để
+   bảo vệ endpoint đổi policy?”
+6. “Parent giả `U-101` đăng nhập thành công rồi gọi API lấy child `C-202`. Authentication
+   xác định điều gì, còn ownership check phải xác nhận điều gì?”
+7. “Tại sao lỗi login cho email tồn tại và email không tồn tại nên có cùng thông báo?
+   Điều gì có thể bị suy ra nếu response khác nhau?”
+8. “Rate limit khóa sau 5 lần sai theo `(email, IP)`. Nếu request có header `X-Forwarded-For`
+   do client tự gửi, khi nào server được phép tin IP trong header đó?”
+9. “Session giả hết hạn sau 12 giờ hoặc bị logout thì server-side revoke diễn ra thế nào?
+   Vì sao chỉ xóa cookie trên browser chưa đủ?”
+10. “Hai gia đình giả `U-101` và `U-202` cùng gọi endpoint `/children`. Hãy nêu nơi cần
+    áp dụng ownership filter để tránh một gia đình đọc dữ liệu của gia đình kia.”
+11. “Một child-view giả chỉ được xem child gắn với account. Hãy giải thích khác biệt giữa
+    role check và kiểm tra resource ownership trong request.”
+12. “Trong test auth, cần kiểm tra những negative case nào để chứng minh thiếu CSRF,
+    session bị revoke hoặc truy cập chéo đều bị từ chối mà không lộ dữ liệu?”
 
 **Đối chiếu:** Đối chiếu auth API với role/ownership contract, threat model, session migration và integration tests; không dùng giải thích của AI làm bằng chứng cho kiểm thử bảo mật ngoài môi trường đã chạy.
 
@@ -73,12 +142,32 @@ Tôi phụ trách các hạng mục TV1 từ đặc tả và contract đến bac
 
 **Phần việc:** Xây dựng enrollment code, ghép device với child, cấp và quản lý access/refresh credential, thu hồi thiết bị và bảo vệ secret.
 
-**Prompt tiêu biểu tôi đã dùng**
+**Prompt mẫu lấy từ `plans/A04_plan.md`**
 
-- “Vì sao enrollment code chỉ dùng một lần và có thời hạn? Nếu hai request dùng cùng code gần như đồng thời thì cần bảo đảm điều gì?”
-- “Giải thích luồng tạo code → enroll → cấp token → refresh/revoke; backend xác định owner/device từ đâu?”
-- “Token opaque, token hash và token plaintext khác nhau thế nào? Secret nào được trả cho client và secret nào được lưu?”
-- “Các trường hợp hết hạn, dùng lại code, refresh token cũ hoặc revoke device nên cho kết quả nào?”
+1. “Vì sao enrollment code giả `ABCD-EFGH` cần ngẫu nhiên, hết hạn sau 10 phút và chỉ
+   dùng một lần? Mỗi quy tắc giảm rủi ro nào?”
+2. “Server lưu HMAC verifier của code với pepper thay vì plaintext như thế nào? Pepper
+   khác salt ở mục đích và cách quản lý ra sao?”
+3. “Mô tả transaction giả kiểm tra code, tạo device `D-303` rồi consume code. Điều gì
+   phải được commit cùng nhau để không có device nửa chừng?”
+4. “Hai request enroll giả cùng dùng code `ABCD-EFGH` gần như đồng thời. Transaction
+   nguyên tử hoặc unique constraint giúp ngăn tạo hai device như thế nào?”
+5. “Opaque access token `AT-001` và token verifier/hash trong database khác nhau ra sao?
+   Vì sao plaintext token chỉ nên trả cho client một lần?”
+6. “Giải thích vòng đời access token 15 phút và refresh token 30 ngày bằng một chuỗi
+   request giả enroll → refresh → revoke.”
+7. “Refresh token rotation tiêu thụ token cũ ra sao? Nếu token giả `RT-001` đã dùng lại
+   sau khi rotate, vì sao có thể cần revoke cả credential family?”
+8. “Khi agent gửi bearer token, server suy ra device identity từ đâu? Vì sao không dùng
+   `device_id` tự khai trong JSON body làm authority?”
+9. “Parent giả `U-101` yêu cầu tạo code cho child `C-202` của owner khác. Ownership cần
+   được kiểm tra ở đâu trước khi tạo code?”
+10. “HTTPS bảo vệ enrollment code và token trên đường truyền thế nào, và những việc nào
+    HTTPS không thay thế như expiry, one-time use hay rate limit?”
+11. “Vì sao token không nên xuất hiện trong URL, access log hoặc telemetry? Hãy dùng
+    request giả để phân biệt header Authorization với query string.”
+12. “Parent thu hồi device `D-303` thì access token, refresh token và các endpoint agent
+    cần phản ứng thế nào để credential cũ không còn dùng được?”
 
 **Đối chiếu:** So sánh API, model/migration và tests enrollment; kiểm tra các ca ownership, hết hạn, dùng một lần và lưu secret dạng hash.
 
@@ -88,12 +177,32 @@ Tôi phụ trách các hạng mục TV1 từ đặc tả và contract đến bac
 
 **Phần việc:** Xây dựng publish/retrieve policy có version, kiểm tra payload theo schema, xử lý cập nhật đồng thời và bảo đảm agent nhận diện snapshot bị thay đổi.
 
-**Prompt tiêu biểu tôi đã dùng**
+**Prompt mẫu lấy từ `plans/A05_plan.md`**
 
-- “Policy snapshot khác gì một bản policy bị ghi đè? Vì sao cần lưu version và từ chối cập nhật bằng version cũ?”
-- “Giải thích cách server kiểm tra expected version trong transaction. Nếu hai parent cùng cập nhật thì trạng thái cuối nên ra sao?”
-- “Canonical serialization và integrity check có ý nghĩa gì? Vì sao chỉ thay một byte cũng cần bị phát hiện?”
-- “Nếu payload sai schema hoặc integrity check thất bại thì agent nên giữ hay thay policy đang dùng? Vì sao?”
+1. “Server nhận policy giả có `version=5` thì JSON Schema giúp kiểm tra những loại lỗi
+   nào trước khi snapshot được lưu?”
+2. “Client gửi `If-Match: "4"` trong khi version hiện tại là 5. Hãy giải thích optimistic
+   concurrency và response conflict giúp tránh ghi đè update ra sao.”
+3. “Canonical JSON là gì? Vì sao server và agent cần tạo cùng một chuỗi byte từ policy
+   giả dù object có thứ tự key khác nhau?”
+4. “Ed25519 signature chứng minh điều gì về snapshot giả và điều gì không chứng minh?
+   Phân biệt integrity với confidentiality.”
+5. “Private signing key ở server và trusted public key ở agent có vai trò nào? Vì sao
+   không được phân phối private key tới agent?”
+6. “Nếu một byte trong policy giả bị thay sau khi ký, bước verify phát hiện điều đó thế
+   nào và agent nên phản ứng ra sao?”
+7. “Policy version 4 đã áp dụng, nhưng agent nhận lại snapshot version 3 có chữ ký hợp
+   lệ. Vì sao version high-water vẫn cần từ chối snapshot này?”
+8. “Khi server cập nhật policy và ghi audit, vì sao compare version, insert snapshot mới
+   và audit cần có transaction boundary nhất quán?”
+9. “Signature không hợp lệ hoặc schema sai thì fail-closed nghĩa là gì? Vì sao agent nên
+   giữ policy tốt trước thay vì thay bằng policy rỗng?”
+10. “Key ID `key-2026-a` được thay bằng `key-2026-b`. Trusted public key rotation cần
+    phối hợp thế nào để agent chuyển key mà không chấp nhận key lạ?”
+11. “HTTPS và chữ ký Ed25519 bảo vệ những thuộc tính khác nhau nào khi policy đi từ server
+    tới device `D-303`?”
+12. “Nếu hai parent giả cùng sửa policy version 5, server phân biệt conflict thế nào và
+    điều gì phải giữ nguyên khi một cập nhật bị từ chối?”
 
 **Đối chiếu:** Đối chiếu contract/schema, service/API policy và tests version conflict/tampering; xác nhận bản hợp lệ trước đó vẫn được giữ trong các ca lỗi.
 
@@ -103,12 +212,32 @@ Tôi phụ trách các hạng mục TV1 từ đặc tả và contract đến bac
 
 **Phần việc:** Xây dựng heartbeat, nhận batch event, deduplicate theo event ID và chỉ xác nhận các event đã được commit.
 
-**Prompt tiêu biểu tôi đã dùng**
+**Prompt mẫu lấy từ `plans/A06_plan.md`**
 
-- “Heartbeat cho biết điều gì và không đủ để kết luận điều gì về trạng thái thiết bị?”
-- “Hàm ingest xử lý một event từ request đến database và ACK theo thứ tự nào?”
-- “Deduplication, retry và idempotency khác nhau ra sao khi client gửi lại batch vì bị mất ACK?”
-- “Vì sao server phải commit transaction trước khi trả ACK? Nếu một event trong batch không hợp lệ thì cần xem xét những trường hợp nào?”
+1. “Heartbeat giả nhận từ device `D-303` cho server biết những gì? Vì sao không có
+   heartbeat 180 giây chưa đủ kết luận máy đã shutdown?”
+2. “Server lấy danh tính device từ bearer credential như thế nào? Vì sao trường
+   `device_id` trong body heartbeat không được dùng để quyết định quyền?”
+3. “Batch có 100 event giả giúp giảm overhead request ra sao? Cần giới hạn kích thước và
+   validate payload thế nào để tránh batch quá lớn?”
+4. “Agent gửi event `EVT-001`, mất ACK rồi gửi lại cùng ID. Dedup theo
+   `(device_id,event_id)` ngăn ghi nhận trùng như thế nào?”
+5. “Vì sao client phải giữ event ID ổn định qua retry? Điều gì xảy ra nếu mỗi lần retry
+   agent tạo một UUID mới?”
+6. “ACK chỉ được trả sau database commit. Mô tả lỗi dữ liệu có thể xảy ra nếu server ACK
+   `EVT-001` trước khi transaction commit.”
+7. “Nếu một batch có event hợp lệ và event sai schema, server nên áp dụng quy tắc ingest
+   nào để tránh partial write ngoài ý muốn?”
+8. “`server_time` trong response hỗ trợ agent đối chiếu clock ra sao? Vì sao timestamp
+   client khai và timeout server đo là hai khái niệm khác nhau?”
+9. “Health allowlist có thể chứa những trạng thái tối thiểu nào? Vì sao không nên gửi URL,
+   title hoặc secret trong heartbeat?”
+10. “Phân biệt at-least-once delivery với exactly-once bằng ví dụ giả agent bị mất kết
+    nối ngay sau khi server commit event.”
+11. “Nếu hai event giả có cùng ID nhưng thuộc hai device khác nhau, unique key nào giúp
+    tránh nhầm lẫn giữa hai thiết bị?”
+12. “Timeout heartbeat và lỗi xác thực bearer biểu thị hai tình huống nào khác nhau?
+    Backend nên tránh gộp chúng thành cùng trạng thái online/offline ra sao?”
 
 **Đối chiếu:** Đối chiếu API/service ingest với integration tests heartbeat, auth, batch bounds, invalid payload, event trùng và retry sau mất ACK.
 
@@ -118,12 +247,32 @@ Tôi phụ trách các hạng mục TV1 từ đặc tả và contract đến bac
 
 **Phần việc:** Xử lý vòng đời request, kiểm tra quyền sở hữu và tạo grant tương ứng khi approve; bảo vệ khỏi replay hoặc approve đồng thời.
 
-**Prompt tiêu biểu tôi đã dùng**
+**Prompt mẫu lấy từ `plans/A07_plan.md`**
 
-- “Request chuyển từ pending sang approved/rejected/expired theo điều kiện nào? Vì sao reject không được tạo grant?”
-- “Approve request và tạo grant cần nằm trong transaction như thế nào để tránh trạng thái approved nhưng thiếu grant?”
-- “Nếu hai request approve cùng lúc hoặc client gửi lại request sau timeout thì điều gì phải được giữ idempotent?”
-- “Grant theo thời gian cần xử lý local date/timezone và expiry ra sao?”
+1. “Agent gửi request giả `REQ-101` rồi timeout trước response. Stable request ID giúp
+   retry mà không tạo request thứ hai như thế nào?”
+2. “Giải thích state machine `pending → approved|rejected|expired`. Vì sao terminal
+   decision không nên quay lại pending?”
+3. “Approve một request giả cần tạo decision, grant và audit cùng transaction ra sao để
+   tránh approved nhưng không có grant?”
+4. “Hai parent request giả approve và reject cùng một `REQ-101` đồng thời. Conditional
+   update và affected-row count quyết định bên nào thành công thế nào?”
+5. “Grant giả có scope `time_extension` và `valid_until` cụ thể. Vì sao scope, thời điểm
+   bắt đầu/kết thúc và local date cần được lưu rõ?”
+6. “Nếu client retry cùng grant sau timeout, vì sao server không được cộng thêm thời gian
+   hoặc kéo dài `valid_until` lần nữa?”
+7. “Giải thích khác biệt giữa UTC timestamp và local date khi grant giả đi qua nửa đêm
+   theo timezone `Asia/Ho_Chi_Minh`.”
+8. “Một time exemption được duyệt có được bỏ manual lock hoặc total quota không? Hãy
+   diễn giải precedence bằng dữ liệu policy giả.”
+9. “Parent giả `U-101` quyết định request từ device của gia đình `U-202`. Kiểm tra
+   ownership cần diễn ra ở đâu trước khi state transition?”
+10. “Agent bearer token và parent session xác định hai actor nào trong luồng request?
+    Vì sao server cần xác minh cả device scope lẫn owner scope?”
+11. “Request status `approved` chứng minh điều gì? Vì sao nó chưa chứng minh agent đã
+    nhận hoặc enforcement đã được áp dụng?”
+12. “Nếu request giả hết hạn trong lúc parent đang mở màn hình duyệt, server nên xử lý
+    quyết định đến muộn ra sao để grant không vượt expiry?”
 
 **Đối chiếu:** Đối chiếu route, ownership và trạng thái với integration tests approve/reject, replay và grant; không xem các mục dự kiến trong plan là kết quả đã chạy.
 
@@ -133,12 +282,32 @@ Tôi phụ trách các hạng mục TV1 từ đặc tả và contract đến bac
 
 **Phần việc:** Xây dựng command queue/polling/ACK, lifecycle và audit; bổ sung WebSocket notification cùng polling fallback.
 
-**Prompt tiêu biểu tôi đã dùng**
+**Prompt mẫu lấy từ `plans/A08_plan.md`**
 
-- “`queued`, `delivered` và `executed` khác nhau thế nào? Vì sao không thể coi delivered là đã thực thi?”
-- “WebSocket chỉ làm nhiệm vụ notify thì queue/polling fallback bảo đảm điều gì khi client mất kết nối?”
-- “ACK lặp hoặc ACK sai device nên được xử lý ra sao để không tạo result/audit trùng?”
-- “Expiry và dedup key cần được kiểm tra ở bước nào khi tạo, poll và ACK command?”
+1. “Vì sao API chỉ nhận command type trong allowlist như `LOCK_DEVICE` thay vì nhận
+   command shell tùy ý? Dùng một command giả để giải thích giới hạn payload.”
+2. “Command giả `CMD-101` đi từ lúc parent tạo đến lúc agent nhận và ACK như thế nào?
+   Database queue giữ intent ra sao nếu WebSocket bị ngắt?”
+3. “`expires_at` được kiểm tra ở những bước nào để command hết hạn không bị giao hoặc
+   thực thi muộn?”
+4. “WebSocket `command.created` là notification chứ không phải queue. Polling fallback
+   giúp bảo đảm pending command thế nào khi notification bị mất?”
+5. “Vì sao bearer token của WebSocket nên đặt trong Authorization header thay vì URL?
+   URL có thể bị lưu lại ở những nơi nào?”
+6. “ACK `executed` cho `CMD-101` được retry hai lần. Idempotency giúp giữ result và audit
+   nhất quán thế nào?”
+7. “Giải thích khác biệt giữa `queued`, `delivered`, `executed`, `failed` và `expired`
+   bằng một timeline command giả.”
+8. “TCP/WebSocket reconnect không bảo đảm hiệu ứng OS chỉ chạy đúng một lần. Phân biệt
+   idempotency phía server với exactly-once effect trên thiết bị.”
+9. “Nếu device mất mạng rồi kết nối lại, backoff/reconnect và poll pending command nên
+   phối hợp thế nào để không mất intent hoặc gây request dồn dập?”
+10. “Latency command giả dưới 5 giây cần đo từ mốc nào đến mốc nào? Vì sao unit test
+    không đủ làm bằng chứng live latency?”
+11. “Hai command giả có cùng `(device_id,dedup_key)` nhưng payload khác nhau thì server
+    cần phát hiện và xử lý conflict ra sao?”
+12. “UI nhận trạng thái `delivered` nhưng chưa có kết quả thực thi. Vì sao chưa nên hiển
+    thị thành công cho parent?”
 
 **Đối chiếu:** Kết quả plan A08 ghi `python -m pytest server/tests -q` — 31 passed trên nhánh A08; đối chiếu thêm API contract và các test lifecycle/ownership/replay.
 
@@ -148,12 +317,32 @@ Tôi phụ trách các hạng mục TV1 từ đặc tả và contract đến bac
 
 **Phần việc:** Xây dựng báo cáo ngày/tuần, truy vấn audit có phân trang/redaction, retention và luồng delete-all.
 
-**Prompt tiêu biểu tôi đã dùng**
+**Prompt mẫu lấy từ `plans/A09_plan.md`**
 
-- “Báo cáo ngày/tuần dùng timezone của child thế nào để cắt khoảng UTC đúng qua nửa đêm?”
-- “Hai usage interval chồng lấn hoặc event được gửi lại có thể làm cộng usage hai lần không? Cần phân biệt các trường hợp nào?”
-- “Cursor pagination theo thời gian và ID có ích gì? Audit cần redact dữ liệu nào trước khi trả về?”
-- “Retention 90 ngày và delete-all khác nhau ở phạm vi/thời điểm xóa nào? Trạng thái xóa cache agent có thể kết luận từ server không?”
+1. “Child giả dùng timezone `Asia/Ho_Chi_Minh`. Daily report đổi local midnight sang
+   khoảng UTC như thế nào để lấy đúng interval của ngày?”
+2. “Weekly report bắt đầu từ Monday và kéo dài 7 local days. DST hoặc đổi timezone có
+   thể ảnh hưởng ranh giới UTC ra sao?”
+3. “Hai `UsageInterval` giả chồng lấn và một event bị replay. Dedup theo event ID và
+   interval union giúp tránh cộng đôi thế nào?”
+4. “Một interval đi qua local midnight cần được cắt thành phần ngày nào trước khi tổng
+   hợp daily report?”
+5. “Machine total, app breakdown và category breakdown liên hệ ra sao? Vì sao không nên
+   cộng tổng app vào machine total lần nữa?”
+6. “Nếu heartbeat bị thiếu trong một khoảng thời gian, report nên thể hiện telemetry gap
+   thế nào thay vì kết luận usage bằng 0?”
+7. “Top 10 domain giả trong báo cáo cần được allowlist/redact ra sao để không làm lộ
+   thông tin nhạy cảm hoặc full URL?”
+8. “Cursor pagination theo `(created_at,id)` ổn định hơn offset như thế nào khi audit log
+   có record mới trong lúc client đang đọc?”
+9. “Audit response cần redact token, password, CSRF, SID, URL và title ở lớp nào? Vì sao
+   chỉ ẩn các trường trên UI là chưa đủ?”
+10. “Retention 90 ngày với cutoff cố định và batch 1000 hoạt động ra sao? Record đúng
+    tại ranh giới cutoff có được xóa không?”
+11. “Delete-all giả xóa dữ liệu server nhưng agent đang offline. Vì sao response nên phân
+    biệt `server_data_deleted` với `agent_cache_status=pending`?”
+12. “Nếu delete-all được retry, dedup key theo child/device giúp tránh tạo command xóa
+    trùng thế nào mà vẫn cho biết trạng thái agent chưa ACK?”
 
 **Đối chiếu:** So sánh report/API với timezone, ownership, redaction và migration/index; kiểm tra integration tests tương ứng. Không diễn giải việc có test thành bằng chứng cho các tác vụ cleanup/live-agent chưa chạy.
 
@@ -163,12 +352,34 @@ Tôi phụ trách các hạng mục TV1 từ đặc tả và contract đến bac
 
 **Phần việc:** Xây dựng domain catalog dùng chung, domain/rule evaluator và DNS proxy; xử lý truy vấn UDP/TCP, protected allowlist và SafeSearch mapping.
 
-**Prompt tiêu biểu tôi đã dùng**
+**Prompt mẫu lấy từ `plans/A10_plan.md`**
 
-- “Vì sao match domain cần kiểm tra ranh giới label? `example.test` có nên khớp `badexample.test` không?”
-- “IDNA normalization, lowercase và dấu chấm cuối ảnh hưởng kết quả so khớp domain thế nào?”
-- “Protected allowlist và rule cấu hình được áp dụng theo precedence nào?”
-- “DNS proxy qua UDP/TCP có thể lọc được gì và không thể khẳng định điều gì về HTTPS, DoH, VPN hoặc người dùng đã xem trang?”
+1. “DNS proxy trong A10 nhận query domain giả `safe.example.test` rồi quyết định forward
+   hay block ra sao? Giới hạn nào khiến DNS không biết nội dung trang HTTPS?”
+2. “Vì sao `example.test` không được match nhầm với `badexample.test`? Giải thích kiểm
+   tra ranh giới label bằng các tên miền giả.”
+3. “IDNA normalization, lowercase và dấu chấm cuối ảnh hưởng việc so sánh
+   `EXAMPLE.TEST.` với `example.test` như thế nào?”
+4. “Giải thích thứ tự áp dụng protected allowlist, hard block và category rule bằng các
+   domain fixture giả. Vì sao policy không được ghi đè protected entry?”
+5. “DNS qua UDP và TCP khác nhau ở đâu? Vì sao resolver cần hỗ trợ cả hai và xử lý
+   timeout upstream giả?”
+6. “Cache TTL trong DNS proxy làm gì? Khi TTL hết hạn, query được xử lý lại thế nào để
+   thay đổi rule không bị cache cũ che quá lâu?”
+7. “Vì sao upstream DNS không được là chính loopback proxy? Mô tả self-forward loop bằng
+   ví dụ cấu hình giả.”
+8. “SafeSearch DNS mapping chứng minh điều gì và không chứng minh điều gì? Vì sao cần
+   kiểm tra cả `nslookup` lẫn browser trước khi UI báo đã xác minh?”
+9. “Dataset giả có 6 category và hơn 200 domain cần provenance cho mục đích gì? Làm sao
+   bảo đảm catalog dashboard và proxy dùng cùng một nguồn dữ liệu?”
+10. “Protected domain, educational domain và configurable rule được kiểm thử thế nào để
+    đo false positive bằng fixture an toàn?”
+11. “Vì sao A10 không nên ghi full query log hoặc thay đổi DNS adapter hệ thống? Phần
+    backup/apply/rollback thuộc boundary nào?”
+12. “DoH, VPN, DNS cache và connection đã mở có thể làm giới hạn DNS filter ra sao? Hãy
+    nêu cách mô tả giới hạn mà không hứa chặn tuyệt đối.”
+
+Kiểm thử tự động dự kiến: test DNS mới, sau đó `python -m pytest agent/tests -q`; vì catalog dùng chung, chạy thêm từ `dashboard/`: `npm test`, `npm run typecheck`, `npm run build`. Ca adapter/restore T14–T15 thuộc B09; A10 chỉ cung cấp proxy và bằng chứng boundary T13.
 
 **Đối chiếu:** Đọc rule/evaluator/proxy và chạy unit tests DNS/catalog. SafeSearch qua `nslookup`/browser, thay đổi cấu hình DNS Windows và xác minh trên lab chưa được ghi nhận là đã nghiệm thu.
 
@@ -178,12 +389,32 @@ Tôi phụ trách các hạng mục TV1 từ đặc tả và contract đến bac
 
 **Phần việc:** Bổ sung cấu hình deployment HTTPS, agent transport kiểm tra TLS/pin và công cụ backup/restore SQLite có bước kiểm tra.
 
-**Prompt tiêu biểu tôi đã dùng**
+**Prompt mẫu lấy từ `plans/A11_plan.md`**
 
-- “TLS certificate validation, hostname verification và SPKI pinning mỗi lớp bảo vệ điều gì? Vì sao pin đúng không thay thế xác minh CA/hostname?”
-- “Pin mismatch nên làm transport xử lý thế nào? Vì sao không được fallback sang HTTP hoặc tắt certificate verification?”
-- “SQLite WAL có thể khiến việc copy riêng file database đang chạy thiếu dữ liệu như thế nào? Online backup giải quyết việc gì?”
-- “Vì sao restore nên diễn ra ở file staging và cần kiểm tra integrity/schema trước khi thay database hiện tại?”
+1. “TLS certificate chain validation và hostname verification bảo vệ điều gì? Dùng
+   server giả `api.example.test` để giải thích lỗi nếu chứng chỉ thuộc hostname khác.”
+2. “SPKI SHA-256 pin bổ sung lớp kiểm tra nào bên cạnh CA/hostname validation? Vì sao
+   pin đúng không thay thế xác minh TLS chuẩn?”
+3. “Agent có active pin `PIN-A` và backup pin `PIN-B`. Quy trình xoay certificate giả
+   cần diễn ra thế nào để tránh mất kết nối?”
+4. “Nếu certificate giả hợp lệ theo CA nhưng pin không khớp, transport nên phản ứng ra
+   sao? Vì sao không được fallback sang HTTP hoặc `verify=False`?”
+5. “Trong Compose giả, reverse proxy nhận HTTPS rồi chuyển request đến app nội bộ thế
+   nào? Vì sao không public trực tiếp port FastAPI?”
+6. “Vì sao certificate/private key mount read-only và `.env.example` không chứa secret?
+   Production thiếu signing key hoặc pepper nên fail-fast ra sao?”
+7. “SQLite đang chạy WAL có thể có dữ liệu chưa checkpoint trong file `-wal` thế nào?
+   Vì sao copy riêng file database đang hoạt động có thể không nhất quán?”
+8. “SQLite online backup API tạo bản backup nhất quán ra sao khi có reader/writer giả
+   đang hoạt động?”
+9. “Vì sao restore nên đi vào staging path trước? Hãy mô tả thứ tự integrity check,
+   schema/migration check, chuyển đổi và rollback.”
+10. “`integrity_check` pass có chứng minh ứng dụng đọc đúng toàn bộ dữ liệu và schema
+    không? Những validation nào cần bổ sung trên backup giả?”
+11. “Bearer token, refresh token và private key có thể vô tình xuất hiện trong log lỗi
+    transport ở đâu? Cần phân biệt thông tin chẩn đoán với secret thế nào?”
+12. “Unit test pinning và backup khác live lab evidence ra sao? Nêu ví dụ điều kiện cần
+    chạy với certificate mismatch hoặc deployment thật.”
 
 **Đối chiếu:** Đối chiếu cấu hình, transport và backup tests; A12 ghi nhận các test độc lập chạy được. Docker/Nginx live và agent-to-server pinning trên lab chưa được xác minh vì môi trường kiểm thử không có sẵn.
 
@@ -193,12 +424,32 @@ Tôi phụ trách các hạng mục TV1 từ đặc tả và contract đến bac
 
 **Phần việc:** Rà soát luồng backend/security TV1, sửa các lỗi tái hiện được, bổ sung regression tests, lập evidence và handoff các giới hạn ngoài phạm vi.
 
-**Prompt tiêu biểu tôi đã dùng**
+**Prompt mẫu lấy từ `plans/A12_plan.md`**
 
-- “Hãy giải thích luồng TCP → HTTPS/TLS → API transaction → ACK bằng thuật ngữ dễ hiểu; ACK chứng minh điều gì và không chứng minh điều gì?”
-- “Khi review ownership, CSRF, replay và expiry, tôi nên lần theo những file/route/service nào?”
-- “Phân biệt unit, integration, E2E và live-lab evidence. Một test fail trước assertion do fixture sai nên được báo cáo thế nào?”
-- “Từ kết quả kiểm tra này, hãy giúp tôi phân loại finding, giới hạn và owner handoff; đừng kết luận pass cho hạng mục chưa chạy.”
+1. “Phân biệt unit test, integration test, E2E và live-lab evidence bằng một ví dụ giả
+   cho luồng đăng nhập rồi đọc report.”
+2. “Ma trận evidence cho T01 giả nên ghi yêu cầu, môi trường, command, expected, actual,
+   artifact và owner như thế nào để người khác tái lập?”
+3. “Hai gia đình giả `U-101` và `U-202` cùng gọi API device. Những negative test nào
+   chứng minh ownership không cho đọc chéo?”
+4. “Mutation giả không có CSRF token trả lỗi. Evidence cần lưu gì để chứng minh test đã
+   thực sự chạy thay vì chỉ dựa vào mô tả?”
+5. “Agent gửi lại event `EVT-001` sau lost ACK. A12 cần kiểm tra transaction, dedup và
+   acknowledged IDs ra sao để kết luận không ghi trùng?”
+6. “Command giả đang `delivered` nhưng chưa `executed`. Vì sao report/demo không được
+   đánh dấu action thành công?”
+7. “Một Playwright test bị skip hoặc assertion bị bắt lỗi rồi tiếp tục. Vì sao trường hợp
+   đó không được ghi `PASS`, và nên phân loại trạng thái nào?”
+8. “Demo A12 cần dùng synthetic data ra sao để kiểm tra cross-family access mà không
+   đưa dữ liệu gia đình thật vào log hoặc artifact?”
+9. “Một blocker được tái hiện trong module TV1. Làm sao xác định phạm vi sửa, thêm
+   regression test hẹp và tránh sửa nhầm phần sở hữu của TV2/TV3?”
+10. “Giải thích luồng giả TCP → TLS/HTTPS → API transaction → database commit → ACK.
+    ACK chứng minh điều gì và không chứng minh điều gì?”
+11. “Nếu Windows VM hoặc Docker lab chưa sẵn sàng, ghi `BLOCKED`/`NOT RUN` thế nào để
+    nêu rõ lý do, owner nhận bàn giao và bước cần làm tiếp?”
+12. “Backend evidence cần bàn giao cho TV3/C10 gồm những gì? Vì sao A12 không được coi
+    là đã hoàn tất video hoặc nghiệm thu UI thay cho owner?”
 
 **Đối chiếu:** A12 ghi nhận `python -m pytest server/tests agent/tests -q` — **135 passed**, 4 cảnh báo deprecation; `compileall`, `check_structure.py`, `git diff --check` và 5 kiểm tra tĩnh deployment đều PASS. Playwright dashboard có **17 lỗi** trước assertion do fixture/spec không khớp trạng thái đăng nhập; đã ghi handoff TV3. Docker và Windows VM/lab không có sẵn, nên không tuyên bố nghiệm thu Compose/Nginx live, DNS thực tế, pinning end-to-end hoặc toàn bộ hệ thống.
 

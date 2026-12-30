@@ -1,0 +1,97 @@
+\section{Kiểm thử và đánh giá}
+
+\subsection{Phương pháp}
+Phần Backend được kiểm thử bằng unit test và integration test trên database tạm, bao gồm migration (\id{001}--\id{007}), foreign key, auth/CSRF, giới hạn đăng nhập độc lập theo IP, mã hóa AES-256-GCM at-rest (tamper/sai khóa/migration/backup-restore), ownership, enrollment, policy version/signature, 9 loại sự kiện F3.1 + dedup/ACK, request/grant, command lifecycle, đồng bộ hạn mức \id{quota.py}, báo cáo Top 10 allowed/blocked, lịch tự động dọn 90 ngày và backup/restore. Các ca negative kiểm tra token hết hạn hoặc sai quyền, request replay, event lặp, vi phạm NT2, command hết hạn và dữ liệu không hợp lệ. Kết quả được ghi theo đúng lệnh và thời điểm chạy; số test của một commit không được coi là số liệu cho mọi phiên bản sau đó \cite{progress,a12}.
+
+\subsubsection{Môi trường và phương pháp thử Windows}
+Máy ảo VirtualBox chạy Windows 11 Enterprise Evaluation, 1 vCPU, RAM 4096 MB, CPython 3.13.17 và máy chủ HTTPS cục bộ. Tài khoản trẻ có quyền tiêu chuẩn. Tài khoản phụ huynh dùng để kiểm tra phạm vi tác động. Cấu hình một vCPU nằm ngoài cấu hình Windows 11 được hỗ trợ, nên số đo chỉ mô tả máy thử này \cite{vm}.
+
+B05 ngày 06/12/2026 kiểm tra dịch vụ và phiên thật trong máy ảo. Ngày 07/12, nhóm đo bản x64 có SHA-256 bắt đầu bằng \id{14bb0f3dbacab808}. Ngày 08/12, nhóm thử lại sau thay đổi xử lý phiên WTS. 278 kiểm thử hồi quy đạt trên mã sửa WTS, nhưng lượt đo dài vẫn gián đoạn \cite{audit}. Các lượt đo bổ sung ngày 28--29/12 cho F2 cổng 53, M1, M3, M4 và M6 giữ nguyên mốc phiên bản và điều kiện đo của từng lần thử \cite{netreport,m4sum,m6res}.
+
+\subsubsection{Kiểm thử giao diện, Tray và tích hợp trình duyệt}
+Phía giao diện và ứng dụng khay được kiểm chứng ở bốn lớp kế tiếp nhau \cite{uiux,c02,c05,e2e}:
+\begin{itemize}
+\item \textbf{Unit test Frontend và kiểm tra kiểu tĩnh:} dùng Vitest (\path{dashboard/src/utils/validation.test.ts} và \path{dashboard/src/utils/regressions.test.ts}), \id{tsc --noEmit} và \id{vite build} để kiểm tra logic ma trận $7\times48$, danh mục 220 tên miền + NT6 + 5 DoH, công tắc cho phép/chặn web (\id{webFilter.ts}), xuất báo cáo CSV chống tiêm công thức (\id{reportExport.ts}), ánh xạ Top 10 miền allowed/blocked, tính ngày/tuần theo múi giờ địa phương, chuẩn hóa payload policy và xử lý lỗi API của \id{HttpOgkClient} / \id{DemoOgkClient}.
+\item \textbf{Unit test PySide6 Tray và hợp đồng IPC:} chạy \id{pytest} trên bộ ba tệp \path{agent/tests/test_tray_state.py}, \path{test_tray_poll_recovery.py} và \path{test_tray_request_queue.py} với biến môi trường \id{QT_QPA_PLATFORM=offscreen} để kiểm chứng cơ chế fail-stop NT1 (mã 78), khởi tạo Qt6 an toàn, kiểm tra đệ quy NT2, đối chiếu gói IPC bằng \id{jsonschema} Draft 2020-12, hàng đợi SQLite \id{OfflineRequestStore}, trạng thái \id{degraded} và cảnh báo 10/5/1 phút + ân hạn 60 giây.
+\item \textbf{Playwright E2E trên Firefox headless:} gồm 7 tệp spec chế độ Demo (\id{01-login.spec.ts} đến \id{07-reports-childview.spec.ts}, không dùng \id{test.skip()}) kiểm thử toàn bộ T01--T16 kể cả bảng 220 miền, bố cục di động $390\times844$, điều hướng bàn phím \id{Tab} và khôi phục lỗi mạng; cùng tệp \id{08-live-api.spec.ts} chạy Firefox thật qua Vite proxy tới Backend FastAPI thật + SQLite WAL + Alembic \id{20261229_007} + AES-256-GCM + Ed25519 + CSRF + \id{RetentionScheduler}.
+\item \textbf{Rà soát thực địa và kiểm thử hồi quy chéo:} kiểm thử thủ công theo kịch bản người dùng thật trên Windows 11, ghi nhận từng lỗi phát sinh theo mã (\id{BUG-01}--\id{BUG-13}), bổ sung test hồi quy tương ứng rồi chạy lại toàn bộ bộ kiểm thử tự động \cite{tv3fix}.
+\end{itemize}
+
+\subsection{Dữ liệu và mạng}
+Kiểm thử DNS tự động dùng upstream giả để kiểm tra truy vấn UDP/TCP, phân giải/forward, rule allow/block, ranh giới domain, 5 điểm cuối DoH chuẩn, canary Firefox \id{use-application-dns.net} (\id{NXDOMAIN}), tách callback \id{on_allow}/\id{on_block} (kể cả chặn CNAME), timeout, cache và SafeSearch mapping. Thử nghiệm riêng cổng 53 ngày 28/12 (\path{docs/evidence/F2-loopback-2026-12-28.json}) đạt 50/50 miền chặn và 0/20 dương tính giả trên cả 4 tổ hợp IPv4/IPv6 và UDP/TCP. Kiểm thử HTTPS dùng CA cục bộ để bao phủ certificate/hostname không hợp lệ, pin đúng, backup pin và pin sai. Tuy vậy, deployment Docker Compose + Nginx/TLS live thực tế vẫn chưa được nghiệm thu \cite{a12,security,progress,netreport}.
+
+\subsection{Hành vi Windows}
+Bảng~\ref{tab:win-behavior} tổng hợp kết quả quan sát hành vi của Agent trên máy ảo Windows 11 qua các ca thử cốt lõi, cập nhật đến ngày 29/12/2026.
+
+\begin{table}[H]
+\centering
+\setstretch{1.15}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{|L{3.2cm}|Y|Y|}
+\hline
+\textbf{Ca thử} & \textbf{Quan sát} & \textbf{Đánh giá} \\ \hline
+Hạn mức 3 phút & Có kiểm thử logic cảnh báo và ân hạn 60 giây. & Chưa có nhật ký đủ ca 3 phút trên Windows. Cần ca dài riêng cho mốc 10 và 5 phút. \\ \hline
+Ngoài lịch & Đã tách \id{OUTSIDE_SCHEDULE} khỏi ân hạn 60 giây trong mã (fallback 2 giây, pass unit/coordinator tests); ca khóa thủ công 07/12 ghi nhận WTS sau 3,620 giây. & Đã tháo gỡ mâu thuẫn thiết kế giữa ân hạn với ngưỡng 5 giây; cần đo lại stopwatch trực tiếp trên VM bản build mới. \\ \hline
+Sai số theo giờ & Lượt đo 1 giờ ngày 29/12 (\path{docs/evidence/M6/M6-results.md}): 3.571 giây trên 3.600 giây (lệch $-29$ giây, 0,8056\%); 50 phút đầu lệch $\le 1$ giây; Helper dừng lúc cuối lượt. & Nằm trong ngưỡng 30 giây/giờ theo quy ước mốc phút, nhưng chưa đủ cơ sở nghiệm thu chính thức do thiếu giây đồng hồ bấm tay và Helper dừng ở phút 60 \cite{m6res}. \\ \hline
+Lùi giờ 3 tiếng & Có sự kiện cảnh báo \id{CLOCK_SUSPECT}, số giây đã dùng không tăng trong lúc nghi ngờ. & Đã phát hiện. Cần đối chiếu thêm số dư trước và sau khi sửa giờ. \\ \hline
+Đổi tên ứng dụng & Bản sao bị chặn theo SHA-256 trong phiên trẻ. & Đạt trong ca B05. Bản hệ thống và phiên phụ huynh được giữ nguyên. \\ \hline
+Khôi phục DNS & Sau gỡ, cấu hình DNS được phục hồi; mã 78 fail-stop tự dừng dịch vụ và khôi phục DNS đã pass unit test. & Đã quan sát khôi phục khi gỡ trong VM; cần xác nhận thêm ca fail-stop Tray trực tiếp trên Windows VM. \\ \hline
+Ngoại tuyến & Dừng API ngắn vẫn chặn theo luật cũ và kết nối lại (có ảnh \id{M5-01}, \id{M5-02}). Mất card mạng làm gián đoạn đo ngày 08/12. & Cần hoàn tất đối chiếu UUID hàng đợi sau hai pha mất kết nối kéo dài (M5). \\ \hline
+\end{tabularx}
+\caption{Tổng hợp kết quả kiểm thử hành vi Agent trên máy ảo Windows 11.}
+\label{tab:win-behavior}
+\end{table}
+
+Ở 30 mẫu ngày 07/12, thời gian lớn nhất từ API đến khi áp dụng chính sách là 4,605 giây và từ API đến ACK lệnh là 3,251 giây khi có polling dự phòng 1 giây \cite{vm,audit}. Ở 30 lượt nhấn Lưu từ Dashboard ngày 29/12 (\path{docs/evidence/M4/policy-summary.txt}), độ trễ trung vị P50 là 8,751 giây, P95 là 14,500 giây và lớn nhất là 19,001 giây (0 lượt vượt 60 giây), trong đó 17/30 mốc khớp trực tiếp nhật ký observer; việc đo tách riêng lệnh khẩn chỉ qua WSS (không có polling dự phòng) vẫn cần bổ sung \cite{m4sum}.
+
+\subsection{Tích hợp đầu cuối}
+Ngày 02/12, bộ kiểm thử Python của Backend và Agent đạt 135 passed; compileall, kiểm tra cấu trúc và các kiểm tra tĩnh deployment đạt. Lần chạy Playwright ban đầu có 17 ca dừng ở bước tìm ô mật khẩu vì fixture Demo đã đăng nhập sẵn; đây là lỗi trạng thái fixture/spec trước khi assertion tính năng, được bàn giao cho TV3 chứ không ghi thành lỗi kiểm thử backend \cite{a12}.
+
+Ngày 03/12, sau khi TV3 sửa fixture/spec, kiểm thử nhóm ghi nhận 168 Python tests passed, 22 ca Playwright Demo passed và một kịch bản Live FastAPI E2E passed qua tám chặng, gồm đăng nhập, enrollment, policy, request/grant, command, report/audit, child-view và delete-all. Kết quả này chứng minh các luồng API/UI được chạy trong môi trường ghi nhận; không chứng minh Docker/Nginx live, DNS adapter Windows hay nghiệm thu độ ổn định dài hạn \cite{progress,e2e}.
+
+Bản ghi hồi quy ngày 15/12 cập nhật hành vi liên quan backend như báo cáo theo múi giờ, policy cho thiết bị mới, child-view, telemetry tên ứng dụng và phối hợp DNS theo phiên (309 Python tests và 22 Playwright Demo tests đạt trước hai chỉnh sửa cuối) \cite{regression}.
+
+Trong đợt rà soát tích hợp ngày 22--24/12 trên nhánh \id{khoa} (từ nền \id{fbc9c73} tới \id{84daf29}), TV3 kiểm tra lại toàn bộ luồng sử dụng thực tế và khắc phục 13 lỗi liên thông (\id{BUG-01}--\id{BUG-13}), đạt 320/320 kiểm thử Python (93 server, 227 agent), 22/22 Vitest, 24/24 Playwright Demo E2E, 1/1 Live FastAPI E2E (4,4 giây) và 10/10 nhóm chạy thử live PASS \cite{tv3fix,progress}.
+
+Trong đợt chốt cuối ngày 28--29/12 trên nhánh \id{main} (từ \id{ca1bdc3}, \id{0eba56c} tới \id{2c50884}), nhóm hoàn thiện đồng bộ toàn bộ các hạng mục mã nguồn F1--F5 còn mở: hạn mức cuối tuần, bật/tắt lọc web kèm tường lửa hoàn nguyên, lịch tự động dọn 90 ngày (\id{RetentionScheduler}), \id{AuditLog} lưu IP nguồn và diff trước/sau (migration \id{006}), tách \id{OUTSIDE_SCHEDULE} khỏi ân hạn 60 giây (F1.2), 5 điểm cuối DoH + Firefox canary (F2), đủ 9 loại sự kiện F3.1 + 7 trường NT2, Top 10 miền allowed+blocked + xuất CSV (F3.2), giới hạn đăng nhập độc lập theo IP (F5.1), mã hóa AES-256-GCM at-rest (migration \id{007}, F5.5), cơ chế fail-stop mã 78 ở Service/Tray (F5.9), đồng bộ thời lượng còn lại \id{quota.py} (\id{e188124}) và sửa lỗi khởi tạo Qt6 Windows helper (\id{2c50884}). Kiểm chứng trên nhánh \id{main} ngày 29/12/2026 đạt tổng cộng \textbf{410/410 kiểm thử tự động PASS (0 lỗi, 0 skip)}: 358/358 Python tests (\path{server/tests} + \path{agent/tests} gồm cả 3 bộ test PySide6 Tray \id{offscreen}), 27/27 Vitest, \id{tsc --noEmit}, \id{vite build} (352,26 kB), 24/24 Playwright Firefox Demo E2E, 1/1 Live FastAPI E2E 8 chặng (3,7 giây trên DB AES-GCM + \id{RetentionScheduler}), \id{alembic upgrade head} (\id{20261229_007}) và \path{scripts/check_structure.py}. Bảng~\ref{tab:e2e-milestones} tổng hợp các mốc kiểm thử tích hợp của nhóm:
+
+\begin{table}[H]
+\centering
+\setstretch{1.15}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{|L{2.5cm}|L{3.4cm}|L{3.5cm}|Y|}
+\hline
+\textbf{Ngày / Mốc} & \textbf{Bộ kiểm thử} & \textbf{Kết quả ghi nhận} & \textbf{Phạm vi và giới hạn} \\ \hline
+03/12/2026 & Vitest, Tray offscreen, Playwright Demo \& Live API \cite{c02,c05,e2e} & 14 Vitest, 18 Tray, 22 Demo E2E, 1 Live API E2E (3,3s) & Đã sửa lỗi fixture A12; Tray chạy \id{offscreen}, chưa nối Service VM. \\ \hline
+22--24/12 (\id{84daf29}) & Full Python, Vitest, Playwright Demo \& Live, 10 nhóm live \cite{tv3fix} & 320 Python, 22 Vitest, 24 Demo E2E, 1 Live E2E (4,4s), 10/10 live & Bao phủ 13 bản vá \id{BUG-01}--\id{BUG-13} và bộ cài DNS/DoH; chưa đo 1 giờ, M5, S3, Docker. \\ \hline
+29/12/2026 (\id{0eba56c}--\id{2c50884}) & Full Python (Server + Agent + Tray), Vitest, build, Playwright Demo \& Live, Alembic & \textbf{410/410 PASS}: 358 Python, 27 Vitest (352,26 kB), 24 Demo E2E, 1 Live E2E (3,7s) & Bao phủ đầy đủ F1--F5 (AES-GCM, 9 event, Top 10 allowed/blocked, CSV, DoH, fail-stop 78, \id{quota.py}, Qt6 fix); vẫn cần nghiệm thu VM live cho 4 ca đo ngắn và Docker/Nginx. \\ \hline
+\end{tabularx}
+\caption{Tổng hợp các mốc kiểm thử giao diện và tích hợp toàn hệ thống.}
+\label{tab:e2e-milestones}
+\end{table}
+
+\subsection{Tổng quan Phụ lục Kỹ thuật Hệ thống và Mạng (M1--M6)}
+Theo Mục 6 của đề bài chính thức \cite{spec}, các nội dung đào sâu về kỹ thuật hệ thống và mạng máy tính (M1--M6) được biên soạn thành một tài liệu phụ lục độc lập tại \path{docs/BaoCaoKyThuatMang.pdf} (mã nguồn Markdown tại \path{docs/BaoCaoKyThuatMang.md}, bản rà soát \path{docs/BaoCaoKyThuatMang-28-12.md} và thư mục bằng chứng gốc \path{docs/evidence/M1/}--\path{M6/} trên kho lưu trữ \href{https://github.com/khiem2007/ogk}{https://github.com/khiem2007/ogk}) \cite{netreport}. Bảng~\ref{tab:m1-m6-overview} tóm tắt phạm vi và hiện trạng dữ liệu của sáu hạng mục M1--M6 để người đọc tra cứu nhanh trước khi đi sâu vào tệp phụ lục chính:
+
+\begin{table}[H]
+\centering
+\setstretch{1.12}
+\footnotesize
+\renewcommand{\arraystretch}{1.20}
+\begin{tabularx}{\linewidth}{|L{1.0cm}|L{2.9cm}|Y|L{5.1cm}|}
+\hline
+\textbf{Mục} & \textbf{Nội dung trọng tâm} & \textbf{Kết quả và bằng chứng chính đã ghi nhận} & \textbf{Tệp chi tiết trong repo} \\ \hline
+M1 & Sơ đồ luồng gói tin DNS \& bắt gói Wireshark & Sơ đồ đầy đủ UDP/TCP IPv4/IPv6; lab cổng 53 đạt 50/50 chặn và 0/20 dương tính giả; đã thu bộ ảnh trình duyệt/Wireshark và tệp \id{dns-block.pcapng} (29/12). & \path{docs/BaoCaoKyThuatMang.pdf},\newline \path{docs/evidence/M1/} \\ \hline
+M2 & So sánh 4 phương án chặn theo 5 tiêu chí & Đủ bảng so sánh \id{hosts}, DNS proxy cục bộ, proxy HTTP(S) và WFP theo 5 tiêu chí kèm lập luận chọn DNS proxy gắn với NT1--NT6. & \path{docs/BaoCaoKyThuatMang.pdf}\newline (Mục M2) \\ \hline
+M3 & Phân tích đường vòng ($\ge 7$ kỹ thuật) & 9 probe thực tế trên VM (DNS trực tiếp, DoH, DoT, IP, dừng service, sửa config, giành cổng 53, kill helper, tài khoản khác), proxy HTTP cục bộ và 5 ảnh kiểm chứng \id{M3-01}--\id{M3-05}; đã bổ sung chặn 5 DoH + canary Firefox. & \path{docs/evidence/M3/},\newline \path{docs/evidence/TV2-bypass-2026-12-07.json} \\ \hline
+M4 & Hiệu năng CPU/RAM, DNS p50/p95, độ trễ policy ($\ge 30$ mẫu) & 30 mẫu CPU/RAM/DNS (07/12); 30 lượt nhấn Lưu Dashboard (29/12): P50 = 8,751s, P95 = 14,500s, max = 19,001s, 0 lượt $> 60$s (17/30 mốc khớp observer log; còn bổ sung đo tách riêng WSS-only). & \path{docs/evidence/M4/policy-summary.txt},\newline \path{docs/evidence/TV2-performance-2026-12-07.json} \\ \hline
+M5 & Khả năng chịu lỗi (mất mạng, API dừng, kill agent) & Kill service phục hồi sau 52,363s không giảm bộ đếm; có ảnh dừng/khôi phục API (\id{M5-01}, \id{M5-02}); tiếp tục hoàn thiện đối chiếu UUID sau outage kéo dài. & \path{docs/evidence/M5/},\newline \path{docs/evidence/TV2-handoff-2026-12-07.md} \\ \hline
+M6 & Đồng bộ thời gian, chống chỉnh giờ \& sai số 1 giờ & Monotonic + \id{ServerTimeGuard} phát hiện lùi giờ 3 tiếng; lượt đo 1 giờ ngày 29/12 đạt 3.571s/3.600s (lệch $-29$s / 0,8056\%, 50 phút đầu lệch $\le 1$s); còn bổ sung 3 ca M6-B (Win+L, Idle, Sleep S3). & \path{docs/evidence/M6/M6-results.md},\newline \path{docs/evidence/M6/usage-deviation.png} \\ \hline
+\end{tabularx}
+\caption{Tóm lược sáu hạng mục kỹ thuật hệ thống và mạng M1--M6 (chi tiết xem tại \texttt{docs/BaoCaoKyThuatMang.pdf}).}
+\label{tab:m1-m6-overview}
+\end{table}
+
+Để xem đầy đủ biểu đồ độ lệch thời gian, ảnh bắt gói Wireshark, phân tích mã phản hồi \id{RCODE}, phương pháp lấy mẫu thống kê và bảng đối phó đường vòng chi tiết, vui lòng tham khảo trực tiếp tệp \path{docs/BaoCaoKyThuatMang.pdf} trong kho mã nguồn của nhóm \cite{netreport}.

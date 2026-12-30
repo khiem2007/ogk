@@ -1,0 +1,87 @@
+\section{Agent và thực thi trên Windows}
+
+\subsection{Phân tách quyền}
+Windows chạy dịch vụ Agent bằng tài khoản LocalSystem ở Session~0. Dịch vụ giữ chính sách, bộ đếm và thông tin xác thực thiết bị. Để giao tiếp với trẻ, dịch vụ chọn phiên tương tác đang hoạt động có định danh bảo mật (SID) trùng tài khoản trẻ đã cấu hình, rồi khởi chạy helper bằng token của tài khoản đó. Helper hiển thị Tray và gửi trạng thái phiên về dịch vụ như minh họa ở Hình~\ref{fig:privilege-sep} \cite{win}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small,>=stealth]
+\node[box,text width=3.4cm] (s) at (0,0) {Service\\LocalSystem\\Session 0};
+\node[box,text width=3.4cm] (h) at (7.4,0) {Helper\\Phiên của trẻ\\Quyền tiêu chuẩn};
+\node[box,text width=2.8cm] (t) at (12.4,0) {Tray\\Cảnh báo\\Yêu cầu};
+\draw[<->] (s)--node[above]{Named Pipe}node[below]{PID, SID, phiên}(h);
+\draw[<->] (h)--(t);
+\end{tikzpicture}
+\caption{Phân tách quyền giữa Service, Helper và giao diện Tray trong phiên tương tác.}
+\label{fig:privilege-sep}
+\end{figure}
+
+Danh sách quyền truy cập (DACL) giới hạn tài khoản được mở Named Pipe. Dịch vụ còn kiểm tra mã tiến trình (PID), SID và mã phiên của đầu kết nối. Trong thử nghiệm B05, một tiến trình khác chạy dưới đúng SID của trẻ mở được kênh nhưng nhận \id{IPC_REJECTED}. Tài khoản phụ huynh bị từ chối ngay khi mở kênh \cite{win}.
+
+Để đáp ứng yêu cầu chống lạm dụng F5.9 (không chạy ẩn khi không thể hiển thị biểu tượng), cơ chế tự dừng (fail-stop) được thực thi đồng bộ ở cả hai tiến trình: khi không tạo được hoặc mất khay hệ thống, \path{agent/windows/helper.py} thoát với mã \id{TRAY_UNAVAILABLE_EXIT_CODE = 78} (sau khi bảo đảm khởi tạo \id{QApplication} hợp lệ tránh lỗi truy cập bộ nhớ Qt6); phía dịch vụ, \id{Runtime.handle_helper_exit(78)} trong \path{agent/windows/runtime.py} dừng giám sát ngay, ghi trạng thái \id{tray_unavailable} và khôi phục DNS thay vì tự khởi chạy lại helper ngầm \cite{win,security}.
+
+Khi chuyển sang tài khoản phụ huynh, mẫu từ phiên trẻ cũ không đủ để tính thời gian hoặc kết thúc ứng dụng trong phiên mới. Khi trẻ trở lại, dịch vụ phải xác nhận lại phiên và nhận mẫu mới. Việc phân tách này đặc biệt quan trọng trên máy dùng chung vì cùng một tệp thực thi có thể đang chạy ở cả hai tài khoản.
+
+\subsection{Bộ quyết định}
+Bộ quyết định nhận chính sách, thời điểm hiện tại, số giây đã dùng và thông tin ứng dụng. Các điều kiện được xét theo thứ tự trong Bảng~\ref{tab:decision-priority}. Khi một điều kiện từ chối có hiệu lực, bộ quyết định trả lý do tương ứng để lớp Windows chọn hành động và Tray giải thích cho trẻ \cite{rules}.
+
+\begin{table}[H]
+\centering
+\setstretch{1.15}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{|L{1.4cm}|L{4.6cm}|Y|Y|}
+\hline
+\textbf{Ưu tiên} & \textbf{Đầu vào} & \textbf{Kết quả và lý do} & \textbf{Hành động} \\ \hline
+1 & Phụ huynh khóa thủ công, trẻ còn giờ & Từ chối do lệnh khóa & Khóa đúng phiên, không ân hạn. \\ \hline
+2 & Ứng dụng bị cấm, không có ngoại lệ & Từ chối ứng dụng & Kiểm tra tiến trình rồi kết thúc nếu hợp lệ. \\ \hline
+2 & Có quyền tạm thời đúng ứng dụng và còn hạn & Bỏ qua luật cấm này & Xét tiếp lịch và hạn mức. \\ \hline
+3 & Ngoài lịch dù còn giờ & Từ chối do ngoài lịch & Khóa ngay không ân hạn 60 giây (bộ đếm dự phòng 2 giây nhằm đáp ứng ngưỡng 5 giây F1.2). \\ \hline
+4 & Trong lịch, đã dùng hết hạn mức kể cả giờ thêm & Từ chối do hết giờ trong ngày & Cảnh báo và áp dụng quy tắc ân hạn 60 giây. \\ \hline
+5 & Còn giờ ngày nhưng hết hạn mức nhóm & Từ chối theo nhóm & Áp dụng giới hạn và ân hạn 60 giây của nhóm. \\ \hline
+6 & Trong lịch, còn giờ, ứng dụng hợp lệ & Cho phép & Tiếp tục đo và cập nhật Tray. \\ \hline
+\end{tabularx}
+\caption{Thứ tự ưu tiên đánh giá của bộ quyết định chính sách trên Agent.}
+\label{tab:decision-priority}
+\end{table}
+
+Ví dụ, trẻ được dùng máy đến 20 giờ và đã dùng hết 60 phút lúc 19 giờ 55. Nếu phụ huynh cấp thêm 15 phút trong ngày, hạn mức tăng thành 75 phút. Trẻ có thể tiếp tục trong 5 phút đến ranh giới lịch. Lúc 20 giờ, lý do hạn chế chuyển thành ngoài lịch dù vẫn còn 10 phút. Chỉ quyền miễn giới hạn thời gian phù hợp mới bỏ qua bước kiểm tra này. Quyền đó vẫn chịu lệnh khóa thủ công và luật cấm ứng dụng.
+
+\subsection{Bộ đếm}
+Lịch tuần có $7\times48$ ô, mỗi ô dài 30 phút. Agent xét các khoảng theo múi giờ chính sách, gồm thời điểm bắt đầu và loại thời điểm kết thúc. Hạn mức ngày thường và cuối tuần xác định tổng thời gian có thể sử dụng trong ngày tương ứng. Lịch xác định khi nào được dùng máy. Hai điều kiện được xét độc lập.
+
+Bộ đếm dùng đồng hồ đơn điệu để kiểm tra khoảng cách giữa hai mẫu. Chênh lệch UTC phải không âm và khớp khoảng này trong phạm vi một giây. Khi hợp lệ, mã hiện tại cộng số giây theo hai mốc UTC và giữ phần lẻ trong ngày. Cả hai phải thuộc phiên trẻ đang hoạt động, mở khóa, máy thức, dữ liệu còn mới và thời gian không thao tác dưới ngưỡng mặc định 300 giây. Nếu ứng dụng phía trước thay đổi giữa hai mẫu, bộ đếm có thể ghi thời gian máy nhưng không gán cả khoảng cho một ứng dụng khi chưa rõ lúc chuyển \cite{core}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1.05cm,font=\small,>=stealth]
+\draw[->,thick] (0,0)--(14.4,0);
+\draw[very thick,blue] (9.6,0)--(13.2,0);
+\foreach \x/\a/\b in {1.2/10 phút/Nhắc lần 1,4.2/5 phút/Nhắc lần 2,7.1/1 phút/Nhắc lần 3,9.6/Hết giờ/Ân hạn,13.2/{+60 giây}/Khóa phiên}{
+\draw (\x,.14)--(\x,-.14);
+\node[above] at (\x,.16) {\a};
+\node[below] at (\x,-.16) {\b};}
+\end{tikzpicture}
+\caption{Các mốc cảnh báo và giai đoạn ân hạn khi hạn mức giảm liên tục (không theo tỉ lệ thời gian).}
+\label{fig:quota-timeline}
+\end{figure}
+
+Trong bản cập nhật ngày 29/12 (\path{agent/core/enforcement.py}), \id{GraceController} chỉ cấp một lần ân hạn 60 giây khi chuyển từ được phép sang bị giới hạn do \textbf{hết hạn mức ngày hoặc hạn mức nhóm} (Hình~\ref{fig:quota-timeline}); đánh giá lặp lại không khởi động lại thời hạn. Riêng trường hợp chuyển sang \textbf{ngoài khung giờ lịch} (\id{OUTSIDE_SCHEDULE}) đã được tách khỏi nhóm ân hạn 60 giây để thực thi khóa ngay lập tức (kèm đồng hồ dự phòng 2 giây trong \path{agent/windows/coordinator.py}) nhằm phù hợp yêu cầu khóa trong 5 giây của F1.2 \cite{core}.
+
+SQLite lưu tổng giây và mốc giờ hệ thống cao nhất đã ghi nhận. Khoảng qua nửa đêm được chia theo ngày địa phương. Sau khi khởi động lại, Agent đọc tổng đã lưu và bắt đầu từ mẫu mới. Nếu hai mẫu cách nhau quá 30 giây, thiếu dữ liệu hoặc đồng hồ bất thường, chuỗi đo bị ngắt. Khoảng trống là thời gian chưa xác định, không thể kết luận trẻ không dùng máy \cite{core}.
+
+\subsection{Kiểm soát ứng dụng và DNS Windows}
+Trong ca B05, nhóm sao chép \id{ping.exe} thành \id{ogk-renamed-demo.exe}. Tên mới không khớp tên trong luật nhưng mã SHA-256 của nội dung vẫn khớp. Agent kiểm tra lại định danh tiến trình, thời điểm tạo và phiên trước khi kết thúc bản sao trong tài khoản trẻ. Bản gốc ở thư mục hệ thống và tiến trình thử của phụ huynh vẫn chạy \cite{win}. Nếu ứng dụng được cập nhật và nội dung thay đổi, luật chỉ dựa vào mã băm cũ cần được cập nhật.
+
+Khi bật DNS, Agent mở bộ phân giải cục bộ, lưu cấu hình DNS theo định danh từng card mạng rồi chuyển địa chỉ phân giải về loopback. Bản sao lưu phân biệt DNS cấp tự động với danh sách máy chủ tĩnh. Khi dừng, Agent khôi phục từng card trong lúc proxy còn trả lời. Nếu phục hồi lỗi, bản sao được giữ để quản trị viên xử lý \cite{vm}.
+
+Thiết lập DNS ảnh hưởng toàn máy. Để tránh áp luật trẻ khi phụ huynh dùng máy, dịch vụ chỉ bật lọc khi phiên trùng khớp, có mẫu mới, phiên hoạt động, máy thức và dữ liệu chưa bị xóa. Khi thiếu điều kiện, proxy chuyển tiếp truy vấn mà không áp bộ lọc trẻ. Trong phiên trẻ đang hoạt động, các truy vấn được phép đi qua callback \id{on_allow} được khử trùng lặp trong cửa sổ 5 giây (tránh đếm kép truy vấn A/AAAA/HTTPS), rút gọn về tên miền cấp hai (bảo toàn hậu tố kép như \id{hcm.edu.vn}) và xếp vào sự kiện \id{domain_query} để tổng hợp Top 10 tên miền minh bạch. Cơ chế này không xác định được chủ sở hữu của từng truy vấn nền.
+
+Với \id{www.google.com}, bản thử trả cả bí danh SafeSearch và địa chỉ đích. Trước đó, trả riêng bí danh đã làm trình duyệt báo lỗi dù công cụ tra DNS hiển thị đúng tên đích. Ảnh Edge ngày 07/12 ghi nhận bộ lọc bật và có biểu tượng khóa. Kết quả chỉ áp dụng cho tên miền và đường phân giải đã thử. Phụ lục M3 phân tích các trường hợp đi vòng.
+
+\subsection{Cài đặt và phục hồi}
+Bản PyInstaller x64 đóng gói theo thư mục. Quản trị viên cài toàn bộ thư mục, chọn tài khoản trẻ, cấu hình kết nối và ghép máy bằng mã dùng một lần. Trình quản lý dịch vụ Windows (SCM) khởi động dịch vụ cùng hệ điều hành. Dịch vụ giám sát và khởi chạy lại helper khi cần (trừ trường hợp helper thoát mã 78 do không hiển thị được Tray thì dịch vụ tự dừng và khôi phục DNS). Trong lúc chờ mẫu mới, bộ đếm tạm ngắt thay vì cộng bù \cite{vm}.
+
+Khi nhận lệnh xóa, Agent tạm dừng luồng đồng bộ dữ liệu để tránh ghi lại bộ nhớ đệm vừa xóa, xử lý dữ liệu cục bộ và gửi ACK trước khi bỏ thông tin xác thực. Gỡ cài đặt phải phục hồi DNS trước khi bỏ bản sao lưu. Dữ liệu được giữ theo mặc định nếu quản trị viên không chọn xóa.
+
+Helper có thể yêu cầu khóa tại phiên tương tác. Dịch vụ cũng có đường dự phòng ngắt kết nối phiên qua WTS. Ngắt kết nối chỉ tách phiên khỏi màn hình. Chỉ tín hiệu khóa được xác nhận mới đủ căn cứ báo đã khóa \cite{rules}. Phụ lục M5 và M6 trình bày kết quả phục hồi và tính liên tục của bộ đếm.
