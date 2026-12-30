@@ -1,0 +1,25 @@
+\section{Hạn chế, hướng phát triển và kết luận}
+
+\subsection{Giới hạn}
+\textbf{Giới hạn Backend và deployment.} Các test tự động chứng minh hành vi của mã trong môi trường test (kể cả \id{RetentionScheduler} chạy trong \id{lifespan} và mã hóa AES-256-GCM at-rest), nhưng không thay thế cho việc nghiệm thu vận hành Docker Compose/Nginx, xoay chứng chỉ TLS trực tiếp hay kiểm chứng lịch dọn 90 ngày trên máy chủ production thực tế. Tương tự, \id{delete-all} phía server chỉ hoàn tất ở phía Agent khi máy trẻ trực tuyến và trả ACK \id{executed} \cite{backend,deploy,a12}.
+
+\textbf{Phạm vi báo cáo và đồng bộ.} Báo cáo chỉ tổng hợp dữ liệu telemetry nhận được; khoảng thiếu dữ liệu phải được biểu thị là gap thay vì suy ra mức sử dụng bằng không. ACK sự kiện cho biết dữ liệu đã được lưu ở máy chủ, còn \id{delivered} chỉ cho biết command đã được giao. Các trạng thái này không tự chứng minh hành động Windows đã hoàn tất \cite{api,a12}.
+
+\textbf{Phạm vi lọc DNS.} Các thử nghiệm ở M3 cho thấy ứng dụng vẫn có thể đi vòng qua DNS trực tiếp, DoT, VPN hoặc truy cập bằng IP dù nhóm đã bổ sung chặn 5 điểm cuối DoH chuẩn, canary Firefox và tắt chính sách DoH trình duyệt có hoàn nguyên. Khi không qua proxy cục bộ, quy tắc theo tên miền có thể mất tác dụng \cite{netreport}.
+
+\textbf{Tính liên tục của bộ đếm và đo lường VM.} Trong lượt đo 1 giờ ngày 29/12 (\path{docs/evidence/M6/M6-results.md}), sai số ước lượng đạt 29 giây (trong ngưỡng 30 giây/giờ) nhưng thiếu mốc giây bấm tay chính xác và Helper dừng ở phút cuối; các ca phụ M6-B (khóa Win+L, Idle 7 phút, Sleep S3), ca đo stopwatch khóa ngoài lịch $\le 5$ giây sau khi bỏ ân hạn 60 giây, ca đo tách riêng lệnh khẩn qua WSS (không có polling 1 giây), ca ranh giới ngoại tuyến $N = 7$ ngày (D09) và ca \id{delete-all} khi Agent ngoại tuyến vẫn cần biên bản chạy thực tế trên Windows cấu hình chuẩn \cite{audit,m4sum,m6res}.
+
+\textbf{Giới hạn kiểm thử giao diện và bàn giao.} Dù toàn bộ 410 kiểm thử tự động (gồm 24 ca Playwright Demo, 1 ca Live FastAPI 8 chặng và 3 bộ test PySide6 Tray \id{offscreen}) đã đạt 100\% trên bản mới nhất ngày 29/12, hành vi tự dừng của dịch vụ Windows khi không thể tạo biểu tượng khay (mã 78) vẫn cần xác minh trực tiếp trên máy ảo Windows thật thay vì chỉ dừng ở unit test \cite{c05,security}. Ngoài ra, video demo 5--7 phút (\path{demo/video.mp4}, kịch bản tại \path{demo/README.md}, liên kết YouTube: \href{https://youtu.be/CAP-NHAT-SAU}{https://youtu.be/CAP-NHAT-SAU}) và ảnh chụp kết quả kiểm thử trong \path{tests/screenshots/} đang được hoàn thiện trước khi nộp gói cuối \cite{demo}.
+
+\subsection{Hướng phát triển}
+Từ nền tảng kiến trúc hiện có, hệ thống có thể mở rộng theo ba hướng thực tế mà vẫn giữ vững triết lý minh bạch NT1--NT6:
+\begin{itemize}
+\item \textbf{Gia cố bảo vệ ở tầng mạng và triển khai thật:} bổ sung quy tắc tường lửa egress hoặc bộ lọc Windows Filtering Platform (WFP) để thu hẹp đường vòng DNS trực tiếp/DoT ngoài tiến trình Service mà không giải mã HTTPS; nghiệm thu đầy đủ chuỗi Docker Compose + Nginx TLS live và xoay chứng chỉ SPKI pin trên máy chủ triển khai thật.
+\item \textbf{Bổ sung tính năng đồng hành nâng cao:} thêm xác thực hai yếu tố TOTP (2FA) cho tài khoản phụ huynh, xuất báo cáo tuần định dạng PDF (bổ sung cho CSV đã hoàn thiện), quy trình gỡ cài đặt xác thực mật khẩu phụ huynh ngay trên máy trẻ có ghi sự kiện gỡ, cơ chế thưởng giờ học tập theo nhiệm vụ và gợi ý nghỉ mắt theo quy tắc 20-20-20 cho học sinh tiểu học \cite{spec}.
+\item \textbf{Hoàn thiện đóng gói và phân phối:} ký số Authenticode cho bộ cài Windows PyInstaller và hoàn thiện quy trình kiểm thử cài sạch 15 phút tự động trên snapshot Windows mới.
+\end{itemize}
+
+\subsection{Kết luận}
+Ở phạm vi Backend và hạ tầng dữ liệu, đồ án đã hoàn thiện đầy đủ mô hình quan hệ 7 phiên bản migration (\id{001}--\id{007}), API xác thực Argon2id/CSRF và giới hạn đăng nhập độc lập theo IP, mã hóa AES-256-GCM at-rest các trường nhạy cảm, chính sách ký Ed25519, tiếp nhận đủ 9 loại sự kiện F3.1 chuẩn NT2 có dedup/ACK, đồng bộ thời lượng \id{quota.py}, Top 10 miền được phép/bị chặn, lịch tự động dọn 90 ngày, nhật ký kiểm toán có IP nguồn và diff trước/sau, cùng DNS core 220 miền tích hợp DoH canary \cite{progress,a12,e2e}.
+
+Xét tổng thể cả ba phân hệ (Backend, Windows Agent và Dashboard/Tray) trên kho mã nguồn \href{https://github.com/khiem2007/ogk}{https://github.com/khiem2007/ogk}, OpenGuard Kids đã hiện thực nhất quán mô hình quản lý thời gian và lọc truy cập minh bạch hai chiều theo đúng sáu nguyên tắc NT1--NT6 với 410/410 kiểm thử tự động đạt chuẩn ở mốc ngày 29/12/2026 (\id{2c50884}). Đồng thời, nhóm ghi nhận trung thực các hạng mục đo đạc thực nghiệm Windows dài hạn, triển khai Docker/Nginx live và gói video demo còn cần chốt hoàn tất trước buổi bảo vệ \cite{tv3fix,netreport,demo}.

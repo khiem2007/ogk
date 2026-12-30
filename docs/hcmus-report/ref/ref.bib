@@ -1,0 +1,171 @@
+@misc{spec,
+    author = {{Khoa CNTT, Trường ĐH Khoa học Tự nhiên -- ĐHQG TP.HCM}},
+    title  = {{Đề bài đồ án môn học OpenGuard Kids (12 trang, 05/11/2026)}},
+    howpublished = {\path{docs/DoAn_UD_QL_SD_PC_TreEm.pdf}},
+    year   = {2026}
+}
+
+@misc{nd13,
+    author = {{Chính phủ nước CHXHCN Việt Nam}},
+    title  = {{Nghị định số 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân (Điều 20)}},
+    year   = {2023}
+}
+
+@misc{luatte,
+    author = {{Quốc hội nước CHXHCN Việt Nam}},
+    title  = {{Luật Trẻ em số 102/2016/QH13}},
+    year   = {2016}
+}
+
+@misc{sync,
+    title  = {{Đồng bộ thiết bị}},
+    howpublished = {\path{agent/sync/commands.py}, \path{agent/sync/worker.py}, \path{agent/sync/outbox.py}, \path{agent/sync/credentials.py}}
+}
+
+@misc{rules,
+    title  = {{Quy tắc và quyết định thiết kế}},
+    howpublished = {\path{docs/POLICY_RULES.md}, \path{docs/DECISIONS.md} (D09), \path{docs/adr/ADR-0002-disconnect-is-not-lock.md}}
+}
+
+@misc{core,
+    title  = {{Bộ quyết định và đo thời gian}},
+    howpublished = {\path{agent/core/engine.py}, \path{agent/core/enforcement.py}, \path{agent/core/counter.py}, \path{agent/core/server_time.py}}
+}
+
+@misc{win,
+    title  = {{Kiểm thử dịch vụ Windows}},
+    howpublished = {\path{docs/evidence/B05-windows-service-2026-12-06.md} và \path{agent/windows/runtime.py}},
+    year   = {2026}
+}
+
+@misc{vm,
+    title  = {{Bàn giao Agent và kết quả máy ảo}},
+    howpublished = {\path{docs/evidence/TV2-handoff-2026-12-07.md}, \path{agent/windows/dns_lifecycle.py} và phụ lục M3--M5},
+    year   = {2026}
+}
+
+@misc{audit,
+    title  = {{Đánh giá độ ổn định và đồng hồ}},
+    howpublished = {\path{docs/evidence/TV2-stability-audit-2026-12-08.md}, \path{docs/evidence/TV2-clock-and-profile-findings-2026-12-08.md}},
+    year   = {2026}
+}
+
+@misc{api,
+    title  = {{API v1 và contract}},
+    howpublished = {\path{docs/API.md}, \path{contracts/schemas/}}
+}
+
+@misc{erd,
+    title  = {{Mô hình dữ liệu}},
+    howpublished = {\path{docs/ERD.md}, \path{server/app/models/entities.py}}
+}
+
+@misc{backend,
+    title  = {{Hướng dẫn đọc Backend}},
+    howpublished = {\path{docs/BACKEND_GUIDE.md}}
+}
+
+@misc{dns,
+    title  = {{DNS resolver, rule evaluator và catalog}},
+    howpublished = {\path{agent/dns/}, \path{contracts/data/domain_catalog.json}}
+}
+
+@misc{deploy,
+    title  = {{Hướng dẫn deployment và backup/restore}},
+    howpublished = {\path{deploy/README.md}, \path{server/app/db/backup.py}}
+}
+
+@misc{security,
+    title  = {{Mô hình đe dọa và kiểm soát bảo mật}},
+    howpublished = {\path{docs/THREATMODEL.md}}
+}
+
+@misc{privacy,
+    title  = {{Quyền riêng tư gia đình và phiên bản dành cho trẻ}},
+    howpublished = {\path{docs/PRIVACY.md}}
+}
+
+@misc{a12,
+    title  = {{Backend integration/security review ngày 02/12/2026}},
+    howpublished = {\path{docs/evidence/A12-backend-review.md}},
+    year   = {2026}
+}
+
+@misc{progress,
+    title  = {{Nhật ký tiến độ và kết quả kiểm thử theo ngày}},
+    howpublished = {\path{docs/PROGRESS.md}}
+}
+
+@misc{uiux,
+    title  = {{Kế hoạch UI/UX, luồng sử dụng và ma trận kiểm thử T01--T23}},
+    howpublished = {\path{docs/UI_UX_TEST_PLAN.md}, \path{docs/evidence/C01-ui-ux-plan.md}}
+}
+
+@misc{dash,
+    title  = {{Mã nguồn và hướng dẫn Web Dashboard React/TypeScript}},
+    howpublished = {\path{dashboard/README.md}, \path{dashboard/src/}}
+}
+
+@misc{tray,
+    title  = {{Ứng dụng khay hệ thống PySide6 và IPC client}},
+    howpublished = {\path{agent/tray/README.md}, \path{agent/tray/}}
+}
+
+@misc{c02,
+    title  = {{Bằng chứng build và unit tests Dashboard ngày 03/12/2026}},
+    howpublished = {\path{docs/evidence/C02-dashboard-build.md}},
+    year   = {2026}
+}
+
+@misc{c05,
+    title  = {{Bằng chứng kiểm thử Tray PySide6 và IPC ngày 03/12/2026}},
+    howpublished = {\path{docs/evidence/C05-tray-tests.md}},
+    year   = {2026}
+}
+
+@misc{e2e,
+    title  = {{Kết quả Playwright Demo và Live API E2E, xác minh ngày 03/12/2026}},
+    howpublished = {\path{docs/evidence/C09-e2e-results.md}, \path{dashboard/e2e/README.md}},
+    year   = {2026}
+}
+
+@misc{regression,
+    title  = {{Bản ghi hồi quy sau kiểm thử Windows ngày 15/12/2026}},
+    howpublished = {\path{docs/evidence/E2E-fixes-2026-12-15.md}},
+    year   = {2026}
+}
+
+@misc{tv3fix,
+    title  = {{Báo cáo rà soát tiến độ và vá 13 lỗi tích hợp ngày 22--24/12/2026}},
+    howpublished = {\path{docs/evidence/TV3-progress-and-bugfix-report-2026-12-22.md}},
+    year   = {2026}
+}
+
+@misc{demo,
+    title  = {{Kịch bản quay video demo 5--7 phút}},
+    howpublished = {\path{demo/README.md}, \path{demo/KichBanQuayDemo.md}}
+}
+
+@misc{log,
+    title  = {{Nhật ký triển khai A10 ngày 29/11/2026}},
+    howpublished = {\path{docs/PROGRESS.md}},
+    year   = {2026}
+}
+
+@misc{netreport,
+    title  = {{Phụ lục Kỹ thuật Hệ thống và Mạng (M1--M6) -- OpenGuard Kids}},
+    howpublished = {\path{docs/BaoCaoKyThuatMang.pdf}, \path{docs/BaoCaoKyThuatMang.md}, \path{docs/evidence/F2-loopback-2026-12-28.json}},
+    year   = {2026}
+}
+
+@misc{m4sum,
+    title  = {{Tổng hợp độ trễ áp dụng chính sách M4 (30 lượt nhấn Lưu Dashboard, 29/12/2026)}},
+    howpublished = {\path{docs/evidence/M4/policy-summary.txt}, \path{docs/evidence/M4/policy-latency.csv}},
+    year   = {2026}
+}
+
+@misc{m6res,
+    title  = {{Kết quả đo độ chính xác bộ đếm 1 giờ M6-A và kiểm tra bổ sung M6-B (29/12/2026)}},
+    howpublished = {\path{docs/evidence/M6/M6-results.md}, \path{docs/evidence/M6/usage-summary.txt}, \path{docs/evidence/M6/usage-deviation.png}},
+    year   = {2026}
+}

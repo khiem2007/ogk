@@ -1,0 +1,79 @@
+\section{Kiến trúc và giao thức client--server}
+
+\subsection{Kiến trúc tổng thể}
+OpenGuard Kids chia thành Dashboard, Backend và Agent. Dashboard gửi yêu cầu qua API; Backend xác thực vai trò và quyền sở hữu, kiểm tra dữ liệu rồi lưu trạng thái bền vững trong SQLite. Agent chủ động kết nối ra máy chủ để nhận policy, gửi heartbeat/sự kiện và poll lệnh; máy chủ không mở kết nối vào máy của trẻ. Các contract JSON Schema trong thư mục \id{contracts} thống nhất cấu trúc policy, event, request và command giữa các thành phần \cite{backend,api}.
+
+Backend được xây dựng bằng FastAPI, SQLAlchemy và Alembic. Router xử lý giao thức HTTP, còn các service dùng chung đảm nhận các quy tắc nghiệp vụ cần giao dịch như cập nhật policy, đồng bộ hạn mức còn lại (\path{server/app/services/quota.py}), ingest event, dọn dữ liệu 90 ngày và chuyển trạng thái request. Danh tính thiết bị được suy ra từ bearer credential đã xác thực thay vì tin \id{device_id} do client gửi. Cách phân lớp này giúp kiểm tra quyền ở phía server và giữ client không thể tự quyết định phạm vi dữ liệu \cite{backend,erd}.
+
+\subsubsection{Kho mã nguồn, tài nguyên trình diễn và cấu trúc thư mục tổng quan}
+Toàn bộ mã nguồn, tài liệu kỹ thuật, kịch bản kiểm thử và bằng chứng thực nghiệm của dự án OpenGuard Kids (OGK) được công khai trực tuyến (mốc đối chiếu chính trên nhánh \id{main}: commit \id{2c50884}, ngày 29/12/2026):
+\begin{itemize}
+\item \textbf{Kho mã nguồn GitHub:} \url{https://github.com/khiem2007/ogk}
+\item \textbf{Video trình diễn (YouTube, 5--7 phút):} \url{https://youtu.be/CAP-NHAT-SAU} \emph{(cập nhật đường dẫn sau)}
+\end{itemize}
+Cấu trúc thư mục tổng quan của kho mã được tổ chức tách bạch theo từng phân hệ như sau:
+
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize\linespread{1.05}\selectfont]
+ogk/
+|-- server/                  # Backend FastAPI, SQLAlchemy, Alembic (001-007)
+|   |-- app/                 # API v1, AES-GCM, quota.py, retention 90 ngay
+|   |-- migrations/          # 7 phien ban migration SQLite (head: 20261229_007)
+|   `-- tests/               # Kiem thu unit & integration phia may chu
+|-- agent/                   # Windows Agent (Python x64, Service LocalSystem)
+|   |-- core/                # Bo quyet dinh, bo dem, GraceController, TimeGuard
+|   |-- dns/                 # Loopback DNS proxy UDP/TCP, SafeSearch, DoH canary
+|   |-- sync/                # HTTPS/SPKI pinning, WSS, outbox SQLite, DPAPI
+|   |-- tray/                # Ung dung khay he thong PySide6 (Standard User)
+|   |-- windows/             # Service, helper Named Pipe, driver DNS, firewall
+|   `-- tests/               # Kiem thu core, DNS, Windows, sync va Tray
+|-- dashboard/               # Giao dien Web React 19 / TypeScript / Vite 6
+|   |-- src/                 # 9 trang quan tri, Demo/Http client, CSV export
+|   `-- e2e/                 # 24 ca Playwright Demo + 1 ca Live FastAPI
+|-- contracts/               # JSON Schema Draft 2020-12, Ed25519, 220 mien
+|-- deploy/                  # Dockerfile, docker-compose.yml, nginx.conf, .env
+|-- scripts/                 # Cai/go nhanh Windows lab, PyInstaller, observer
+|-- tests/                   # Ban dong bo tap trung server/, agent/, screenshots/
+|-- docs/                    # SRS, ERD, API, PRIVACY, THREATMODEL, AI_USAGE
+|   |-- BaoCaoKyThuatMang.pdf  # Phu luc ky thuat he thong & mang M1-M6 (doc lap)
+|   `-- evidence/              # Bang chung kiem thu theo moc & M1, M3-M6
+|-- demo/                    # Kich ban quay video demo 5-7 phut
+|-- README.md                # Huong dan cai dat tren may sach trong 15 phut
+`-- run_demo.bat             # Khoi chay nhanh Dashboard che do Demo
+\end{lstlisting}
+
+\subsection{Ghép thiết bị và cập nhật cấu hình}
+Phụ huynh đã đăng nhập tạo mã enrollment gắn với một hồ sơ trẻ. Mã gồm 8 ký tự, có hiệu lực 10 phút và chỉ dùng một lần. Khi Agent gửi mã, Backend kiểm tra mã, giới hạn thử sai và tiêu thụ mã trong giao dịch; thông tin token chỉ trả cho Agent lúc cấp, còn máy chủ lưu verifier/hash để kiểm tra về sau \cite{api,backend}.
+
+Sau khi ghép, phụ huynh tải policy hiện hành hoặc gửi phiên bản mới kèm điều kiện phiên bản mong đợi. Máy chủ kiểm tra ownership, quyền và schema, sau đó tạo phiên bản bất biến tiếp theo. Agent lấy snapshot bằng credential của thiết bị và chỉ sử dụng sau khi kiểm tra schema/chữ ký; bản sai chữ ký hoặc thấp hơn phiên bản đã áp dụng không được thay bản hợp lệ đang có \cite{api,backend}.
+
+\subsection{Lệnh khẩn và xác nhận}
+Khi phụ huynh chọn khóa máy, Dashboard gửi yêu cầu tới máy chủ. Máy chủ lưu lệnh với định danh riêng và thời điểm hết hạn. Thông báo WebSocket bảo mật (WSS) đánh thức luồng xử lý lệnh. Sau đó, Agent lấy lệnh qua HTTPS và lưu vào SQLite trước khi xử lý (Hình~\ref{fig:lock-sequence}). Vì vậy, mặc dù hệ thống đã báo chuyển lệnh thành công (\id{delivered}) nhưng chưa chứng minh màn hình đã khóa \cite{sync}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=.70cm,font=\small,>=stealth]
+\foreach \x/\n in {0/Dashboard,5.6/Máy chủ,12.4/Agent}{
+\node[box] at (\x,0) {\n};
+\draw[dashed] (\x,-.6)--(\x,-8.1);}
+\draw[->] (0,-1.1)--node[above]{Yêu cầu khóa}(5.6,-1.1);
+\draw[->] (5.6,-2.1)--node[above]{WSS báo có lệnh}(12.4,-2.1);
+\draw[->] (12.4,-3.1)--node[above]{HTTPS lấy lệnh}(5.6,-3.1);
+\draw[->] (5.6,-4.1)--node[above]{Mã lệnh và hạn xử lý}(12.4,-4.1);
+\node[box] at (12.4,-5.15) {Kiểm tra hạn, xử lý};
+\draw[->] (12.4,-6.45)--node[above,pos=0.55]{ACK kèm kết quả}(5.6,-6.45);
+\draw[->] (5.6,-7.45)--node[above]{Cập nhật trạng thái}(0,-7.45);
+\end{tikzpicture}
+\caption{Luồng xác nhận một lệnh khóa phiên Windows.}
+\label{fig:lock-sequence}
+\end{figure}
+
+Agent kiểm tra kết quả đã lưu trước khi thực hiện lại một lệnh. Với lệnh mới, nếu đã đến hạn, Agent trả \id{expired} và bỏ qua thao tác. Nếu còn hạn, bộ thực thi trả \id{executed} khi thành công hoặc \id{failed} kèm lý do khi thất bại. Khi đồng hồ có dấu hiệu đáng ngờ, Agent tạm hoãn thực thi. Kết quả được lưu trước khi gửi ACK. Phản hồi từ máy chủ phải khớp cả mã lệnh lẫn trạng thái.
+
+Sau mỗi lần lấy và xử lý lệnh thành công, Agent đợi tối đa 1 giây rồi tự hỏi Backend về lệnh mới. Nếu nhận được thông báo qua WSS trong lúc chờ, Agent sẽ hỏi sớm hơn. Nhờ lần hỏi định kỳ này, Agent vẫn có thể lấy lệnh khi thông báo WSS bị mất, miễn là kết nối tới Backend còn hoạt động. Khi một lần đồng bộ thất bại, Agent tăng thời gian chờ trước khi thử lại, tối đa 30 giây cộng thêm tối đa 0,5 giây ngẫu nhiên. Vì vậy, 1 giây là khoảng chờ dự phòng sau một vòng thành công, không phải cam kết lệnh được thực thi trong 1 giây hoặc cam kết thời gian đáp ứng khi mất mạng.
+
+\subsection{Mất mạng và chính sách hết hạn}
+Agent giữ bản chính sách gần nhất đã xác minh chữ ký Ed25519 để tiếp tục đánh giá cục bộ. Trong thử nghiệm dừng API ngắn, luật theo mã băm vẫn chặn ứng dụng đã đổi tên. Đây là bằng chứng cho tình huống máy chủ tạm ngừng, chưa xác nhận độ ổn định khi mất kết nối kéo dài \cite{vm}.
+
+Mỗi sự kiện được ghi vào hàng đợi SQLite với một UUID cố định. Khi có mạng, Agent gửi lần lượt tối đa 100 sự kiện mỗi lô và chỉ xóa những UUID được máy chủ xác nhận hợp lệ. Ví dụ, nếu máy chủ đã lưu sự kiện $E$ nhưng phản hồi bị mất, Agent vẫn giữ $E$. Lần gửi lại dùng cùng UUID để máy chủ nhận ra bản trùng và xác nhận lại. Cách này tránh cộng hai lần cùng một khoảng sử dụng \cite{sync}.
+
+Đối với chính sách hết hạn khi ngoại tuyến dài ngày (quyết định D09 trong \path{docs/DECISIONS.md}), nhóm đã chốt phương án \textbf{Graceful Local Enforcement} với mốc $N = 7$ ngày ngoại tuyến \cite{rules}. Trong 7 ngày mất kết nối, Agent tiếp tục thực thi bản chính sách đã xác minh chữ ký gần nhất và đệm sự kiện vào SQLite; vượt quá mốc 7 ngày chưa đồng bộ, Agent vẫn giữ nguyên danh sách miễn chặn bảo vệ NT6 (cổng trường học, Tổng đài 111, dịch vụ cứu hộ), hiển thị cảnh báo mất kết nối công khai trên Tray và chuyển sang trạng thái an toàn theo chính sách hết hạn mà không chặn chức năng khẩn cấp của hệ điều hành. Khi có mạng trở lại, Agent tải ngay phiên bản policy mới nhất và đẩy bù hàng đợi. Kiểm chứng ranh giới trước, đúng và sau mốc $N = 7$ ngày trên máy ảo Windows vẫn là hạng mục cần chạy bổ sung.

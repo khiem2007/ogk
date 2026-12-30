@@ -1,0 +1,50 @@
+\section{Bài toán và yêu cầu}
+
+\subsection{Bối cảnh và người dùng}
+Việc học sinh tiểu học (6--11 tuổi) sử dụng máy tính cá nhân để học trực tuyến, tra cứu tài liệu và giải trí ngày càng phổ biến. Nếu thiếu cơ chế điều tiết phù hợp, trẻ dễ sử dụng quá thời lượng cho phép, dùng máy quá khuya hoặc vô tình truy cập các trang web không phù hợp lứa tuổi. Ngược lại, nhiều phần mềm kiểm soát trên thị trường lại vận hành theo kiểu theo dõi bí mật như chụp màn hình, ghi phím bấm, đọc tin nhắn hoặc giải mã lưu lượng HTTPS. Cách tiếp cận này xâm phạm quyền riêng tư của trẻ em, dễ bị lạm dụng thành phần mềm gián điệp (stalkerware) và phá vỡ sự tin cậy giữa cha mẹ với con cái \cite{spec,privacy}.
+
+OpenGuard Kids (OGK) giải quyết bài toán trên theo hướng ngược lại: xây dựng một công cụ đồng hành minh bạch hai chiều trên nền tảng Windows 10/11 (x64) kết hợp bảng điều khiển web dùng được trên trình duyệt di động. Thiết kế sản phẩm bám sát khung pháp lý Việt Nam về bảo vệ trẻ em và dữ liệu cá nhân, cụ thể là Nghị định 13/2023/NĐ-CP (Điều 20 về sự đồng ý có xác thực của cha mẹ và tối thiểu hóa dữ liệu cá nhân trẻ em) và Luật Trẻ em 2016 (quyền được bảo vệ bí mật đời sống riêng tư và tiếp cận kênh hỗ trợ khẩn cấp) \cite{nd13,luatte,spec}.
+
+Hệ thống phục vụ ba vai trò người dùng tách biệt quyền hạn và được triển khai trong phạm vi một máy Windows dùng chung có tài khoản trẻ là Standard User (không thuộc nhóm Administrators):
+\begin{itemize}
+\item \textbf{Phụ huynh (\id{parent}):} quản trị từ xa qua Dashboard web trên máy tính hoặc điện thoại để tạo hồ sơ trẻ, sinh mã ghép thiết bị, đặt lịch tuần $7\times48$, hạn mức ngày thường/cuối tuần, luật ứng dụng/tên miền, duyệt yêu cầu từ trẻ, gửi lệnh khẩn, xem và xuất báo cáo CSV, xem nhật ký kiểm toán và yêu cầu xóa toàn bộ dữ liệu của con \cite{uiux,api}.
+\item \textbf{Trẻ em (\id{child-view} và Tray Windows):} tương tác trực tiếp với ứng dụng khay hệ thống PySide6 công khai trong phiên Windows tiêu chuẩn của mình để biết thời lượng còn lại, nhận cảnh báo sắp hết giờ, đọc lý do khi bị chặn và gửi yêu cầu xin thêm giờ hoặc báo chặn nhầm; đồng thời đăng nhập vai trò \id{child-view} trên Dashboard để xem cùng bộ báo cáo và nhật ký sửa luật ở chế độ chỉ đọc \cite{uiux,tray}.
+\item \textbf{Quản trị viên (\id{admin}):} giám sát nhật ký kiểm toán và trạng thái vận hành theo phạm vi phân quyền hệ thống \cite{api,privacy}.
+\end{itemize}
+
+\subsection{Phạm vi chức năng}
+Theo đề bài chính thức \cite{spec}, phạm vi chức năng của OpenGuard Kids bao gồm năm nhóm yêu cầu cốt lõi cùng các hạng mục nâng cao đã tích hợp:
+\begin{itemize}
+\item \textbf{F1 --- Quản lý thời gian sử dụng:} hạn mức theo ngày thường và cuối tuần, lịch tuần $7\times48$ độ phân giải 30 phút (khóa ngay khi ra ngoài lịch không chờ ân hạn 60 giây), đo thời lượng hoạt động thực (loại trừ khi khóa máy hoặc không thao tác quá 5 phút), cảnh báo trước 10/5/1 phút kèm ân hạn 60 giây khi hết hạn mức, ngân sách theo nhóm ứng dụng và cơ chế chống chỉnh đồng hồ hệ thống.
+\item \textbf{F2 --- Lọc ứng dụng và website:} kiểm soát ứng dụng theo tên tiến trình kết hợp mã băm SHA-256 kèm hộp thoại giải thích; lọc website bằng DNS proxy cục bộ (\id{127.0.0.1:53} và \id{[::1]:53}) với bảng phân loại 220 tên miền thuộc 6 nhóm nội dung (bao gồm 5 điểm cuối DoH chuẩn), chặn tên miền canary Firefox (\id{use-application-dns.net}), chính sách mặc định cho trẻ 6--11 tuổi, cưỡng chế SafeSearch qua DNS và danh sách miễn chặn vĩnh viễn.
+\item \textbf{F3 --- Báo cáo minh bạch và vòng đời dữ liệu:} lược đồ chuẩn hóa 9 loại sự kiện và 7 trường tối thiểu NT2; biểu đồ thời lượng ngày/tuần, top 10 ứng dụng và top 10 tên miền (gồm cả truy vấn được phép lẫn bị chặn), xuất báo cáo CSV an toàn công thức, số lần chặn, danh sách yêu cầu, chế độ xem chung cho trẻ, tác vụ nền tự động dọn dữ liệu quá 90 ngày và nút xóa toàn bộ dữ liệu đồng bộ hai đầu (Server và bộ đệm Agent).
+\item \textbf{F4 --- Quản trị từ xa và kiểm toán:} mô hình 1 phụ huynh : $n$ trẻ : $m$ thiết bị, ghép nối bằng mã 8 ký tự có hạn 10 phút, chính sách đánh phiên bản và ký toàn vẹn Ed25519, đồng bộ nhịp tim 60 giây, lệnh khẩn qua WebSocket kèm polling dự phòng, và nhật ký kiểm toán lưu địa chỉ IP nguồn cùng thay đổi trước/sau mà trẻ có quyền xem.
+\item \textbf{F5 --- Bảo mật và chống lạm dụng:} mật khẩu Argon2id $\ge 10$ ký tự, khóa tạm 15 phút sau 5 lần sai và bộ giới hạn độc lập theo riêng IP, cookie phiên HttpOnly/SameSite=Lax + CSRF, TLS 1.2+ kèm SPKI pinning, mã hóa AES-256-GCM at-rest các trường nhạy cảm phía máy chủ, phân quyền chống IDOR ở tầng truy vấn, tách đặc quyền Windows LocalSystem/Standard User và cơ chế tự dừng (fail-stop) ở cả Tray lẫn Service khi không thể hiển thị khay hệ thống.
+\end{itemize}
+Các hạng mục mở rộng nâng cao còn nằm ngoài phạm vi hiện tại gồm xác thực hai yếu tố TOTP (2FA), xuất báo cáo định dạng PDF, cơ chế thưởng giờ theo nhiệm vụ, nhắc nghỉ mắt 20-20-20, proxy HTTP(S) giải mã đường dẫn và bộ lọc tầng nhân WFP \cite{spec,uiux}.
+
+Ở phạm vi Backend, hệ thống cung cấp các API để phụ huynh quản lý cấu hình cho thiết bị đã ghép, nhận trạng thái và sự kiện từ Agent, xử lý request/lệnh, đồng bộ thời lượng còn lại và tổng hợp báo cáo theo dữ liệu đã nhận. Backend chịu trách nhiệm xác thực và giới hạn quyền theo tài khoản, child và device; Agent vẫn thực hiện việc đánh giá policy cục bộ khi ngoại tuyến. DNS filtering chỉ áp dụng cho truy vấn đi qua resolver của Agent, không phải cơ chế giám sát nội dung HTTPS \cite{api,backend,dns}.
+
+\subsection{Sáu nguyên tắc minh bạch}
+Sáu nguyên tắc NT1--NT6 là ràng buộc kiến trúc bắt buộc xuyên suốt từ lược đồ dữ liệu, dịch vụ Windows đến giao diện Dashboard và Tray \cite{spec,uiux}. Bảng~\ref{tab:nt1-nt6} tổng hợp cách từng nguyên tắc được hiện thực hóa cụ thể trong mã nguồn sản phẩm.
+
+\begin{table}[H]
+\centering
+\setstretch{1.12}
+\footnotesize
+\renewcommand{\arraystretch}{1.20}
+\begin{tabularx}{\linewidth}{|L{1.0cm}|L{3.0cm}|Y|Y|}
+\hline
+\textbf{Mã} & \textbf{Nguyên tắc} & \textbf{Biểu hiện bắt buộc} & \textbf{Hiện thực trong OGK} \\ \hline
+NT1 & Trẻ biết mình đang được hỗ trợ & Biểu tượng khay luôn hiện; thông báo khởi động; giải thích ngôn ngữ cấp 1. & \id{ensure_tray_available()} thoát mã 78 khi mất/không tạo được khay và \texttt{Runtime.\allowbreak handle\_\allowbreak helper\_\allowbreak exit(78)} tự dừng giám sát kèm khôi phục DNS; thông báo khởi động công khai; tab ``Phần mềm này làm gì?'' ở Tray và trang Minh bạch trên Dashboard \cite{tray,uiux}. \\ \hline
+NT2 & Tối thiểu dữ liệu & Chỉ lưu tên ứng dụng, tên miền cấp hai, thời lượng, mốc giờ; không lưu nội dung riêng tư. & \id{assert_nt2_clean()} chặn đệ quy \id{window_title}, URL đầy đủ, \id{screenshot}, \id{keylog} và token ở IPC; form báo chặn nhầm từ chối URL đầy đủ; lược đồ 9 loại sự kiện F3.1 kiểm tra nghiêm ngặt trường \id{subject} và từ chối trường thừa \cite{tray,privacy}. \\ \hline
+NT3 & Trẻ có tiếng nói & Có nút xin thêm giờ và báo chặn nhầm, ghi nhận và phản hồi rõ ràng. & \id{RequestDialog} hỗ trợ \id{time_extension}, \id{app_exception}, \id{false_positive}; \id{OfflineRequestStore} (SQLite) lưu nhãn ``Chưa gửi (N)'' khi mất mạng; phụ huynh duyệt một lần trên Dashboard \cite{tray,dash}. \\ \hline
+NT4 & Mọi hành động phải giải thích được & Khi chặn phải nêu lý do và người đặt luật; không im lặng hay giả lỗi mạng. & \id{explain_reason_code()} và \id{BlockingDialog} hiển thị mã lý do tiếng Việt kèm \id{rule_owner}; thông báo chặn miền đi qua hàng đợi không chặn tới Tray \cite{tray,c05}. \\ \hline
+NT5 & Minh bạch hai chiều & Trẻ xem cùng báo cáo và nhật ký sửa luật của phụ huynh. & Vai trò \id{child-view} truy cập cùng số liệu ngày/tuần (gồm Top 10 miền được phép/bị chặn), bản ghi hoạt động, chính sách hiện hành (chỉ đọc) và bảng \id{AuditLog}; quyền sở hữu được lọc trực tiếp trong truy vấn SQL \cite{dash,e2e}. \\ \hline
+NT6 & An toàn ưu tiên tuyệt đối & Miễn chặn vĩnh viễn cổng trường học, Tổng đài 111, cứu hộ; khóa máy không chặn chức năng khẩn cấp OS. & 6 tên miền thiết yếu (gồm \id{tongdai111.vn}) khóa cứng ở \id{domain_catalog.json}, ưu tiên số 1 trong \id{agent/dns/rules.py} và khóa nút chặn trên \id{WebFilterPage} \cite{dns,dash}. \\ \hline
+\end{tabularx}
+\caption{Tổng hợp hiện thực sáu nguyên tắc minh bạch NT1--NT6 trong OpenGuard Kids.}
+\label{tab:nt1-nt6}
+\end{table}
+
+\textbf{Tuân thủ danh mục cấm.} Nhóm không hiện thực bất kỳ chức năng đọc nội dung tin nhắn, email, tài liệu, ghi phím bấm hay chụp ảnh màn hình; không ẩn tiến trình, ẩn dịch vụ Windows hay dùng kỹ thuật rootkit/chống gỡ kiểu mã độc; không gửi dữ liệu đo lường tới dịch vụ phân tích bên thứ ba; và sử dụng 100\% tên miền công khai an toàn hoặc tên miền giả định \id{.test} trong danh mục 220 mục, tuyệt đối không đưa địa chỉ nội dung người lớn thật vào kho mã \cite{spec,privacy,dns}.

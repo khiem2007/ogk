@@ -1,0 +1,52 @@
+\section{Bảo mật, quyền riêng tư và chống lạm dụng}
+
+\subsection{Dữ liệu và sự đồng ý}
+Quyền riêng tư trong OpenGuard Kids được tài liệu hóa tường minh tại \path{docs/PRIVACY.md} kèm mục ``Dành cho em'' viết bằng ngôn ngữ dễ hiểu cho học sinh tiểu học \cite{privacy}. Thiết kế dữ liệu bám sát Điều 20 Nghị định 13/2023/NĐ-CP và nguyên tắc NT2: hệ thống chỉ thu thập siêu dữ liệu tối thiểu cần cho việc tính thời lượng, giải thích lý do chặn và lập báo cáo; tuyệt đối không thu thập URL đầy đủ, tiêu đề cửa sổ, nội dung gõ phím, tin nhắn, email, tài liệu, ảnh chụp màn hình hay hình ảnh webcam \cite{nd13,privacy}.
+
+Sự đồng ý của cha mẹ được ghi nhận có kiểm chứng tại bước ghép thiết bị: phụ huynh phải đăng nhập phiên đã xác thực, trao đổi trước với trẻ về nội dung giám sát (có thể ghi nhận mốc đồng thuận vào \id{TransparencyRecord} trên \id{ProfilesTransparencyPage}), sau đó chủ động sinh mã ghép 8 ký tự có hạn 10 phút gắn với đúng hồ sơ trẻ để cài đặt trên máy của con \cite{privacy,dash}. Bảng~\ref{tab:privacy-data} tóm lược các nhóm dữ liệu chính, bảo vệ lưu trữ, thời hạn lưu và phạm vi người được xem đối chiếu từ lược đồ máy chủ \cite{privacy,erd}:
+
+\begin{table}[H]
+\centering
+\setstretch{1.15}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{|L{3.6cm}|L{3.1cm}|L{3.0cm}|Y|}
+\hline
+\textbf{Nhóm dữ liệu} & \textbf{Mục đích} & \textbf{Thời hạn / Xóa} & \textbf{Phạm vi truy cập} \\ \hline
+Tài khoản, phiên, mã ghép, token thiết bị (dạng băm/verifier) & Xác thực, chống brute-force (kèm giới hạn IP), xoay vòng credential & Phiên 12h; mã ghép 10p; access 15p / refresh 30 ngày & Chỉ dịch vụ xác thực; Agent giữ bí mật bằng DPAPI + ACL. \\ \hline
+Hồ sơ trẻ (\id{display_name} AES-GCM), thiết bị (\id{windows_sid} AES-GCM + blind index), chính sách ký Ed25519 & Xác định múi giờ, gắn phiên Windows, áp dụng và kiểm tra toàn vẹn luật & Giữ theo hồ sơ/thiết bị đến khi xóa & Phụ huynh sở hữu; trẻ xem hồ sơ và chính sách chỉ đọc. \\ \hline
+Khoảng sử dụng, 9 loại sự kiện F3.1, yêu cầu (\id{reason} AES-GCM), grant, lệnh & Tính hạn mức, giải thích chặn, báo cáo ngày/tuần (Top 10 allowed/blocked) & Tự động dọn sau 90 ngày trên Server; hỗ trợ xóa sớm & Phụ huynh và trẻ (\id{child-view}) trong cùng gia đình. \\ \hline
+Nhật ký kiểm toán (\id{AuditLog}: tác nhân, \id{ip_address} AES-GCM, trước/sau đã lọc) & Truy vết minh bạch mọi thay đổi luật & Tự động dọn sau 90 ngày trên Server & Phụ huynh, trẻ (\id{child-view}) theo phạm vi, quản trị viên. \\ \hline
+Bản sao lưu DNS gốc của bộ điều hợp & Khôi phục mạng nguyên trạng khi dừng/gỡ Agent & Đến khi khôi phục hoặc gỡ thành công & Chỉ SYSTEM và quản trị viên cục bộ trong \id{ProgramData}. \\ \hline
+\end{tabularx}
+\caption{Tóm lược các nhóm dữ liệu chính, bảo vệ lưu trữ, thời hạn và phạm vi truy cập.}
+\label{tab:privacy-data}
+\end{table}
+
+\textbf{Giới hạn trung thực của việc xóa dữ liệu.} Nút ``Xóa toàn bộ dữ liệu của con tôi'' xóa ngay lịch sử sử dụng, sự kiện, yêu cầu, grant, chính sách, lệnh cũ và xác nhận minh bạch của trẻ trên máy chủ, đồng thời xếp lệnh \id{DELETE_ALL_DATA} (hạn 24 giờ) cho từng thiết bị và chỉ giữ một bản ghi tombstone audit đã che mã định danh trong nội dung \cite{privacy}. Tuy nhiên, hồ sơ trẻ, liên kết thiết bị và nhật ký cũ ngoài phạm vi xóa vẫn tồn tại; nếu thiết bị đang ngoại tuyến, việc xóa cục bộ chỉ được coi là hoàn tất sau khi thiết bị kết nối lại và trả ACK \id{executed}.
+
+\subsection{Mô hình đe dọa}
+
+\subsubsection{Backend, API và kênh truyền}
+Các rủi ro chính ở Backend gồm giả mạo device, tấn công dò mật khẩu phân tán theo IP, truy cập chéo dữ liệu giữa các gia đình, replay request/event/command và lộ dữ liệu nhạy cảm nếu cơ sở dữ liệu hoặc log bị rò rỉ. Server ràng buộc device với bearer credential, kiểm tra ownership ở từng route, yêu cầu CSRF cho mutation của parent, áp dụng giới hạn đăng nhập độc lập theo riêng IP (\id{429 LOGIN_IP_RATE_LIMITED}), mã hóa AES-256-GCM at-rest các trường nhạy cảm (\id{display_name}, \id{windows_sid}, \id{reason}, \id{ip_address}) với kiểm tra toàn vẹn AAD và phát hiện sửa 1 byte ciphertext, giới hạn payload và dùng mã định danh ổn định để deduplicate. Policy dùng chữ ký Ed25519 để phát hiện thay đổi; các event chỉ được ACK sau khi transaction được commit \cite{security,api}.
+
+TLS bảo vệ dữ liệu khi truyền và xác thực endpoint theo certificate/hostname; SPKI pin bổ sung kiểm tra khóa công khai đã cấu hình. WebSocket command dùng bearer header thay vì token trên query string. Nginx access log không ghi query string/referrer/user-agent và ghi đè \id{X-Forwarded-For} theo peer trong topology deployment hiện tại. Các kiểm thử cấu hình và transport không thay thế việc xác minh Nginx/certificate trên deployment thực tế \cite{security,a12,deploy}.
+
+\subsubsection{Quyền tệp, thông tin xác thực và phiên Windows}
+\textbf{Sửa đổi cấu hình.} Nếu tài khoản trẻ ghi được vào thư mục dịch vụ, các luật cục bộ có thể bị thay đổi. Trình cài đặt giới hạn quyền sửa cho SYSTEM và quản trị viên. Trong ca thử ngày 07/12, yêu cầu mở tệp cấu hình để ghi bị từ chối. Tài khoản quản trị vẫn có quyền thay đổi hệ thống \cite{vm}.
+
+\textbf{Lộ thông tin xác thực.} Agent dùng Windows DPAPI ở phạm vi máy để bảo vệ thông tin xác thực đã lưu. Quyền đọc tệp vẫn cần được giới hạn vì phạm vi máy không tách riêng từng người dùng. Agent giữ khóa công khai để kiểm tra chữ ký chính sách. Khóa ký riêng không đi cùng gói cài. Có thể kiểm tra bằng cách rà danh sách tệp phát hành, thử đọc kho thông tin bằng tài khoản trẻ và thử nạp bản chính sách bị sửa. Việc bị từ chối ghi cấu hình không chứng minh mọi tệp đều được bảo vệ \cite{sync,vm}.
+
+\textbf{Giả mạo helper và theo dõi nhầm người.} Nếu chỉ dựa vào tên tài khoản, một tiến trình khác có thể gửi trạng thái giả. Kiểm tra PID, SID và mã phiên đã từ chối tiến trình giả trong B05. Cần thử thêm trường hợp chuyển nhanh tài khoản khi có lệnh đang chờ, đồng thời đối chiếu phiên đích và dữ liệu ghi vào báo cáo \cite{win}.
+
+\subsubsection{Giao diện, Tray và nguy cơ lạm dụng}
+Bảng STRIDE đầy đủ trong \path{docs/THREATMODEL.md} phân tích 12 mối đe dọa (\id{TM01}--\id{TM12}), bao gồm hai kịch bản bắt buộc là trẻ tìm cách vượt kiểm soát (\id{TM02}, \id{TM09}, \id{TM11}) và sản phẩm bị lạm dụng thành stalkerware (\id{TM07}) cùng nguy cơ cấu hình nhầm chặn dịch vụ khẩn cấp (\id{TM12}) \cite{security}. Ở lớp giao diện và Tray, ba lớp phòng vệ bổ trợ được áp dụng: (i) kiểm tra đệ quy \id{assert_nt2_clean()} và bộ lọc tên miền thuần ở \id{RequestDialog} ngăn dữ liệu nhạy cảm lọt vào kênh IPC ngay từ đầu; (ii) khóa cứng danh sách NT6 trên \id{WebFilterPage} và trong \id{webFilter.ts} ngăn phụ huynh vô tình chặn \id{tongdai111.vn} hoặc các tên miền con được bảo vệ; và (iii) hiển thị trung thực trạng thái \id{delivered} $\neq$ \id{executed}, \id{degraded} và cảnh báo giới hạn SafeSearch/DoH nhằm tránh cảm giác an toàn giả \cite{c05,e2e}. Cơ chế fail-stop ở cả Tray (thoát mã 78) lẫn Service (\id{handle_helper_exit(78)} tự dừng và khôi phục DNS) đã vượt qua kiểm thử đơn vị, nhưng vẫn cần biên bản thử trực tiếp trên bản cài Windows cuối \cite{security}.
+
+\subsection{Minh bạch}
+Trong OpenGuard Kids, tính minh bạch không chỉ là yêu cầu giao diện mà là cơ chế kiến trúc chủ động nhằm phòng ngừa lạm dụng stalkerware (\id{TM07} / F5.7) \cite{security,privacy}:
+\begin{enumerate}
+\item \textbf{Không có chế độ ẩn:} Dịch vụ Windows đăng ký công khai trong SCM, biểu tượng Tray luôn hiển thị ở khay hệ thống kèm thông báo khởi động, và cơ chế fail-stop hai lớp (\id{ensure_tray_available()} + \id{Runtime.handle_helper_exit(78)}) tự dừng giám sát kèm khôi phục DNS khi khay không khả dụng \cite{c05,security}.
+\item \textbf{Giải thích phù hợp lứa tuổi:} Toàn bộ lý do chặn trên Tray (\id{BlockingDialog}), tab ``Phần mềm này làm gì?'', mục ``Dành cho em'' trong \path{docs/PRIVACY.md} và trang Minh bạch trên Dashboard dùng câu văn ngắn, rõ ràng cho học sinh tiểu học, nêu đúng dữ liệu được ghi và dữ liệu không bao giờ ghi \cite{privacy,tray}.
+\item \textbf{Minh bạch hai chiều qua \id{child-view} và kiểm toán:} Trẻ có tài khoản riêng để xem cùng số liệu thời lượng, Top 10 miền được phép/bị chặn, chính sách hiện hành và toàn bộ \id{AuditLog} (ai đổi luật, lúc nào, từ IP nào và đổi từ giá trị cũ nào sang giá trị mới nào) \cite{e2e,privacy}.
+\item \textbf{Phạm vi sử dụng hợp pháp và khả năng hoàn nguyên:} Tài liệu nêu rõ sản phẩm chỉ dùng cho máy gia đình có sự đồng thuận của cha mẹ và thông báo cho trẻ, không dùng giám sát người trưởng thành; trình cài đặt sao lưu cấu hình DNS và chính sách DoH trình duyệt trước khi áp dụng để hoàn nguyên sạch khi gỡ cài đặt \cite{privacy,tv3fix}.
+\end{enumerate}

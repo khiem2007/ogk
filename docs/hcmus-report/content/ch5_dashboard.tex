@@ -1,0 +1,113 @@
+\section{Dashboard và trải nghiệm của trẻ}
+
+\subsection{Kiến trúc ứng dụng Web và luồng phụ huynh}
+Website quản trị trong thư mục \path{dashboard/} được thiết kế theo mô hình ứng dụng trang đơn (SPA) bằng React 19, TypeScript 5.7 và Vite 6, đáp ứng tốt cả màn hình máy tính lẫn trình duyệt điện thoại di động ($390\times844$) và hỗ trợ điều hướng bàn phím (\id{Tab}) \cite{dash,c02}. Kiến trúc website phân tách rõ bốn lớp để cô lập giao diện với giao thức truyền tin, đồng thời dùng chung nguồn dữ liệu và hợp đồng kiểm tra với Backend/Agent (Hình~\ref{fig:web-arch}):
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize,>=stealth,
+  layer/.style={draw,rounded corners=3pt,align=center,inner sep=5pt,font=\footnotesize},
+  browser/.style={layer,fill=gray!10,text width=14.7cm,minimum height=0.72cm},
+  ui/.style={layer,fill=blue!6,text width=14.7cm,minimum height=1.10cm},
+  logic/.style={layer,fill=green!6,text width=6.8cm,minimum height=1.40cm},
+  iface/.style={layer,fill=orange!8,text width=14.7cm,minimum height=0.72cm},
+  adapter/.style={layer,fill=blue!8,text width=6.8cm,minimum height=1.40cm},
+  srv/.style={layer,fill=purple!7,text width=6.8cm,minimum height=1.40cm}
+]
+\node[browser] (br) at (0,0) {\textbf{Trình duyệt Web (Desktop / Di động $390\times844$)} --- Vai trò \id{parent} và \id{child-view}};
+\node[ui] (app) at (0,-1.48) {\textbf{Lớp trình diễn (\id{App.tsx}, \path{pages/*.tsx}, \id{StatusBadges.tsx})}\\Điều phối phiên, phân nhánh giao diện theo vai trò, 9 trang quản trị, cảnh báo lỗi mạng};
+\node[logic] (util) at (-3.95,-3.32) {\textbf{Logic cục bộ (\path{utils/})}\\\id{validation.ts} (lịch $7\times48$, múi giờ)\\\id{webFilter.ts} (NT6), \id{reportExport.ts}};
+\node[logic] (data) at (3.95,-3.32) {\textbf{Hợp đồng \& Dữ liệu (\path{data/}, \path{types/})}\\\id{domainCatalog.ts} (220 miền + 5 DoH)\\\id{ogk.ts}, chuẩn hóa \id{policy.schema.json}};
+\node[iface] (cli) at (0,-5.02) {\textbf{Lớp trừu tượng API (\path{api/client.ts})} --- Giao diện thống nhất \id{OgkClient}};
+\node[adapter] (demo) at (-3.95,-6.72) {\textbf{\id{DemoOgkClient} (\id{VITE_API_MODE=demo})}\\Dữ liệu cô lập \id{demoFixtures.ts}\\Chạy thử \id{run_demo.bat}, không sửa OS};
+\node[adapter] (http) at (3.95,-6.72) {\textbf{\id{HttpOgkClient} (\id{VITE_API_MODE=api})}\\REST \id{/api/v1}, Cookie \id{HttpOnly},\\\id{X-CSRF-Token}, \id{If-Match} chống ghi đè};
+\node[srv] (be) at (3.95,-8.75) {\textbf{Nginx HTTPS (443) / FastAPI}\\\id{mount_dashboard}: tĩnh \path{dashboard/dist/}\\Cùng nguồn gốc (\emph{Same-Origin}) \& API};
+
+\draw[<->] (br.south) -- (app.north);
+\draw[<->] (app.south -| util.north) -- (util.north);
+\draw[<->] (app.south -| data.north) -- (data.north);
+\draw[<->] (util.south) -- (cli.north -| util.south);
+\draw[<->] (data.south) -- (cli.north -| data.south);
+\draw[->] (cli.south -| demo.north) -- (demo.north);
+\draw[->] (cli.south -| http.north) -- (http.north);
+\draw[<->] (http.south) -- node[left=6pt,font=\footnotesize]{HTTPS / Vite proxy \id{/api}} (be.north);
+\end{tikzpicture}
+\caption{Kiến trúc bốn lớp của ứng dụng Web Dashboard OpenGuard Kids và luồng tích hợp cùng nguồn gốc với FastAPI.}
+\label{fig:web-arch}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{Lớp trình diễn và điều phối trạng thái (\id{App.tsx}, \path{pages/}, \path{components/}):} \id{App.tsx} giữ trạng thái phiên đăng nhập, danh sách hồ sơ trẻ/thiết bị đang chọn, cơ chế tự động làm mới dữ liệu và biểu ngữ cảnh báo lỗi mạng toàn cục; tự động chuyển giao diện sang chế độ chỉ đọc khi phiên có vai trò \id{child-view} (quyền thực thi vẫn được ép ở Backend).
+\item \textbf{Lớp nghiệp vụ cục bộ và dữ liệu dùng chung (\path{utils/}, \path{data/}, \path{types/}):} xác thực ma trận lịch $7\times48$ theo múi giờ địa phương (\id{validation.ts}), quản lý bật/tắt tên miền không xung đột danh sách và khóa cứng NT6 (\id{webFilter.ts}), xuất báo cáo CSV có UTF-8 BOM chống tiêm công thức (\id{reportExport.ts}), và nạp trực tiếp bảng phân loại dùng chung \path{contracts/data/domain_catalog.json} (220 miền) để đồng bộ tuyệt đối với DNS proxy trên Agent.
+\item \textbf{Lớp trừu tượng hóa API (\path{api/client.ts}):} định nghĩa giao diện \id{OgkClient} với hai bộ thích ứng hoán đổi được: \id{DemoOgkClient} (dữ liệu cô lập trong \path{demoFixtures.ts}, chạy ngay bằng \id{run_demo.bat}) và \id{HttpOgkClient} (gửi \id{X-CSRF-Token} cho mọi thao tác ghi, chuẩn hóa payload qua \id{serializePolicyForContract()} khớp \id{additionalProperties: false}, xử lý \id{409 VERSION_CONFLICT} và dịch lỗi sang tiếng Việt) \cite{dash,c02}.
+\item \textbf{Lớp triển khai cùng nguồn gốc (Same-Origin Serving):} trong phát triển, Vite (\id{127.0.0.1:5173}) chuyển tiếp \id{/api} tới FastAPI (\id{127.0.0.1:8000}); khi đóng gói lab/triển khai, bản build tĩnh \path{dashboard/dist/} được gắn trực tiếp qua \id{mount_dashboard(app)} trong FastAPI phía sau Nginx HTTPS để cookie phiên \id{HttpOnly} và \id{SameSite=Lax} hoạt động cùng nguồn gốc mà không cần mở CORS.
+\end{itemize}
+
+Phụ huynh thực hiện toàn bộ quy trình quản trị từ xa qua 9 trang chức năng ánh xạ trực tiếp từ đặc tả UI/UX như trình bày trong Bảng~\ref{tab:dashboard-pages} \cite{uiux,dash}:
+
+\begin{table}[H]
+\centering
+\setstretch{1.15}
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\linewidth}{|L{3.5cm}|Y|}
+\hline
+\textbf{Trang} & \textbf{Thành phần, chức năng và ràng buộc kiểm soát trên giao diện} \\ \hline
+Đăng nhập & \id{LoginPage.tsx}: kiểm tra mật khẩu $\ge 10$ ký tự, hiển thị thông báo khóa sau 5 lần sai (theo tài khoản và theo IP), chuyển đổi chế độ Demo/API và đăng nhập nhanh \id{child-view} ở chế độ Demo. \\ \hline
+Tổng quan & \id{OverviewPage.tsx}: thẻ chỉ số thời lượng đo thực hôm nay, thời lượng còn lại đồng bộ với dịch vụ \id{quota.py} trên Backend, số dư theo nhóm ứng dụng, biểu đồ cột 7 ngày độc lập bộ lọc ngày và lối tắt tới yêu cầu đang chờ. \\ \hline
+Trẻ \& Thiết bị & \id{ChildrenDevicesPage.tsx}: tạo/sửa hồ sơ trẻ kèm múi giờ IANA; sinh mã ghép 8 ký tự (hạn 10 phút); phân loại trạng thái kết nối theo ngưỡng 180 giây; hiển thị \id{server_policy_version} so với \id{applied_policy_version}; thu hồi thiết bị có xác nhận hai bước. \\ \hline
+Ứng dụng \& Lịch & \id{AppsSchedulePage.tsx}: ma trận tuần $7\times48$ (336 ô 30 phút), kiểm tra cấm trùng/qua nửa đêm (chấp nhận ô cuối \id{23:30--23:59}); hạn mức ngày thường và cuối tuần; hạn mức nhóm; luật ứng dụng kèm tùy chọn SHA-256; gửi \id{If-Match} và giữ bản đang sửa khi gặp \id{409 VERSION_CONFLICT}. \\ \hline
+Lọc web & \id{WebFilterPage.tsx}: quản lý chế độ \id{blocklist}/\id{allowlist}, 6 nhóm nội dung từ danh mục dùng chung 220 miền (gồm 5 điểm cuối DoH chuẩn), khung giờ hạn chế (\id{restrict}), công tắc bật/tắt truy cập miền tránh xung đột giữa \id{hard_block} và \id{explicit_allow} (\id{webFilter.ts}), SafeSearch kèm cảnh báo giới hạn DNS/DoH và khóa cứng danh sách NT6 (\id{tongdai111.vn}). \\ \hline
+Yêu cầu từ con & \id{RequestsPage.tsx}: liệt kê yêu cầu kèm lý do và phạm vi; duyệt hoặc từ chối một lần nguyên tử và ẩn ngay nút thao tác sau khi chuyển trạng thái khỏi \id{pending}. \\ \hline
+Điều khiển từ xa & \id{CommandsPage.tsx}: phát lệnh \id{LOCK_SESSION}, \id{CLEAR_MANUAL_LOCK}, miễn 15 phút hoặc hết ngày; hiển thị đủ 5 trạng thái \id{queued}, \id{delivered}, \id{executed}, \id{failed}, \id{expired} và không hiển thị thông báo thành công trước khi nhận ACK \id{executed} \cite{rules}. \\ \hline
+Báo cáo \& Audit & \id{ReportsPage.tsx}: biểu đồ ngày/tuần, tách rõ thời lượng đo thật với khoảng \id{degraded}, top 10 ứng dụng và top 10 tên miền (tách cột truy vấn cho phép và lượt bị chặn), nút xuất CSV an toàn công thức (\id{reportExport.ts}), bảng \id{AuditLog} kèm IP nguồn và trước/sau, cùng nút xóa dữ liệu hai bước. \\ \hline
+Hồ sơ \& Minh bạch & \id{ProfilesTransparencyPage.tsx}: ba mẫu tham khảo theo độ tuổi (6--8, 9--11, 12--14) có bước xem trước trước khi lưu; ghi nhận xác nhận giải thích minh bạch (\id{TransparencyRecord}) cho trẻ. \\ \hline
+\end{tabularx}
+\caption{Chín trang chức năng và ràng buộc kiểm soát trên Dashboard phụ huynh.}
+\label{tab:dashboard-pages}
+\end{table}
+
+\subsection{Luồng trẻ}
+Trải nghiệm trên máy trẻ được xây dựng xoay quanh ứng dụng khay hệ thống PySide6 trong thư mục \path{agent/tray/} (\id{app.py}, \id{models.py}, \id{ipc_client.py}), chạy hoàn toàn trong phiên người dùng Standard User của trẻ \cite{tray,c05}. Tray không lưu token thiết bị, không có quyền ghi vào \id{ProgramData} và không cung cấp nút tắt dịch vụ Windows.
+
+\textbf{Khởi động công khai và cơ chế tự dừng (NT1).} Ngay khi khởi chạy, \texttt{ensure\_\allowbreak tray\_\allowbreak available()} kiểm tra \id{QSystemTrayIcon.isSystemTrayAvailable()}. Nếu hệ thống không thể hiển thị biểu tượng khay lúc khởi động hoặc khay biến mất khi đang chạy, tiến trình phát tín hiệu \id{tray_unavailable} và thoát với mã \id{78} để Windows Service dừng giám sát và khôi phục DNS thay vì chạy ẩn \cite{c05}. Khi khay sẵn sàng, \id{OgkTrayApp} phát thông báo khởi động công khai và cung cấp cửa sổ hai tab \id{InfoTabsDialog} gồm ``Phần mềm này làm gì?'' (diễn đạt bằng ngôn ngữ học sinh tiểu học) và ``Hôm nay em dùng gì''.
+
+\textbf{Cập nhật trạng thái không chặn và cảnh báo theo mốc.} Luồng nền \id{_IPCPollWorker} chạy trên \id{QThread} riêng để giao tiếp qua Windows Named Pipe (\texttt{\textbackslash\textbackslash.\textbackslash pipe\textbackslash OpenGuardKidsIpc}), POSIX socket hoặc chế độ mock, giúp giao diện Qt không bị treo khi dịch vụ nền khởi động lại \cite{c05}. \id{TrayState} ngăn hiển thị hết giờ giả khi chưa nhận mẫu telemetry đầu tiên (\id{initialized=False}), đồng thời đối chiếu độ tươi dữ liệu theo \id{check_staleness()} để chuyển trạng thái sang \id{degraded} khi dịch vụ mất liên lạc (phù hợp ADR-0001). Bộ đếm phát cảnh báo không chặn (\id{showMessage}) tại các mốc còn 10 phút, 5 phút, 1 phút và giai đoạn ân hạn 60 giây để trẻ kịp lưu bài học.
+
+\textbf{Giải thích khi bị chặn và quyền gửi yêu cầu (NT2, NT3, NT4).} Khi ứng dụng hoặc website bị chặn hay phiên bị khóa, \id{BlockingDialog} và \id{show_block_notice()} dịch mã \id{ReasonCode} qua \id{explain_reason_code()} thành lời giải thích tiếng Việt nêu rõ cả lý do lẫn người đặt luật (\id{rule_owner}), không giả vờ lỗi mạng \cite{c05}. Trẻ có thể mở \id{RequestDialog} để gửi yêu cầu \id{time_extension}, \id{app_exception} hoặc \id{false_positive}. Nhằm bảo đảm NT2, hàm \id{_extract_second_level_domain()} từ chối mọi URL đầy đủ chứa lược đồ hay đường dẫn, còn \id{assert_nt2_clean()} trong \id{ipc_client.py} quét đệ quy mọi gói IPC ($\le 4096$ byte) để chặn \id{window_title}, \id{url}, \id{full_url}, \id{screenshot}, \id{keylog} và token. Nếu mất kết nối tới dịch vụ, \id{OfflineRequestStore} (SQLite) lưu bền vững yêu cầu qua lần khởi động lại, gắn nhãn ``Chưa gửi (N)'' và tự gửi lại khi kênh IPC hoạt động trở lại \cite{tray,c05}. Khi người dùng chọn thoát Tray, giao diện yêu cầu mã xác nhận phụ huynh và giải thích rõ cơ chế bảo vệ của dịch vụ nền B05 \cite{tv3fix}.
+
+\subsection{Một yêu cầu từ đầu đến cuối}
+Để minh họa sự phối hợp giữa Tray (TV3), Windows Service (TV2), Backend (TV1) và Dashboard (TV3), xét kịch bản trẻ sắp hết giờ (hoặc vừa chạm hạn mức ngày) và gửi yêu cầu xin thêm 15 phút để hoàn thành bài tập (Hình~\ref{fig:request-lifecycle}):
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=.74cm,font=\small,>=stealth]
+\foreach \x/\n in {0/{Tray (Trẻ)},4.8/{Service / Outbox},9.8/{Backend},14.6/{Dashboard (PH)}}{
+\node[box] at (\x,0) {\n};
+\draw[dashed] (\x,-.6)--(\x,-9.7);}
+\draw[->] (0,-1.2)--node[above]{\id{request.submit}}(4.8,-1.2);
+\node[box] at (4.8,-2.25) {Lưu SQLite nếu offline};
+\draw[->] (4.8,-3.6)--node[above,pos=0.55]{\id{POST /agent/requests}}(9.8,-3.6);
+\draw[->] (9.8,-4.65)--node[above]{Hiển thị \id{pending}}(14.6,-4.65);
+\draw[->] (14.6,-5.7)--node[above]{Duyệt + CSRF}(9.8,-5.7);
+\node[box] at (9.8,-6.75) {Tạo Grant + AuditLog};
+\draw[->] (4.8,-8.1)--node[above,pos=0.45]{\id{GET /agent/grants}}(9.8,-8.1);
+\draw[->] (4.8,-9.15)--node[above]{Cập nhật giờ (IPC)}(0,-9.15);
+\end{tikzpicture}
+\caption{Vòng đời một yêu cầu xin thêm giờ từ Tray của trẻ tới khi cộng hạn mức trên máy trẻ.}
+\label{fig:request-lifecycle}
+\end{figure}
+
+\begin{enumerate}
+\item \textbf{Khởi tạo tại Tray:} Trẻ nhấn ``Xin thêm giờ'', chọn 15 phút và nhập lý do ngắn. \id{RequestDialog} kiểm tra dữ liệu theo NT2, sinh \id{request_id} dạng UUID cố định và đóng gói thông điệp \id{request.submit} khớp \id{ipc_message.schema.json} gửi qua Named Pipe \cite{c05}.
+\item \textbf{Đệm ngoại tuyến và gửi chống trùng:} Nếu dịch vụ hoặc mạng tạm gián đoạn, \id{OfflineRequestStore} tại Tray và \id{RequestOutbox} tại Service giữ yêu cầu trong SQLite với nhãn ``Chưa gửi''. Khi có mạng, Service gọi \id{POST /api/v1/agent/requests} qua HTTPS có SPKI pinning; server dùng \id{request_id} để đảm bảo gửi lại không tạo bản ghi trùng. Các lỗi từ chối vĩnh viễn (\id{400}/\id{422}) được ghi log và loại khỏi đầu hàng đợi để không làm tắc các yêu cầu mới, trong khi lỗi tạm thời (\id{5xx}/mất mạng) tiếp tục thử lại \cite{tv3fix}.
+\item \textbf{Phê duyệt nguyên tử của phụ huynh:} Phụ huynh mở \id{RequestsPage}, kiểm tra tên trẻ, thời lượng xin thêm và lý do rồi bấm ``Duyệt''. \id{HttpOgkClient} gửi lệnh \id{POST} tới \path{/api/v1/requests/{id}/decision} kèm \id{X-CSRF-Token}. Backend chuyển trạng thái nguyên tử \id{pending} $\rightarrow$ \id{approved}, tạo duy nhất một bản ghi \id{Grant} (áp trần tổng gia hạn 4 giờ/ngày theo hợp đồng thay vì chặn khi hạn mức gốc đã về 0 --- khắc phục ở BUG-03) và ghi \id{AuditLog} \cite{tv3fix,api}. Giao diện ẩn ngay nút duyệt/từ chối để tránh nhấn lặp.
+\item \textbf{Phản hồi tới trẻ:} Trong chu kỳ đồng bộ kế tiếp, Service tải grant còn hiệu lực qua \id{GET /api/v1/agent/grants}, cộng \id{EXTRA_TIME} vào thời lượng còn lại và đẩy trạng thái mới về Tray qua IPC. Cả phụ huynh và trẻ (qua \id{child-view}) đều thấy kết quả quyết định trong danh sách yêu cầu và nhật ký \cite{tv3fix,e2e}.
+\end{enumerate}
+
+\subsection{Báo cáo hai chiều}
+Màn hình \id{ReportsPage.tsx} hiện thực trực tiếp nguyên tắc minh bạch hai chiều NT5 \cite{uiux,dash}. Khi đăng nhập bằng tài khoản \id{child-view}, trẻ xem cùng một bộ dữ liệu với phụ huynh nhưng tiêu đề chuyển sang ngôn ngữ thân thiện (``Hôm nay em đã dùng gì \& Nhật ký minh bạch'') và toàn bộ thao tác chỉnh sửa chính sách hoặc xóa dữ liệu được ẩn trên giao diện, đồng thời bị Backend chặn bằng mã \id{403}/\id{404} ở tầng truy vấn SQL \cite{e2e}.
+
+Các chỉ số báo cáo được tổng hợp theo múi giờ \id{child.timezone} (mặc định \id{Asia/Ho_Chi_Minh}, tuần bắt đầu từ Thứ Hai) và trình bày bốn nhóm thông tin: (i) thời lượng đo thực (\texttt{measured\_\allowbreak total\_\allowbreak seconds}) tách bạch với phần ước lượng khi thiếu telemetry (\texttt{estimated\_\allowbreak degraded\_\allowbreak seconds}) kèm biểu ngữ cảnh báo số khoảng \id{telemetry.gap} theo ADR-0001; (ii) bảng Top 10 ứng dụng và Top 10 tên miền cấp hai tách bạch rõ số lượt truy vấn được phép (\id{allowed_count}) với số lượt bị chặn (\id{blocked_count}), đi kèm nút xuất báo cáo CSV có UTF-8 BOM và vô hiệu hóa tiêm công thức bảng tính (\path{dashboard/src/utils/reportExport.ts}); (iii) bảng \id{AuditLog} hiển thị thời gian, người thực hiện, địa chỉ IP nguồn, hành động và giá trị trước $\rightarrow$ sau đã lọc bí mật; và (iv) mục quyền riêng tư nhắc ngưỡng lưu trữ tự động dọn sau 90 ngày kèm nút ``Xóa toàn bộ dữ liệu của con tôi'' hai bước dành riêng cho phụ huynh \cite{dash,tv3fix}.
+
+Đối với thao tác xóa dữ liệu, giao diện phân biệt rõ hai trạng thái \id{server_deleted_pending_agent} (máy chủ đã xóa lịch sử và phát lệnh \id{DELETE_ALL_DATA}) với \id{completed} (chỉ chuyển sang hoàn tất khi thiết bị không còn tồn tại hoặc lệnh \id{DELETE_ALL_DATA} đã trả ACK \id{executed}) \cite{tv3fix}. Nhờ đó, phụ huynh không bị hiểu nhầm rằng bộ đệm cục bộ trên một máy đang tắt mạng đã được xóa xong.
