@@ -8,13 +8,13 @@ OGK giúp phụ huynh đặt quy tắc sử dụng máy tính Windows, để tr�
 
 | Nhóm nguồn | Tài liệu | Dùng để xác định |
 |---|---|---|
-| Tổng quan | [README](../README.md), [kiến trúc hiện hành](ARCHITECTURE.md) | Các thành phần, ranh giới quyền và phạm vi chung |
-| Yêu cầu | [SRS](SRS.md), [ma trận truy vết](REQUIREMENTS_TRACEABILITY.md), [kế hoạch](PROJECT_BRIEF.md) | Chức năng và tiêu chí mong đợi; không dùng kế hoạch làm bằng chứng đã hoàn thành |
-| Nghiệp vụ và dữ liệu | [quy tắc policy](POLICY_RULES.md), [API](API.md), [ERD](ERD.md), [contracts](../contracts/README.md) | Định dạng thông điệp, thứ tự luật, trạng thái và quan hệ dữ liệu |
-| Backend và triển khai | [Backend](../server/README.md), [deployment](../deploy/README.md), [Compose](../deploy/docker-compose.yml), [Nginx](../deploy/nginx.conf) | Tiến trình server, lưu trữ, cổng mạng và TLS |
-| Windows | [Agent](../agent/README.md), [Windows](../agent/windows/README.md), [sync](../agent/sync/README.md), [DNS](../agent/dns/README.md) | Đo usage, thực thi, IPC, offline và DNS |
-| Giao diện | [Dashboard](../dashboard/README.md), [Tray](../agent/tray/README.md) | Chức năng phụ huynh/trẻ và đường đi của yêu cầu |
-| Kiểm chứng | [tiến độ](PROGRESS.md), [evidence](evidence/README.md), [checklist](../agent/windows/CHECKLIST.md) | Phân biệt đã có mã, đã thử một luồng và đã nghiệm thu |
+| Tổng quan | [README](../../README.md), [kiến trúc hiện hành](ARCHITECTURE.md) | Các thành phần, ranh giới quyền và phạm vi chung |
+| Yêu cầu | [SRS](SRS.md), [ma trận truy vết](../REQUIREMENTS_TRACEABILITY.md), [kế hoạch](../management/PROJECT_BRIEF.md) | Chức năng và tiêu chí mong đợi; không dùng kế hoạch làm bằng chứng đã hoàn thành |
+| Nghiệp vụ và dữ liệu | [quy tắc policy](POLICY_RULES.md), [API](API.md), [ERD](ERD.md), [contracts](../../contracts/README.md) | Định dạng thông điệp, thứ tự luật, trạng thái và quan hệ dữ liệu |
+| Backend và triển khai | [Backend](../../server/README.md), [deployment](../../deploy/README.md), [Compose](../../deploy/docker-compose.yml), [Nginx](../../deploy/nginx.conf) | Tiến trình server, lưu trữ, cổng mạng và TLS |
+| Windows | [Agent](../../agent/README.md), [Windows](../../agent/windows/README.md), [sync](../../agent/sync/README.md), [DNS](../../agent/dns/README.md) | Đo usage, thực thi, IPC, offline và DNS |
+| Giao diện | [Dashboard](../../dashboard/README.md), [Tray](../../agent/tray/README.md) | Chức năng phụ huynh/trẻ và đường đi của yêu cầu |
+| Kiểm chứng | [tiến độ](../management/PROGRESS.md), [evidence](../evidence/README.md), [checklist](../../agent/windows/CHECKLIST.md) | Phân biệt đã có mã, đã thử một luồng và đã nghiệm thu |
 
 Các sơ đồ dưới được vẽ lại từ những nguồn trên và các file thực thi được dẫn tại từng mục. Không lấy sơ đồ của dự án khác làm kiến trúc OGK.
 
@@ -58,7 +58,7 @@ flowchart TB
 
 Mũi tên hai chiều biểu diễn trao đổi, không có nghĩa hai bên đều mở kết nối đến nhau. Agent chủ động kết nối ra server; Dashboard không gọi thẳng vào máy trẻ. Đường HTTPS vào website đi trực tiếp từ trình duyệt đến website, không đi qua Backend OGK hoặc qua một proxy giải mã nội dung.
 
-Sơ đồ này biểu diễn thành phần logic. `Core`, `Sync` và DNS không phải ba máy chủ riêng. Trong runtime Windows, chúng được Service điều phối; helper tích hợp lớp Tray trong cùng tiến trình người dùng, thể hiện tại [helper.py](../agent/windows/helper.py).
+Sơ đồ này biểu diễn thành phần logic. `Core`, `Sync` và DNS không phải ba máy chủ riêng. Trong runtime Windows, chúng được Service điều phối; helper tích hợp lớp Tray trong cùng tiến trình người dùng, thể hiện tại [helper.py](../../agent/windows/helper.py).
 
 ## 3. Mỗi phần làm gì?
 
@@ -110,7 +110,7 @@ flowchart TB
 
 Service chạy ở Session 0 với LocalSystem nên cần helper trong phiên trẻ để lấy dữ liệu interactive desktop và gọi khóa phiên đúng chỗ. Core chỉ tính quyết định, không trực tiếp gọi Windows API. Vòng mạng chạy nền để một lần gửi dữ liệu chậm không chặn vòng thực thi; đường command/notify được tách để giảm việc lệnh khẩn phải chờ upload.
 
-Counter chỉ đo khi telemetry mới, đúng phiên trẻ, active/unlocked/awake và chưa vượt ngưỡng idle. App usage gắn với ứng dụng foreground, không cộng tất cả tiến trình nền. Mất telemetry phải biểu diễn thành khoảng thiếu dữ liệu/degraded; không suy ra trẻ sử dụng bằng 0. Xem [counter.py](../agent/core/counter.py), [engine.py](../agent/core/engine.py), [runtime.py](../agent/windows/runtime.py), [coordinator.py](../agent/windows/coordinator.py), [worker.py](../agent/sync/worker.py).
+Counter chỉ đo khi telemetry mới, đúng phiên trẻ, active/unlocked/awake và chưa vượt ngưỡng idle. App usage gắn với ứng dụng foreground, không cộng tất cả tiến trình nền. Mất telemetry phải biểu diễn thành khoảng thiếu dữ liệu/degraded; không suy ra trẻ sử dụng bằng 0. Xem [counter.py](../../agent/core/counter.py), [engine.py](../../agent/core/engine.py), [runtime.py](../../agent/windows/runtime.py), [coordinator.py](../../agent/windows/coordinator.py), [worker.py](../../agent/sync/worker.py).
 
 ## 5. Luồng từ cài đặt đến báo cáo
 
@@ -148,7 +148,7 @@ sequenceDiagram
     B-->>D: Dữ liệu để phụ huynh hoặc child-view xem
 ```
 
-Hồ sơ trẻ và tài khoản cần có trước khi ghép; không suy ra mọi thao tác tạo hồ sơ đã có API CRUD chỉ từ giao diện. Các bước bootstrap cụ thể nằm trong [runbook triển khai](../agent/windows/DEPLOYMENT.md). Các route hiện có được ghép tại [main.py](../server/app/main.py) và triển khai trong [api](../server/app/api).
+Hồ sơ trẻ và tài khoản cần có trước khi ghép; không suy ra mọi thao tác tạo hồ sơ đã có API CRUD chỉ từ giao diện. Các bước bootstrap cụ thể nằm trong [runbook triển khai](../../agent/windows/DEPLOYMENT.md). Các route hiện có được ghép tại [main.py](../../server/app/main.py) và triển khai trong [api](../../server/app/api).
 
 Hai phiên bản policy có ý nghĩa khác nhau: **server version** là bản đã lưu; **applied version** là bản Agent báo đã áp dụng. Khi DNS được bật, runtime còn kiểm tra trạng thái DNS/cache trước khi báo version hoàn tất. Việc bấm Lưu trên Dashboard chưa chứng minh máy trẻ đã áp dụng.
 
@@ -176,7 +176,7 @@ sequenceDiagram
 
 Nếu chưa kết nối được Service, Tray có hàng đợi request riêng; khi Service nhận được, request được giữ tiếp trong outbox của Agent. Mất Internet không tự duyệt yêu cầu. Xin thêm thời gian tăng quota đúng thiết bị/ngày, không tự mở app bị chặn hoặc mở lịch ngoài giờ. Ngoại lệ app chỉ bỏ chặn đúng app trong hạn cho phép.
 
-Lệnh khẩn đi theo đường **Dashboard → Backend lưu command → WSS báo có lệnh → Agent lấy command → lưu inbox → thực thi → lưu kết quả → ACK → Dashboard hiển thị**. Polling là đường dự phòng khi mất WSS. Trạng thái gồm `queued`, `delivered`, `executed`, `failed`, `expired`; nhận lệnh chưa có nghĩa tác động Windows đã thành công. Khóa workstation và ngắt kết nối session là hai kết quả khác nhau, cần báo đúng kết quả đã quan sát. Nguồn: [commands API](../server/app/api/commands.py), [command inbox](../agent/sync/commands.py), [command effects](../agent/sync/effects.py), [ADR disconnect](adr/ADR-0002-disconnect-is-not-lock.md).
+Lệnh khẩn đi theo đường **Dashboard → Backend lưu command → WSS báo có lệnh → Agent lấy command → lưu inbox → thực thi → lưu kết quả → ACK → Dashboard hiển thị**. Polling là đường dự phòng khi mất WSS. Trạng thái gồm `queued`, `delivered`, `executed`, `failed`, `expired`; nhận lệnh chưa có nghĩa tác động Windows đã thành công. Khóa workstation và ngắt kết nối session là hai kết quả khác nhau, cần báo đúng kết quả đã quan sát. Nguồn: [commands API](../../server/app/api/commands.py), [command inbox](../../agent/sync/commands.py), [command effects](../../agent/sync/effects.py), [ADR disconnect](../adr/ADR-0002-disconnect-is-not-lock.md).
 
 ## 7. Luồng lọc web bằng DNS
 
@@ -198,7 +198,7 @@ flowchart TD
 
 DNS quyết định có phân giải **tên miền** hay không; không đo thời gian trên từng trang và không đọc nội dung HTTPS. Protected allowlist được xét trước; sau đó mới đến hard block và các luật cho phép/chặn/danh mục/lịch. SafeSearch hiện có mapping cho `www.google.com`; không mô tả thành bộ lọc nội dung cho mọi công cụ tìm kiếm. DoH, VPN, cache và kết nối đã mở là giới hạn được ghi nhận.
 
-Phần resolver ở `agent/dns/` xử lý gói DNS. Phần adapter ở `agent/windows/` thay cấu hình Windows: kiểm tra điều kiện → backup → kiểm tra proxy → apply → xác minh; lỗi thì rollback, dừng/gỡ thì restore. Upstream không được trỏ lại loopback để tránh vòng lặp. Nguồn: [proxy.py](../agent/dns/proxy.py), [rules.py](../agent/dns/rules.py), [dns_lifecycle.py](../agent/windows/dns_lifecycle.py), [dns_adapter.py](../agent/windows/dns_adapter.py).
+Phần resolver ở `agent/dns/` xử lý gói DNS. Phần adapter ở `agent/windows/` thay cấu hình Windows: kiểm tra điều kiện → backup → kiểm tra proxy → apply → xác minh; lỗi thì rollback, dừng/gỡ thì restore. Upstream không được trỏ lại loopback để tránh vòng lặp. Nguồn: [proxy.py](../../agent/dns/proxy.py), [rules.py](../../agent/dns/rules.py), [dns_lifecycle.py](../../agent/windows/dns_lifecycle.py), [dns_adapter.py](../../agent/windows/dns_adapter.py).
 
 ## 8. Dữ liệu và hoạt động offline
 
@@ -233,7 +233,7 @@ Hai nhánh mô tả các cách chạy, không phải yêu cầu chạy đồng t
 
 Ba ranh giới cần giữ: trình duyệt–Backend dùng session/CSRF và quyền phụ huynh hoặc child-view; Agent–Backend dùng token thiết bị, TLS/pinning và policy Ed25519; helper–Service dùng Named Pipe có ACL và kiểm tra SID/session/dữ liệu. Private key ký policy ở server, Agent giữ khóa công khai xác minh. Tray không giữ token thiết bị hoặc ghi trực tiếp vào kho đặc quyền của Service.
 
-Thiết kế yêu cầu hiển thị Tray công khai; không thu nội dung gõ, ảnh màn hình, tiêu đề cửa sổ, full URL hoặc tin nhắn riêng tư. Quyền admin vẫn là giới hạn của cách kiểm soát user-mode. Các yêu cầu này và trạng thái thực thi cần đối chiếu [privacy](PRIVACY.md), [threat model](THREATMODEL.md) và evidence.
+Thiết kế yêu cầu hiển thị Tray công khai; không thu nội dung gõ, ảnh màn hình, tiêu đề cửa sổ, full URL hoặc tin nhắn riêng tư. Quyền admin vẫn là giới hạn của cách kiểm soát user-mode. Các yêu cầu này và trạng thái thực thi cần đối chiếu [privacy](../PRIVACY.md), [threat model](../THREATMODEL.md) và evidence.
 
 ## 10. Cấu trúc thư mục và trách nhiệm nhóm
 
@@ -268,7 +268,7 @@ ogk/
 | TV2 — vai trò của bạn | Core, Service/helper, sync, DNS adapter, đóng gói Windows | Biến policy thành hành động Windows; nối Backend với Tray và DNS |
 | TV3 | Dashboard, Tray, E2E, hướng dẫn/demo | Hiển thị đúng trạng thái và kiểm tra luồng phụ huynh–trẻ |
 
-Xem [phân công](PHAN_CONG.md). DNS resolver do TV1 phụ trách nhưng chạy trên máy trẻ; Tray do TV3 phụ trách nhưng được helper Windows tích hợp. Phân công thành viên không đồng nghĩa ranh giới triển khai.
+Xem [phân công](../management/PHAN_CONG.md). DNS resolver do TV1 phụ trách nhưng chạy trên máy trẻ; Tray do TV3 phụ trách nhưng được helper Windows tích hợp. Phân công thành viên không đồng nghĩa ranh giới triển khai.
 
 ## 11. Đã có và còn phải kiểm chứng
 

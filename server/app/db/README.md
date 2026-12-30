@@ -7,4 +7,4 @@ Phụ trách: **TV1**.
 - WAL và `busy_timeout=5000`; foreign-key enforcement bật cho app và migration.
 - `create_app_engine()` dùng cho app và test engine; không dùng SQLite memory cho locking test.
 
-Trạng thái: nền database A02 đã triển khai. Xem [bảng phân công](../../../docs/PHAN_CONG.md).
+Trạng thái: nền database A02 đã triển khai. Xem [bảng phân công](../../../docs/management/PHAN_CONG.md).

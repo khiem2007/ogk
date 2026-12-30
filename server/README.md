@@ -51,4 +51,4 @@ python -m server.app.db.backup restore --source runtime/backups/ogk-unique.sqlit
 
 Stop the app before restore. Restore stages and checks the backup, retains a pre-restore copy, and only then replaces the target database. Store backups outside the repository with restricted access and encryption at rest.
 
-Các luồng auth, enrollment, policy, events, requests, commands, reports và retention đã có mã và kiểm thử. Xem [API v1](../docs/API.md), [bằng chứng review Backend](../docs/evidence/A12-backend-review.md) và [tiến độ chung](../docs/PROGRESS.md) để biết phạm vi từng lần kiểm chứng. Cách khởi tạo tài khoản, nối Dashboard và Agent qua HTTPS nằm trong [hướng dẫn triển khai toàn hệ thống](../agent/windows/DEPLOYMENT.md).
+Các luồng auth, enrollment, policy, events, requests, commands, reports và retention đã có mã và kiểm thử. Xem [API v1](../docs/design/API.md), [bằng chứng review Backend](../docs/evidence/A12-backend-review.md) và [tiến độ chung](../docs/management/PROGRESS.md) để biết phạm vi từng lần kiểm chứng. Cách khởi tạo tài khoản, nối Dashboard và Agent qua HTTPS nằm trong [hướng dẫn triển khai toàn hệ thống](../agent/windows/DEPLOYMENT.md).

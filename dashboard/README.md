@@ -4,7 +4,7 @@
 
 Dashboard React (TypeScript + Vite) giúp phụ huynh đặt lịch, quản lý thiết bị, duyệt yêu cầu và xem báo cáo. Trẻ có chế độ `child-view` để xem dữ liệu và nhật ký của mình.
 
-TV3 phụ trách giao diện, phối hợp với TV1 về API/xác thực/dữ liệu và TV2 về trạng thái Agent, chính sách đã áp dụng và kết quả lệnh. Dashboard có chế độ Demo dùng dữ liệu mẫu và chế độ API nối Backend thật; xem [tiến độ chung](../docs/PROGRESS.md) để biết phạm vi đã kiểm thử.
+TV3 phụ trách giao diện, phối hợp với TV1 về API/xác thực/dữ liệu và TV2 về trạng thái Agent, chính sách đã áp dụng và kết quả lệnh. Dashboard có chế độ Demo dùng dữ liệu mẫu và chế độ API nối Backend thật; xem [tiến độ chung](../docs/management/PROGRESS.md) để biết phạm vi đã kiểm thử.
 
 ## Cài đặt
 

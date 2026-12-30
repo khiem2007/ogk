@@ -1041,7 +1041,7 @@ def build_report(diagrams_dir: Path) -> DocxBuilder:
     doc.add_table(
         ["Mã LO", "Mục tiêu học tập theo đề bài", "Minh chứng cụ thể trong sản phẩm OpenGuard Kids"],
         [
-            ["LO1", "Thiết kế kiến trúc client–server phân tán gồm agent, server và web dashboard; đặc tả giao thức đồng bộ.", "Ba phân hệ độc lập giao tiếp qua hợp đồng `contracts/schemas/` (8 JSON Schema Draft 2020-12); đặc tả đầy đủ vòng đời Enrollment, Heartbeat 60s, Signed Policy, WebSocket Notify và Idempotent Outbox trong `docs/ARCHITECTURE.md` & `docs/API.md`."],
+            ["LO1", "Thiết kế kiến trúc client–server phân tán gồm agent, server và web dashboard; đặc tả giao thức đồng bộ.", "Ba phân hệ độc lập giao tiếp qua hợp đồng `contracts/schemas/` (8 JSON Schema Draft 2020-12); đặc tả đầy đủ vòng đời Enrollment, Heartbeat 60s, Signed Policy, WebSocket Notify và Idempotent Outbox trong `docs/design/ARCHITECTURE.md` & `docs/design/API.md`."],
             ["LO2", "Hiện thực và giải thích cơ chế kiểm soát mạng ở tầng DNS và tầng tiến trình trên Windows.", "Loopback DNS Proxy UDP/TCP IPv4/IPv6 (`agent/dns/proxy.py`) kèm `SO_EXCLUSIVEADDRUSE`, SafeSearch đệ quy, lọc theo phiên Child (`child_session_only`) và `WindowsProcessExecutor` kiểm tra SID/Session/CreationTime + SHA-256."],
             ["LO3", "Phân tích đường vòng (bypass) và đề xuất biện pháp đối phó tương xứng, nêu rõ giới hạn.", "9 phép thử bypass thực tế trên Windows 11 VM (`TV2-bypass-2026-12-07.json`) phân tách rõ kiểm soát của OS vs OGK và trình bày trung thực các đường vòng DoH/DoT/VPN/IP trực tiếp/Safe Mode/USB boot ở Phụ lục M3."],
             ["LO4", "Áp dụng nguyên tắc bảo mật (xác thực, mã hóa, phân quyền, audit) và tối thiểu dữ liệu cho trẻ em.", "Argon2id + lockout 15p, HttpOnly/SameSite/CSRF, TLS 1.2+ & SPKI Pinning, Ed25519 policy signing, DPAPI + ProgramData ACL, RBAC ownership chống IDOR, 12 mối đe dọa STRIDE và `docs/PRIVACY.md`."],
@@ -1410,7 +1410,7 @@ def build_report(diagrams_dir: Path) -> DocxBuilder:
     doc.add_table(
         ["Nhóm hạng mục", "Trạng thái thực tế", "Kế hoạch hoàn tất & công cụ đã chuẩn bị"],
         [
-            ["M1 — Ảnh bắt gói Wireshark loopback & `.pcapng`", "Chưa chụp gói Wireshark (mới có 42 DNS tests + live DNS 3/3 pha + ảnh SafeSearch Edge)", "Thực hiện theo mục M1 trong `docs/HUONG_DAN_THUC_NGHIEM_M1_M6.md` (~15–30 phút), lưu 4 tệp vào `docs/evidence/M1/` và chạy `scripts/export_m1_m6_pdf.py`."],
+            ["M1 — Ảnh bắt gói Wireshark loopback & `.pcapng`", "Chưa chụp gói Wireshark (mới có 42 DNS tests + live DNS 3/3 pha + ảnh SafeSearch Edge)", "Thực hiện theo mục M1 trong `docs/guides/HuongDanThucNghiemM1-M6.md` (~15–30 phút), lưu 4 tệp vào `docs/evidence/M1/` và chạy `scripts/export_m1_m6_pdf.py`."],
             ["M3 — Thử đổi DNS adapter GUI (Child) & VPN lab", "Đã có 9 probe 07/12; chưa chụp hộp thoại UAC đổi DNS GUI và chưa có VPN lab cấp phép", "Chạy ca kiểm tra quyền GUI dưới tài khoản Child để đủ ≥ 7 nhóm kỹ thuật chạy thực tế độc lập; Safe Mode/USB boot giữ nguyên diện chấp nhận rủi ro."],
             ["M4 — 30 mẫu từ nút Lưu trên Dashboard → Agent", "Đã có 30 mẫu từ API (07/12); chưa đo kèm thời gian giao diện nút Lưu trên bản build mới", "Chạy `scripts/ogk_lab_observer.py watch` + `stats` (~20–40 phút), không trộn số với bản build 07/12."],
             ["M5 — Hai lượt outage (API dừng + verify UUID & Mất mạng)", "Campaign 08/12 thất bại trên VM 1 vCPU (`Missing service telemetry` do trôi clock VM)", "Chạy riêng 2 lượt bằng `ogk_lab_observer.py snapshot` & `verify` trên máy Windows ≥ 2 core ổn định."],
@@ -1438,7 +1438,7 @@ def build_report(diagrams_dir: Path) -> DocxBuilder:
             [
                 "**TV1 — Huy Anh**\nMSSV: .......................",
                 "**Backend, Bảo mật API, DNS Resolver & Triển khai (A01–A12)**\n• Đặc tả SRS, ERD, API v1, 8 JSON Schemas\n• SQLite WAL + 5 Alembic migrations + Online Backup/Restore\n• Auth Argon2id/CSRF/IDOR, Enrollment HMAC, Ed25519 Policy\n• Event Dedup/ACK, Requests/Grants, Commands + WebSocket\n• Reports/Audit/Retention 90 ngày/Delete-all\n• Lõi DNS Proxy A10, TLS Pinning, Docker/Nginx, M1/M2",
-                "`server/`, `contracts/`, `deploy/`, `agent/dns/`, `agent/net/`, `docs/SRS.md`, `ERD.md`, `API.md`, `POLICY_RULES.md`, `docs/evidence/A12-backend-review.md`",
+                "`server/`, `contracts/`, `deploy/`, `agent/dns/`, `agent/net/`, `docs/design/SRS.md`, `ERD.md`, `API.md`, `POLICY_RULES.md`, `docs/evidence/A12-backend-review.md`",
                 "136 giờ\n(110h task + 26h review)",
                 "**33,3%**",
             ],
@@ -1452,7 +1452,7 @@ def build_report(diagrams_dir: Path) -> DocxBuilder:
             [
                 "**TV3 — Khoa**\nMSSV: .......................",
                 "**Web Dashboard, Tray PySide6, E2E & Tài liệu bàn giao (C01–C10)**\n• UI/UX Test Plan (T01–T23), ánh xạ 9 prototype & NT1–NT6\n• React 19 + TS + Vite Dashboard (8 màn hình, mobile `390×844`)\n• Đồng bộ `HttpOgkClient` với FastAPI thật + `DemoOgkClient`\n• PySide6 Tray (`QThread` Named Pipe, SQLite offline queue, NT1/NT4)\n• 15 Vitest + 18 Tray tests + 22 Demo E2E + Live FastAPI E2E\n• Báo cáo chính, Phụ lục M1–M6, PRIVACY/THREATMODEL/AI_USAGE, kịch bản demo",
-                "`dashboard/`, `agent/tray/`, `agent/tests/test_tray_state.py`, `dashboard/e2e/`, `docs/UI_UX_TEST_PLAN.md`, `docs/BaoCao.docx`, `docs/BaoCaoKyThuatMang.pdf`, `demo/README.md`, `docs/evidence/C01–C09`",
+                "`dashboard/`, `agent/tray/`, `agent/tests/test_tray_state.py`, `dashboard/e2e/`, `docs/guides/UI_UX_TEST_PLAN.md`, `docs/BaoCao.docx`, `docs/BaoCaoKyThuatMang.pdf`, `demo/README.md`, `docs/evidence/C01–C09`",
                 "136 giờ\n(108h task + 28h review)",
                 "**33,3%**",
             ],

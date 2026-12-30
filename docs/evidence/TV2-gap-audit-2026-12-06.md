@@ -11,7 +11,7 @@
 > Full VM acceptance is still
 > being executed; the old "remaining" implementation column is historical.
 
-Compared `docs/PHAN_CONG.md` B01–B10 with the current source and Windows VM observations. A unit-test pass is not a service or deployment acceptance pass.
+Compared `docs/management/PHAN_CONG.md` B01–B10 with the current source and Windows VM observations. A unit-test pass is not a service or deployment acceptance pass.
 
 | Task | Present | Remaining |
 | --- | --- | --- |

@@ -2,7 +2,7 @@
 
 Nguồn yêu cầu chính thức: [DoAn_UD_QL_SD_PC_TreEm.pdf](DoAn_UD_QL_SD_PC_TreEm.pdf), 12 trang, xuất ngày 05/11/2026. Khi tài liệu kế hoạch cũ mâu thuẫn với PDF, yêu cầu bắt buộc trong PDF được ưu tiên; lịch 5 tuần 26/10–29/11/2026 vẫn là kế hoạch nội bộ đã được người dùng chốt để hoàn thành sớm hơn thời lượng môn học 6 tuần.
 
-Ma trận liên kết yêu cầu với phần việc của Backend, Windows Agent và Dashboard/Tray. Cột trạng thái tổng hợp bằng chứng đã có, không thay cho nghiệm thu toàn hệ thống. Kết quả của từng bản xem tại [evidence](evidence/README.md) và [tiến độ](PROGRESS.md).
+Ma trận liên kết yêu cầu với phần việc của Backend, Windows Agent và Dashboard/Tray. Cột trạng thái tổng hợp bằng chứng đã có, không thay cho nghiệm thu toàn hệ thống. Kết quả của từng bản xem tại [evidence](evidence/README.md) và [tiến độ](management/PROGRESS.md).
 
 ## Nguyên tắc bắt buộc và điều cấm
 

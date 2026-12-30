@@ -20,7 +20,7 @@
 
 ## Trước khi bấm quay
 
-- [ ] Dùng [hướng dẫn triển khai](../agent/windows/DEPLOYMENT.md) và [hướng dẫn thực nghiệm](../docs/HuongDanThucNghiemM1-M6.md). Chạy Backend HTTPS, Dashboard chế độ API thật, Agent đã ghép đúng hồ sơ Child Lab. `run_demo.bat` chỉ dành cho tập thao tác với dữ liệu mô phỏng.
+- [ ] Dùng [hướng dẫn triển khai](../agent/windows/DEPLOYMENT.md) và [hướng dẫn thực nghiệm](../docs/guides/HuongDanThucNghiemM1-M6.md). Chạy Backend HTTPS, Dashboard chế độ API thật, Agent đã ghép đúng hồ sơ Child Lab. `run_demo.bat` chỉ dành cho tập thao tác với dữ liệu mô phỏng.
 - [ ] Dùng máy lab hoặc máy ảo có tài khoản Child tiêu chuẩn. Giữ phiên trẻ hoạt động. Nếu chỉ có một màn hình, quay riêng từng góc, ghép bằng cùng thiết bị, phiên bản và thời điểm. Việc chuyển tài khoản có thể ngắt bộ đếm.
 - [ ] Mở sẵn Dashboard phụ huynh, cửa sổ riêng cho `child-view`, khay hệ thống của Child, trang thử và đồng hồ bấm giây. Bật thông báo Windows trên máy thử. Quay thử 10 giây để chắc chắn video ghi cả cửa sổ bật lên. Trình ghi một cửa sổ có thể bỏ sót Tray và màn hình khóa.
 - [ ] Chỉ dùng tài khoản, tệp và miền thử nghiệm. Đóng tài liệu cá nhân, tắt thông báo ứng dụng khác, ẩn mật khẩu, mã ghép, token, IP riêng và tên thật. Cắt đoạn đăng nhập lại Windows.

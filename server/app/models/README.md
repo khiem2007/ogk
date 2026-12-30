@@ -6,4 +6,4 @@ ORM baseline theo ERD: users, children, devices, enrollment codes, policies, app
 
 Đã khai báo foreign key, unique event/policy/command/grant constraint và report/audit indexes. Schema thực thi qua migration Alembic, không tạo bảng ad-hoc trong runtime.
 
-Trạng thái: baseline model/migration A02 đã triển khai. Xem [bảng phân công](../../../docs/PHAN_CONG.md).
+Trạng thái: baseline model/migration A02 đã triển khai. Xem [bảng phân công](../../../docs/management/PHAN_CONG.md).

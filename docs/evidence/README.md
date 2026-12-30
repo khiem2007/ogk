@@ -1,6 +1,6 @@
 # Bằng chứng kiểm thử OpenGuard Kids
 
-Thư mục lưu kết quả kiểm thử Backend, Windows Agent, Dashboard/Tray và các lần tích hợp. Đọc [tiến độ chung](../PROGRESS.md) trước để biết bản ghi nào còn phản ánh tình trạng hiện tại.
+Thư mục lưu kết quả kiểm thử Backend, Windows Agent, Dashboard/Tray và các lần tích hợp. Đọc [tiến độ chung](../management/PROGRESS.md) trước để biết bản ghi nào còn phản ánh tình trạng hiện tại.
 
 | Phần việc | Tài liệu chính | Phạm vi |
 |---|---|---|

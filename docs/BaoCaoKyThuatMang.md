@@ -1,11 +1,11 @@
 # PHỤ LỤC KỸ THUẬT HỆ THỐNG VÀ MẠNG (M1–M6)
 
-[28/12/2026 - M1-M6](BaoCaoKyThuatMang-28-12.md) | [F2 - DNS loopback](evidence/F2-loopback-2026-12-28.json)
+[F2 - DNS loopback](evidence/F2-loopback-2026-12-28.json) | [Hướng dẫn thực nghiệm M1–M6](guides/HuongDanThucNghiemM1-M6.md)
 ## Dự án OpenGuard Kids (OGK) — Ứng dụng hỗ trợ quản lý việc sử dụng máy tính của trẻ em
 
 - **Nguồn yêu cầu chính thức:** [DoAn_UD_QL_SD_PC_TreEm.pdf](DoAn_UD_QL_SD_PC_TreEm.pdf) — Mục 6 (*Hạng mục đào sâu bắt buộc: kỹ thuật hệ thống và mạng*, trang 10), Mục 5 F1 (*sai số bộ đếm ≤ ±30 giây/giờ*, trang 6) và Mục 8 (*Sản phẩm phải nộp*, trang 11).
 - **Đầu ra nộp bài:** `docs/BaoCaoKyThuatMang.pdf` (xuất từ tài liệu Markdown này qua `scripts/export_m1_m6_pdf.py`).
-- **Quy trình thu thập số đo bổ sung:** [HUONG_DAN_THUC_NGHIEM_M1_M6.md](HUONG_DAN_THUC_NGHIEM_M1_M6.md).
+- **Quy trình thu thập số đo bổ sung:** [HuongDanThucNghiemM1-M6.md](guides/HuongDanThucNghiemM1-M6.md).
 - **Nguyên tắc báo cáo trung thực:** Phân biệt rõ ràng giữa *(i) phân tích kiến trúc/thiết kế*, *(ii) kết quả kiểm thử tự động*, *(iii) số đo thực tế đã thu thập trên lab/VM/máy thật* và *(iv) các hạng mục thực nghiệm bổ sung chưa chạy*. Tuyệt đối không suy diễn, ngoại suy hoặc điền số đo giả cho các ca chưa chạy.
 
 ### Bảng tổng hợp hiện trạng nghiệm thu M1–M6
@@ -69,7 +69,7 @@ flowchart TD
 2. **Kiểm chứng SafeSearch trên trình duyệt Microsoft Edge (07/12/2026):** Ảnh chụp [TV2-SafeSearch-Edge-2026-12-07.png](evidence/TV2-SafeSearch-Edge-2026-12-07.png) (SHA-256 `5ea0036a60f5a0ff220fcd1f55435d96739ba0cb0c5499c601ffb65387c2173d`) ghi nhận trang cài đặt Google hiển thị **Filtering on** có biểu tượng khóa, không đăng nhập tài khoản Google và không bỏ qua cảnh báo chứng chỉ TLS.
 3. **Kiểm chứng Live DNS Proxy 3/3 pha trên Windows 11 x64 (14–15/12/2026):** Trên máy thật dùng upstream thật (`10.128.128.128`), pha Parent phân giải bình thường (`facebook.com` → `57.145.10.1`); pha Child chặn cứng `facebook.com` và `blocked.example.test` về `NXDOMAIN`, ép `www.google.com` về SafeSearch (`216.239.38.120`), vẫn cho phép `tongdai111.vn` (`103.194.188.32`); quay về Parent truy cập thông trở lại ngay lập tức.
 
-**Phần thực nghiệm bắt gói Wireshark trên Loopback (Trạng thái: Chưa chạy — chờ hoàn tất theo [HUONG_DAN_THUC_NGHIEM_M1_M6.md](HUONG_DAN_THUC_NGHIEM_M1_M6.md)):**
+**Phần thực nghiệm bắt gói Wireshark trên Loopback (Trạng thái: Chưa chạy — chờ hoàn tất theo [HUONG_DAN_THUC_NGHIEM_M1_M6.md](guides/HuongDanThucNghiemM1-M6.md)):**
 
 - **Môi trường dự kiến:** Wireshark + Npcap Loopback Adapter; bộ lọc hiển thị `dns.qry.name == "example.com"` (lọc cả Query và Response; phân biệt rõ miền thử `example.com` với `sub.blocked.example.test` trong unit test).
 - **Bộ tệp bằng chứng cần lưu tại `docs/evidence/M1/`:**

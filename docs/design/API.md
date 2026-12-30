@@ -1,6 +1,6 @@
 # API v1 — OpenGuard Kids
 
-API kết nối Backend với Dashboard và Windows Agent: xác thực, hồ sơ trẻ, ghép thiết bị, policy, telemetry, yêu cầu/lệnh và báo cáo. Contract nằm trong [contracts/schemas](../contracts/schemas/README.md) và [fixtures](../contracts/fixtures/README.md). Cập nhật 15/12/2026; xem [kết quả hồi quy](evidence/E2E-fixes-2026-12-15.md) để phân biệt kiểm thử tự động với nghiệm thu Windows thực tế.
+API kết nối Backend với Dashboard và Windows Agent: xác thực, hồ sơ trẻ, ghép thiết bị, policy, telemetry, yêu cầu/lệnh và báo cáo. Contract nằm trong [contracts/schemas](../../contracts/schemas/README.md) và [fixtures](../../contracts/fixtures/README.md). Cập nhật 15/12/2026; xem [kết quả hồi quy](../evidence/E2E-fixes-2026-12-15.md) để phân biệt kiểm thử tự động với nghiệm thu Windows thực tế.
 
 ## 1. Quy ước chung
 
@@ -121,4 +121,4 @@ Status tối thiểu: `400` validation, `401` missing/invalid auth, `403` forbid
 
 ## 7. A01 review checklist
 
-TV1 phụ trách API, ownership, transaction và tổng hợp thay đổi contract. TV2 đối chiếu lịch/quota, sự kiện, lệnh/ngoại lệ và IPC với core/Windows. TV3 đối chiếu dữ liệu biểu mẫu, lỗi và cách hiển thị version/ACK. API đã có mã triển khai; việc xác nhận review contract cần được ghi riêng trong [tiến độ](PROGRESS.md), không suy ra từ việc test chạy qua.
+TV1 phụ trách API, ownership, transaction và tổng hợp thay đổi contract. TV2 đối chiếu lịch/quota, sự kiện, lệnh/ngoại lệ và IPC với core/Windows. TV3 đối chiếu dữ liệu biểu mẫu, lỗi và cách hiển thị version/ACK. API đã có mã triển khai; việc xác nhận review contract cần được ghi riêng trong [tiến độ](../management/PROGRESS.md), không suy ra từ việc test chạy qua.

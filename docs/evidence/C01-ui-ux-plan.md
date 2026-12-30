@@ -2,7 +2,7 @@
 
 - **Task:** C01 — UI/UX Analysis & Test Plan
 - **Status:** ✅ DONE (reviewed 2026-12-03)
-- **File:** [`docs/UI_UX_TEST_PLAN.md`](../UI_UX_TEST_PLAN.md)
+- **File:** [`docs/guides/UI_UX_TEST_PLAN.md`](../guides/UI_UX_TEST_PLAN.md)
 
 ## Nội dung đã nghiệm thu
 

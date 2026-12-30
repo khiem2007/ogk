@@ -2,7 +2,7 @@
 
 Tài liệu mô tả phạm vi chung của nhóm: Backend/dữ liệu/DNS resolver, Windows Agent/đồng bộ và Dashboard/Tray. Mục 9 phân công cho cả ba thành viên; mục 12 là bộ prompt theo từng phần việc. Đây là kế hoạch thiết kế, còn tình hình triển khai và nghiệm thu xem tại [PROGRESS.md](PROGRESS.md).
 
-> Cập nhật 05/11/2026 theo [đề bài chính thức](DoAn_UD_QL_SD_PC_TreEm.pdf) và [ma trận truy vết](REQUIREMENTS_TRACEABILITY.md). Đề bài quy định thời lượng môn học 6 tuần; kế hoạch nội bộ hiện hành vẫn là **5 tuần, 26/10–29/11/2026** theo lựa chọn trước đó của người dùng. Chi tiết task xem [PHAN_CONG.md](PHAN_CONG.md).
+> Cập nhật 05/11/2026 theo [đề bài chính thức](../DoAn_UD_QL_SD_PC_TreEm.pdf) và [ma trận truy vết](../REQUIREMENTS_TRACEABILITY.md). Đề bài quy định thời lượng môn học 6 tuần; kế hoạch nội bộ hiện hành vẫn là **5 tuần, 26/10–29/11/2026** theo lựa chọn trước đó của người dùng. Chi tiết task xem [PHAN_CONG.md](PHAN_CONG.md).
 
 ## 1. Cơ sở và giả định
 
@@ -278,7 +278,7 @@ Hoàn thành khi: API/UI dùng dữ liệu thật; tối thiểu 15 unit test v�
 
 ## 11. Tài liệu nộp và kịch bản bảo vệ
 
-Sản phẩm nộp bắt buộc: `/agent`, `/server`, `/dashboard`, `/tests`; `docs/BaoCao.docx` 20–30 trang; `docs/BaoCaoKyThuatMang.pdf` đủ M1–M6; `docs/PRIVACY.md`; `docs/THREATMODEL.md`; `docs/AI_USAGE.md`; `demo/video.mp4`; README cài trong 15 phút. Xem [ma trận truy vết](REQUIREMENTS_TRACEABILITY.md).
+Sản phẩm nộp bắt buộc: `/agent`, `/server`, `/dashboard`, `/tests`; `docs/BaoCao.docx` 20–30 trang; `docs/BaoCaoKyThuatMang.pdf` đủ M1–M6; `docs/PRIVACY.md`; `docs/THREATMODEL.md`; `docs/AI_USAGE.md`; `demo/video.mp4`; README cài trong 15 phút. Xem [ma trận truy vết](../REQUIREMENTS_TRACEABILITY.md).
 
 Video/demo 5–7 phút, có phụ đề hoặc thuyết minh tiếng Việt:
 1. Giới thiệu vấn đề, nguyên tắc minh bạch và kiến trúc 3 phần.
@@ -293,14 +293,14 @@ Video/demo 5–7 phút, có phụ đề hoặc thuyết minh tiếng Việt:
 
 ## 12. Cách dùng bộ prompt
 
-Tạo repository trên máy phát triển và chép file này thành docs/PROJECT_BRIEF.md. Đính kèm 9 ảnh hoặc đặt trong docs/reference nếu coding agent đọc được ảnh. Đưa Prompt 0 trước, sau đó từng Prompt 1–10. Mỗi lượt chỉ giao một milestone; xem diff, test và demo rồi mới chuyển bước. Không yêu cầu agent sinh toàn bộ hệ thống trong một lượt.
+Tạo repository trên máy phát triển và chép file này thành docs/management/PROJECT_BRIEF.md. Đính kèm 9 ảnh hoặc đặt trong docs/reference nếu coding agent đọc được ảnh. Đưa Prompt 0 trước, sau đó từng Prompt 1–10. Mỗi lượt chỉ giao một milestone; xem diff, test và demo rồi mới chuyển bước. Không yêu cầu agent sinh toàn bộ hệ thống trong một lượt.
 
 Nếu agent đã có repo, bắt buộc khảo sát trước và giữ phần đang hoạt động. Prompt 0 là ngữ cảnh dùng xuyên suốt; khi mở phiên agent mới, gửi lại Prompt 0 và milestone hiện tại. Các prompt yêu cầu tạo file thật; không cần dùng writing block hoặc sinh code trong chat.
 
 ### Prompt 0 — Ngữ cảnh và quy tắc làm việc chung
 
 ```text
-Bạn là coding agent triển khai đồ án Người Bạn Đồng Hành/OGK. Đọc docs/PROJECT_BRIEF.md và các ảnh tham chiếu nếu có. Mục tiêu là hệ thống thật gồm FastAPI server, React TypeScript dashboard, Python Windows Service, session helper/Tray và DNS proxy. Làm đúng milestone tôi giao; hoàn thành code, kiểm tra và tài liệu cho milestone đó.
+Bạn là coding agent triển khai đồ án Người Bạn Đồng Hành/OGK. Đọc docs/management/PROJECT_BRIEF.md và các ảnh tham chiếu nếu có. Mục tiêu là hệ thống thật gồm FastAPI server, React TypeScript dashboard, Python Windows Service, session helper/Tray và DNS proxy. Làm đúng milestone tôi giao; hoàn thành code, kiểm tra và tài liệu cho milestone đó.
 
 Trước khi sửa, khảo sát repository, AGENTS.md, môi trường và phần đã có. Không ghi đè code người dùng hoặc khởi tạo lại repo đã tồn tại. Nếu repo trống, dựng theo cấu trúc brief. Nêu giả định cần thiết; chỉ hỏi khi thiếu thông tin làm thay đổi kiến trúc hoặc không thể tiếp tục đúng yêu cầu.
 
@@ -316,7 +316,7 @@ Các ràng buộc bắt buộc:
 - Không làm UI “thành công” khi backend chưa ACK; dữ liệu seed chỉ nằm trong chế độ demo.
 - Kiểm tra tài liệu chính thức cho API/thư viện chưa rõ; pin phiên bản tương thích; không giả lập API mình chưa xác minh.
 
-Mỗi milestone cập nhật docs/PROGRESS.md: phần đã làm, phần chưa làm, file đổi, lệnh kiểm tra, kết quả thực, giới hạn và bước tiếp. Cuối lượt báo ngắn gọn những nội dung trên. Nếu lỗi, sửa trong phạm vi milestone; không che bằng mock hoặc bỏ assertion. Không tiếp tục milestone kế tiếp khi chưa báo kết quả hiện tại.
+Mỗi milestone cập nhật docs/management/PROGRESS.md: phần đã làm, phần chưa làm, file đổi, lệnh kiểm tra, kết quả thực, giới hạn và bước tiếp. Cuối lượt báo ngắn gọn những nội dung trên. Nếu lỗi, sửa trong phạm vi milestone; không che bằng mock hoặc bỏ assertion. Không tiếp tục milestone kế tiếp khi chưa báo kết quả hiện tại.
 - Tên dự án thống nhất là "OpenGuard Kids (OGK)" (gồm OGK-Server, OGK-Agent Service, OGK-Agent Tray UI, Dashboard phụ huynh).
 - Với SQLite trên OGK-Server và OGK-Agent, luôn bật `PRAGMA journal_mode=WAL;` và `PRAGMA busy_timeout=5000;` ngay khi mở kết nối để tránh lỗi khóa DB khi đọc/ghi đồng thời.
 - IPC giữa Tray UI và Service có thể dùng Named Pipe (có ACL) hoặc HTTP 127.0.0.1 kèm Local Bearer Token (lưu ở file có ACL chỉ cho SYSTEM và SID trẻ đọc), miễn là vượt qua bài kiểm thử bảo mật và không bị treo luồng (deadlock).
@@ -326,8 +326,8 @@ Mỗi milestone cập nhật docs/PROGRESS.md: phần đã làm, phần chưa l�
 
 ```text
 Áp dụng Prompt 0. Thực hiện milestone 1, chưa xây toàn bộ sản phẩm.
-1. Viết docs/SRS.md: actors, use cases, MVP/extension, FR/NFR có ID và acceptance criteria. Truy vết với PDF chính thức trước, 9 ảnh chỉ làm prototype tham khảo.
-2. Viết docs/ARCHITECTURE.md, docs/ERD.md, docs/POLICY_RULES.md và ADR về service/helper, quota theo thiết bị, auth, offline, DNS.
+1. Viết docs/design/SRS.md: actors, use cases, MVP/extension, FR/NFR có ID và acceptance criteria. Truy vết với PDF chính thức trước, 9 ảnh chỉ làm prototype tham khảo.
+2. Viết docs/design/ARCHITECTURE.md, docs/design/ERD.md, docs/design/POLICY_RULES.md và ADR về service/helper, quota theo thiết bị, auth, offline, DNS.
 3. Chốt truth table cho lịch/quota/app block/manual lock/grant và web allowlist/blocklist/category, interval [start,end), day boundary.
 4. Tạo spike tối thiểu trong agent/spikes để chạy thủ công trên Windows VM: đọc SID/session, foreground/idle ở helper; trao đổi named pipe ACL; khóa phiên và xác nhận WTS state; kiểm tra/sao lưu/khôi phục DNS một adapter. Mặc định dry-run, không cài hoặc đổi mạng tự động. Trong `agent/spikes`, kiểm tra thêm khả năng khóa phiên trực tiếp từ Service (Session 0) bằng `win32ts.WTSDisconnectSession` và khả năng kiểm tra trạng thái phiên (`WTSActive`, `WTSDisconnected`) qua `WTSEnumerateSessions` để làm phương án dự phòng khi Tray UI bị tắt..
 5. Viết checklist chứng minh Session 0 không bị nhầm với user session. Nếu không có Windows, chỉ tạo script và ghi “chưa test Windows”.
@@ -337,7 +337,7 @@ Mỗi milestone cập nhật docs/PROGRESS.md: phần đã làm, phần chưa l�
 ### Prompt 2 — Repo, backend, auth và pairing
 
 ```text
-Áp dụng Prompt 0 và docs/PROJECT_BRIEF.md. Dựng nền tảng server/contracts/dashboard shell/agent core, lint và test commands, CI phù hợp. Dùng FastAPI, SQLAlchemy, Alembic, SQLite WAL cho lab; chọn và pin dependency tương thích.
+Áp dụng Prompt 0 và docs/management/PROJECT_BRIEF.md. Dựng nền tảng server/contracts/dashboard shell/agent core, lint và test commands, CI phù hợp. Dùng FastAPI, SQLAlchemy, Alembic, SQLite WAL cho lab; chọn và pin dependency tương thích.
 Triển khai parent login/logout/me bằng session cookie HttpOnly/Secure/SameSite=Lax 12 giờ với CSRF; Argon2id/scrypt, mật khẩu ≥10, khóa 15 phút sau 5 lần sai, rate-limit IP. Seed demo chỉ qua lệnh riêng. Xây role parent/child-view/admin, CRUD children, enrollment code 8 ký tự dùng một lần/10 phút, access token agent 15 phút + refresh/revoke. Ownership scope bắt buộc.
 Tạo policy snapshot versioned + HMAC/chữ ký và GET/PUT với optimistic concurrency; agent từ chối policy bị sửa. GET agent policy không cho token thiết bị khác đọc chéo. Sinh OpenAPI và fixture schema trong contracts.
 Nghiệm thu: migration từ DB trống; duplicate enrollment không thành công; code hết hạn không dùng được; device revoke mất quyền; hai gia đình không truy cập chéo; cookie/CSRF và input validation có test. Chạy test server và cập nhật README/PROGRESS. Chưa làm Windows enforcement.

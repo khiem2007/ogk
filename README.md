@@ -27,7 +27,7 @@ Hệ thống gồm Backend, Dashboard, Windows Agent, Tray và bộ lọc DNS. A
 | [Windows Agent](agent/README.md) | Bộ đếm và quy tắc, Service/helper, đồng bộ, cấu hình và khôi phục DNS, đóng gói Windows | Thành viên 2 |
 | [Dashboard](dashboard/README.md) và [Tray](agent/tray/README.md) | Giao diện phụ huynh/trẻ, trạng thái đồng bộ, kiểm thử luồng sử dụng, hướng dẫn và video demo | Thành viên 3 |
 
-Cả nhóm cùng thống nhất API/IPC, kiểm thử tích hợp và hoàn thiện báo cáo. Chi tiết đầu việc, người review và lịch dự kiến nằm trong [bảng phân công](docs/PHAN_CONG.md).
+Cả nhóm cùng thống nhất API/IPC, kiểm thử tích hợp và hoàn thiện báo cáo. Chi tiết đầu việc, người review và lịch dự kiến nằm trong [bảng phân công](docs/management/PHAN_CONG.md).
 
 ## Tiến độ và phần còn mở
 
@@ -39,19 +39,19 @@ Theo các bản ghi đến **29/12/2026**, hệ thống đã hoàn thiện toàn
 | Windows Agent | Cài/enroll, Service/IPC, khóa ngoài lịch không grace, chặn app theo hash, DNS/SafeSearch/on_allow, fail-stop khi mất Tray và gỡ/cài lại đã có mã nguồn & unit tests; đã quan sát các luồng chính trong VM | Đo thực nghiệm trên Windows VM: khóa ngoài lịch ≤ 5s, usage 1 giờ (±30s/h), WS-only latency, fail-stop native, sleep/resume S3 và M5 |
 | Dashboard và Tray | Unit tests (gồm CSV export, audit IP/diff, Top 10 allowed/blocked), typecheck, build, E2E Demo và E2E với FastAPI đã pass | Nghiệm thu giao diện cùng Agent trên bản cuối; hoàn thiện báo cáo Word/PDF và quay `demo/video.mp4` |
 
-Xem [tiến độ chi tiết](docs/PROGRESS.md), [bằng chứng kiểm thử của cả nhóm](docs/evidence/README.md) và [checklist Windows](agent/windows/CHECKLIST.md). Mỗi kết quả gắn với ngày chạy và phiên bản được thử.
+Xem [tiến độ chi tiết](docs/management/PROGRESS.md), [bằng chứng kiểm thử của cả nhóm](docs/evidence/README.md) và [checklist Windows](agent/windows/CHECKLIST.md). Mỗi kết quả gắn với ngày chạy và phiên bản được thử.
 
 ## Tài liệu bắt đầu
 
 - [Hướng dẫn triển khai và kiểm thử toàn hệ thống](agent/windows/DEPLOYMENT.md) — phần mềm cần cài, Demo, backend HTTPS/tài khoản lab, Dashboard API thật, Agent/Tray/DNS, 32 ca nghiệm thu và điều kiện đánh giá ổn định.
 - [Đề bài](docs/DoAn_UD_QL_SD_PC_TreEm.pdf) và [ma trận truy vết yêu cầu](docs/REQUIREMENTS_TRACEABILITY.md).
-- [Bảng phân công chi tiết, kiến thức cần học và lịch 5 tuần](docs/PHAN_CONG.md).
-- [Kế hoạch và bộ prompt hiện hành](docs/PROJECT_BRIEF.md).
+- [Bảng phân công chi tiết, kiến thức cần học và lịch 5 tuần](docs/management/PHAN_CONG.md).
+- [Kế hoạch và bộ prompt hiện hành](docs/management/PROJECT_BRIEF.md).
 - [Mục lục 9 ảnh tham chiếu](docs/reference/README.md).
-- [SRS](docs/SRS.md), [ERD](docs/ERD.md), [API v1](docs/API.md), [kiến trúc](docs/ARCHITECTURE.md), [các điểm cần chốt](docs/DECISIONS.md), [hợp đồng tích hợp](contracts/README.md).
+- [SRS](docs/design/SRS.md), [ERD](docs/design/ERD.md), [API v1](docs/design/API.md), [kiến trúc](docs/design/ARCHITECTURE.md), [các điểm cần chốt](docs/design/DECISIONS.md), [hợp đồng tích hợp](contracts/README.md).
 - [Báo cáo tổng hợp đồ án (`docs/BaoCao.docx`)](docs/BaoCao.docx), [khung báo cáo kỹ thuật mạng M1–M6](docs/BaoCaoKyThuatMang.md) và [kịch bản quay video demo](demo/README.md).
 - [Quyền riêng tư](docs/PRIVACY.md), [threat model](docs/THREATMODEL.md), [khai báo AI](docs/AI_USAGE.md).
-- [Quy trình làm việc nhóm](CONTRIBUTING.md), [tiến độ thực tế](docs/PROGRESS.md), [checklist Windows](agent/windows/CHECKLIST.md).
+- [Quy trình làm việc nhóm](CONTRIBUTING.md), [tiến độ thực tế](docs/management/PROGRESS.md), [checklist Windows](agent/windows/CHECKLIST.md).
 
 ## Cấu trúc
 
@@ -69,7 +69,7 @@ ogk/
   contracts/              # schemas và fixtures dùng chung
   scripts/                # check_structure.py, export_calendar.py
   deploy/                 # cấu hình Compose/Nginx và env example
-  docs/                   # brief, phân công, kiến trúc, ADR, ảnh, evidence
+  docs/                   # tài liệu nộp chính + design/, guides/, management/, adr/, evidence/, reference/ (xem docs/README.md)
   requirements-dev.txt
   pytest.ini
   .github/                # mẫu issue/PR và kiểm tra cấu trúc

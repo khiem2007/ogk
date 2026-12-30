@@ -1,8 +1,8 @@
 # Kiến trúc OpenGuard Kids (OGK)
 
-OGK gồm Backend quản lý dữ liệu và chính sách, Dashboard dành cho phụ huynh/trẻ, cùng Agent/Tray/DNS trên Windows. Các thành phần đã có mã tích hợp và bằng chứng kiểm thử từng luồng; nghiệm thu toàn hệ thống còn các ca mở trong [PROGRESS.md](PROGRESS.md).
+OGK gồm Backend quản lý dữ liệu và chính sách, Dashboard dành cho phụ huynh/trẻ, cùng Agent/Tray/DNS trên Windows. Các thành phần đã có mã tích hợp và bằng chứng kiểm thử từng luồng; nghiệm thu toàn hệ thống còn các ca mở trong [PROGRESS.md](../management/PROGRESS.md).
 
-Đặc tả: [SRS.md](SRS.md); dữ liệu: [ERD.md](ERD.md); API: [API.md](API.md); quy tắc: [POLICY_RULES.md](POLICY_RULES.md); quyết định kiến trúc: [adr/README.md](adr/README.md).
+Đặc tả: [SRS.md](SRS.md); dữ liệu: [ERD.md](ERD.md); API: [API.md](API.md); quy tắc: [POLICY_RULES.md](POLICY_RULES.md); quyết định kiến trúc: [adr/README.md](../adr/README.md).
 
 ```mermaid
 flowchart LR
@@ -69,4 +69,4 @@ Khi helper mất, Service báo degraded và khoảng telemetry thiếu; không t
 | TV2 | Core, Windows Service/helper, sync, DNS adapter, đóng gói | Nhận policy/lệnh từ Backend; cung cấp IPC/trạng thái cho Tray; quản lý vòng đời DNS |
 | TV3 | Dashboard, Tray, E2E, hướng dẫn và demo | Biểu diễn trạng thái Backend/Agent; kiểm tra các luồng phụ huynh và trẻ |
 
-Contracts là ranh giới dùng chung; Agent không import mã server. Mỗi thành viên kiểm thử module của mình và phối hợp kiểm thử khi dữ liệu đi qua nhiều thành phần. Xem [phân công](PHAN_CONG.md), [bằng chứng kiểm thử](evidence/README.md) và [hướng dẫn triển khai toàn hệ thống](../agent/windows/DEPLOYMENT.md).
+Contracts là ranh giới dùng chung; Agent không import mã server. Mỗi thành viên kiểm thử module của mình và phối hợp kiểm thử khi dữ liệu đi qua nhiều thành phần. Xem [phân công](../management/PHAN_CONG.md), [bằng chứng kiểm thử](../evidence/README.md) và [hướng dẫn triển khai toàn hệ thống](../../agent/windows/DEPLOYMENT.md).

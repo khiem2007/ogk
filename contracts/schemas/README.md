@@ -13,4 +13,4 @@ Dialect: JSON Schema Draft 2020-12. `schema_version` là integer `1`; `$id` dùn
 | `grant.schema.json` | Server → agent | Scope/time bounds và source request/command cố định. |
 | `ipc_message.schema.json` | Helper ↔ service | Typed local message, session/SID metadata, payload bounded. |
 
-Examples are in [fixtures](../fixtures/README.md). Runtime policy validation uses Draft 2020-12; Ed25519 verification is separate and must succeed before the agent applies a snapshot. Services still validate ownership, SID/session, freshness, expiry, quota and state transitions. Contract review by TV2/TV3 remains **pending**. Xem [API v1](../../docs/API.md), [SRS](../../docs/SRS.md) và [ERD](../../docs/ERD.md).
+Examples are in [fixtures](../fixtures/README.md). Runtime policy validation uses Draft 2020-12; Ed25519 verification is separate and must succeed before the agent applies a snapshot. Services still validate ownership, SID/session, freshness, expiry, quota and state transitions. Contract review by TV2/TV3 remains **pending**. Xem [API v1](../../docs/design/API.md), [SRS](../../docs/design/SRS.md) và [ERD](../../docs/design/ERD.md).

@@ -2,7 +2,7 @@
 
 **Cập nhật 15/12/2026.** Tài liệu này bao phủ Backend/SQLite/API/DNS resolver (TV1), Windows Agent/sync/DNS adapter (TV2), Dashboard/Tray (TV3). Giữ đường dẫn cũ để các liên kết hiện có tiếp tục hoạt động. Dùng PowerShell; các lệnh bắt đầu ở thư mục gốc repository, trừ khi ghi khác.
 
-Đây là **hướng dẫn chạy và tiêu chí kiểm tra**, không phải xác nhận hệ thống đã ổn định. Evidence gần nhất 08/12 ghi 278 regression tests đạt nhưng campaign dài thất bại khi mất NIC (`Missing service telemetry`), helper thay PID và VM có UTC/QPC lệch đáng kể. Usage một giờ/M5, native grace/fallback, S3 và reboot không giám sát chưa chốt. Xem [checklist Windows](CHECKLIST.md), [tiến độ](../../docs/PROGRESS.md), [chẩn đoán clock/profile](../../docs/evidence/TV2-clock-and-profile-findings-2026-12-08.md).
+Đây là **hướng dẫn chạy và tiêu chí kiểm tra**, không phải xác nhận hệ thống đã ổn định. Evidence gần nhất 08/12 ghi 278 regression tests đạt nhưng campaign dài thất bại khi mất NIC (`Missing service telemetry`), helper thay PID và VM có UTC/QPC lệch đáng kể. Usage một giờ/M5, native grace/fallback, S3 và reboot không giám sát chưa chốt. Xem [checklist Windows](CHECKLIST.md), [tiến độ](../../docs/management/PROGRESS.md), [chẩn đoán clock/profile](../../docs/evidence/TV2-clock-and-profile-findings-2026-12-08.md).
 
 Đọc theo thứ tự: phần mềm (2) → Demo (3) → backend/tài khoản/HTTPS (4) → Agent/policy/DNS (5) → vận hành/khôi phục (6) → test tự động (7) → 32 ca nghiệm thu (8) → ổn định (9). Mục 10 trình bày triển khai server bằng Docker; phần cuối giữ hướng dẫn chi tiết cho Agent và bộ script kiểm thử Windows.
 
@@ -211,7 +211,7 @@ Get-FileHash -LiteralPath '.\runtime\lab-dist\OGKDemo\OGKDemo.exe' -Algorithm SH
 
 ### 5.6. Bật và thử DNS sau khi luồng cơ bản đạt — Parent Admin
 
-Trước khi cài mới, chạy `./scripts/detect_dns.ps1`. Nếu DNS hiện tại chỉ trỏ về loopback, dùng `-EnableDns -DnsUpstream $ipDnsLab` với trình cài nhanh và IP của máy phân giải DNS trong lab. Xem [quy trình kiểm tra DNS](../../docs/RaSoat_2026-12-28.md) để thử riêng trên cổng 53.
+Trước khi cài mới, chạy `./scripts/detect_dns.ps1`. Nếu DNS hiện tại chỉ trỏ về loopback, dùng `-EnableDns -DnsUpstream $ipDnsLab` với trình cài nhanh và IP của máy phân giải DNS trong lab. Xem [quy trình kiểm tra DNS](../../docs/BaoCaoKyThuatMang.md) để thử riêng trên cổng 53.
 
 Khi kiểm thử DNS trên máy lab, tạm tắt WARP/VPN và Secure DNS (DoH) trong Edge/Chrome, ghi lại cấu hình để bật lại sau. Proxy DNS cục bộ không chặn được đường đi qua VPN/DoH. Có thể xóa host cache ở `edge://net-internals/#dns` hoặc `chrome://net-internals/#dns`; làm lại khi kiểm tra Child → Parent → Child, SafeSearch và allowlist.
 
@@ -362,7 +362,7 @@ Mỗi ca ghi **PASS/FAIL/BLOCKED/NOT RUN**, expected/actual, ngày giờ, commit
 | DEP-31 / TV2+TV3 | Xem log/telemetry/IPC; đóng/thiếu Tray trong lab | Không title/URL/screenshot/keylog/secret; thiếu Tray dừng measurement/enforcement, báo degraded |
 | DEP-32 / TV1+TV2 | DNS độc lập/DoH/DoT/IP trực tiếp; VPN nếu có lab | Báo đúng đường vòng/giới hạn quan sát; không hứa chặn tuyệt đối admin/VPN/DoH |
 
-Đối chiếu [PROJECT_BRIEF T01–T23](../../docs/PROJECT_BRIEF.md), [traceability](../../docs/REQUIREMENTS_TRACEABILITY.md), [UI test plan](../../docs/UI_UX_TEST_PLAN.md), [M1–M6](../../docs/BaoCaoKyThuatMang.md). Mỗi người viết module tự kiểm thử module: TV1 API/DB/resolver, TV2 Windows/counter/sync/adapter, TV3 Dashboard/Tray, rồi review chéo. Không tự bỏ ca bắt buộc khi thiếu môi trường.
+Đối chiếu [PROJECT_BRIEF T01–T23](../../docs/management/PROJECT_BRIEF.md), [traceability](../../docs/REQUIREMENTS_TRACEABILITY.md), [UI test plan](../../docs/guides/UI_UX_TEST_PLAN.md), [M1–M6](../../docs/BaoCaoKyThuatMang.md). Mỗi người viết module tự kiểm thử module: TV1 API/DB/resolver, TV2 Windows/counter/sync/adapter, TV3 Dashboard/Tray, rồi review chéo. Không tự bỏ ca bắt buộc khi thiếu môi trường.
 
 ## 9. Kết luận ổn định và bằng chứng
 

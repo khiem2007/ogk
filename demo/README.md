@@ -2,7 +2,7 @@
 
 Video giới thiệu luồng đầy đủ từ Dashboard qua Backend tới Agent/Tray trên máy trẻ. TV3 phụ trách kịch bản và dựng video; TV1 chuẩn bị API/dữ liệu/DNS, TV2 chuẩn bị Windows Agent và môi trường lab; cả nhóm đối chiếu kết quả trước khi quay.
 
-**Trạng thái:** Đã có kịch bản và bản đóng gói Windows từng chạy trong VM hai tài khoản. `demo/video.mp4` chưa được ghi hình; còn cần chốt bản tích hợp, kết quả nghiệm thu và dữ liệu demo của cả hệ thống. Các lỗi ổn định ngày 08/12 và việc còn mở xem trong [tiến độ](../docs/PROGRESS.md).
+**Trạng thái:** Đã có kịch bản và bản đóng gói Windows từng chạy trong VM hai tài khoản. `demo/video.mp4` chưa được ghi hình; còn cần chốt bản tích hợp, kết quả nghiệm thu và dữ liệu demo của cả hệ thống. Các lỗi ổn định ngày 08/12 và việc còn mở xem trong [tiến độ](../docs/management/PROGRESS.md).
 
 ## Điều kiện trước khi bấm quay
 

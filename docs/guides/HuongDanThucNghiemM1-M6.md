@@ -1,6 +1,6 @@
 ﻿# OpenGuard Kids | Hướng dẫn thực nghiệm M1–M6
 
-Dùng tài liệu này để hoàn thiện [Báo cáo kỹ thuật hệ thống và mạng](BaoCaoKyThuatMang.md) theo [đề bài](DoAn_UD_QL_SD_PC_TreEm.pdf), mục 6 và mục 8, trang 10–11. Phép đo một giờ bổ sung cho F1 ở trang 6. Các ô trống dành cho kết quả thực tế.
+Dùng tài liệu này để hoàn thiện [Báo cáo kỹ thuật hệ thống và mạng](../BaoCaoKyThuatMang.md) theo [đề bài](../DoAn_UD_QL_SD_PC_TreEm.pdf), mục 6 và mục 8, trang 10–11. Phép đo một giờ bổ sung cho F1 ở trang 6. Các ô trống dành cho kết quả thực tế.
 
 ## Lộ trình
 
@@ -41,7 +41,7 @@ Dùng CPython 3.13 x64 và Node.js 20 trở lên. Giữ CSV thô, danh sách UUI
 
 ### 3. Khởi động hệ thống thật
 
-Nếu đã cài và ghép máy, chuyển đến bước 4. Xem [hướng dẫn triển khai Windows](../agent/windows/DEPLOYMENT.md) khi cần cấu hình chi tiết.
+Nếu đã cài và ghép máy, chuyển đến bước 4. Xem [hướng dẫn triển khai Windows](../../agent/windows/DEPLOYMENT.md) khi cần cấu hình chi tiết.
 
 **Cửa sổ A — Backend.** Chạy từ thư mục gốc rồi giữ cửa sổ mở.
 
@@ -106,7 +106,7 @@ Get-Content "$env:ProgramData\OpenGuardKidsB05\status.json" -Raw |
 - M1 cần `dns_active = True`. Nếu trạng thái là `degraded` hoặc dữ liệu đã cũ, ghi nhận sự cố rồi kiểm tra lại trước khi đo.
 - Ghi ngày, phiên bản Windows, CPU/RAM, mã SHA-256 của Agent, cấu hình mạng và phiên bản chính sách đầu lượt. Không gộp kết quả của các bản build khác nhau.
 
-**Công cụ đo** — [ogk_lab_observer.py](../scripts/ogk_lab_observer.py) dùng thư viện chuẩn Python. Chế độ `watch` đọc trạng thái khoảng 250 ms/lần và in theo thứ tự thời gian đã trôi, kết nối, phiên bản, DNS, giây sử dụng, PID dịch vụ, PID hỗ trợ. CSV có thêm cột UTC. Nhấn Ctrl+C để dừng. `watch` và `snapshot` chỉ tạo tệp mới. Đổi tên thành `-02`, `-03` cho lượt chạy tiếp theo. Dòng `unavailable` biểu thị không đọc được trạng thái mới, không đồng nghĩa với mất mạng.
+**Công cụ đo** — [ogk_lab_observer.py](../../scripts/ogk_lab_observer.py) dùng thư viện chuẩn Python. Chế độ `watch` đọc trạng thái khoảng 250 ms/lần và in theo thứ tự thời gian đã trôi, kết nối, phiên bản, DNS, giây sử dụng, PID dịch vụ, PID hỗ trợ. CSV có thêm cột UTC. Nhấn Ctrl+C để dừng. `watch` và `snapshot` chỉ tạo tệp mới. Đổi tên thành `-02`, `-03` cho lượt chạy tiếp theo. Dòng `unavailable` biểu thị không đọc được trạng thái mới, không đồng nghĩa với mất mạng.
 
 ## M1. Bắt gói DNS bằng Wireshark
 
@@ -146,7 +146,7 @@ Báo cáo đã có bốn phương án gồm hosts, DNS proxy, HTTP(S) proxy và 
 
 ## M3. Bổ sung thử nghiệm đường vòng
 
-Đối chiếu [kết quả ngày 07/12](evidence/TV2-bypass-2026-12-07.json). Đã có dữ liệu về DNS trực tiếp, DoH, DoT, IP trực tiếp, tài khoản khác, dừng dịch vụ hoặc tiến trình, sửa cấu hình và chiếm cổng DNS. Đếm theo kỹ thuật độc lập. Dừng dịch vụ và dừng tiến trình hỗ trợ cùng thuộc nhóm kết thúc tiến trình.
+Đối chiếu [kết quả ngày 07/12](../evidence/TV2-bypass-2026-12-07.json). Đã có dữ liệu về DNS trực tiếp, DoH, DoT, IP trực tiếp, tài khoản khác, dừng dịch vụ hoặc tiến trình, sửa cấu hình và chiếm cổng DNS. Đếm theo kỹ thuật độc lập. Dừng dịch vụ và dừng tiến trình hỗ trợ cùng thuộc nhóm kết thúc tiến trình.
 
 ### Quyền đổi DNS thủ công
 
@@ -175,7 +175,7 @@ Lưu bảng sau tại `docs/evidence/M3/bypass-results.md`. Mỗi hàng phải c
 
 ## M4. Đo độ trễ từ Dashboard đến Agent
 
-Đã có [30 mẫu tài nguyên và DNS](evidence/TV2-performance-2026-12-07.json) và [30 mẫu từ API](evidence/TV2-latency-2026-12-07.json). Bổ sung phép đo từ nút Lưu để tính cả thời gian giao diện gửi yêu cầu.
+Đã có [30 mẫu tài nguyên và DNS](../evidence/TV2-performance-2026-12-07.json) và [30 mẫu từ API](../evidence/TV2-latency-2026-12-07.json). Bổ sung phép đo từ nút Lưu để tính cả thời gian giao diện gửi yêu cầu.
 
 1. Chọn một thiết bị, chờ phiên bản máy chủ và Agent khớp nhau. Ghi lại hạn mức gốc. Bắt đầu quan sát trên máy Agent.
 
@@ -209,7 +209,7 @@ py -3.13 .\scripts\ogk_lab_observer.py stats .\docs\evidence\M4\policy-latency.c
 
 ## M5. Đo khả năng chịu lỗi
 
-[Bản ghi Windows ngày 07/12](evidence/TV2-handoff-2026-12-07.md) đã ghi nhận dịch vụ phục hồi sau 52,363 giây trong một lượt. Giữ nguyên bối cảnh bản build. Thực hiện hai ca còn lại riêng biệt. Có thể thử ngắn 1–3 phút trước khi thử dài hơn. Mục 6 không quy định phải ngắt đúng 10 phút.
+[Bản ghi Windows ngày 07/12](../evidence/TV2-handoff-2026-12-07.md) đã ghi nhận dịch vụ phục hồi sau 52,363 giây trong một lượt. Giữ nguyên bối cảnh bản build. Thực hiện hai ca còn lại riêng biệt. Có thể thử ngắn 1–3 phút trước khi thử dài hơn. Mục 6 không quy định phải ngắt đúng 10 phút.
 
 ### A. Máy chủ ngừng hoạt động
 
@@ -315,9 +315,9 @@ py -3.13 .\scripts\ogk_lab_observer.py watch .\runtime\measurements\M6-usage.csv
 ## Kết thúc và cập nhật báo cáo
 
 1. Dừng các công cụ quan sát bằng Ctrl+C. Khôi phục hạn mức, luật lọc, kết nối mạng và thiết lập trình duyệt ban đầu.
-2. Nếu gỡ Agent trên máy lab, chạy `.\scripts\quick_cleanup.ps1` trong PowerShell quản trị tại thư mục gốc. Script khôi phục DNS trước khi gỡ và giữ dữ liệu. Kiểm tra DNS sau khi gỡ. Nếu khôi phục lỗi, giữ bản sao cấu hình và xem [quy trình khôi phục](../agent/windows/DEPLOYMENT.md). Không để proxy ngừng khi bộ điều hợp vẫn trỏ vào DNS cục bộ.
+2. Nếu gỡ Agent trên máy lab, chạy `.\scripts\quick_cleanup.ps1` trong PowerShell quản trị tại thư mục gốc. Script khôi phục DNS trước khi gỡ và giữ dữ liệu. Kiểm tra DNS sau khi gỡ. Nếu khôi phục lỗi, giữ bản sao cấu hình và xem [quy trình khôi phục](../../agent/windows/DEPLOYMENT.md). Không để proxy ngừng khi bộ điều hợp vẫn trỏ vào DNS cục bộ.
 3. Dừng Vite và Backend bằng Ctrl+C trong từng cửa sổ. Dữ liệu, tài khoản và khóa của lab vẫn được giữ trong ProgramData.
-4. Điền số đo, phiên bản và điều kiện thử vào [bản Markdown](BaoCaoKyThuatMang.md). Dùng liên kết tương đối, ví dụ `evidence/M1/02-dns-query-response.png` sau khi ảnh đã tồn tại. Phân biệt kết quả đạt, không đạt, chưa thử và kết quả chỉ quan sát một phần.
+4. Điền số đo, phiên bản và điều kiện thử vào [bản Markdown](../BaoCaoKyThuatMang.md). Dùng liên kết tương đối, ví dụ `evidence/M1/02-dns-query-response.png` sau khi ảnh đã tồn tại. Phân biệt kết quả đạt, không đạt, chưa thử và kết quả chỉ quan sát một phần.
 5. Xuất lại `docs/BaoCaoKyThuatMang.pdf` sau khi cập nhật. Kiểm tra chữ tiếng Việt, ảnh gói tin, chú thích và bảng số liệu trong PDF trước khi nộp.
 
 ### Checklist bàn giao

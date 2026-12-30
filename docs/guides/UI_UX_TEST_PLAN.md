@@ -2,8 +2,8 @@
 
 TV3 chủ trì thiết kế giao diện và kiểm thử luồng sử dụng. TV1 cung cấp API, dữ liệu và các tình huống lỗi; TV2 cung cấp trạng thái Agent, IPC và kết quả thực thi trên Windows. Kế hoạch này mô tả trải nghiệm chung của hệ thống, bắt đầu từ công việc C01.
 
-**Nguồn chuẩn ưu tiên:** [DoAn_UD_QL_SD_PC_TreEm.pdf](DoAn_UD_QL_SD_PC_TreEm.pdf) (12 trang, 05/11/2026)  
-**Tài liệu đối chiếu:** [PROJECT_BRIEF.md](PROJECT_BRIEF.md), [REQUIREMENTS_TRACEABILITY.md](REQUIREMENTS_TRACEABILITY.md), [SRS.md](SRS.md), [API.md](API.md), [POLICY_RULES.md](POLICY_RULES.md), [9 ảnh prototype](reference/README.md).
+**Nguồn chuẩn ưu tiên:** [DoAn_UD_QL_SD_PC_TreEm.pdf](../DoAn_UD_QL_SD_PC_TreEm.pdf) (12 trang, 05/11/2026)
+**Tài liệu đối chiếu:** [PROJECT_BRIEF.md](../management/PROJECT_BRIEF.md), [REQUIREMENTS_TRACEABILITY.md](../REQUIREMENTS_TRACEABILITY.md), [SRS.md](../design/SRS.md), [API.md](../design/API.md), [POLICY_RULES.md](../design/POLICY_RULES.md), [9 ảnh prototype](../reference/README.md).
 
 ---
 
@@ -83,7 +83,7 @@ OpenGuard Kids (OGK — *Người Bạn Đồng Hành*) được thiết kế th
 | Lọc web | Resolver, catalog và protected allowlist | DNS adapter, health check, restore | Cấu hình luật và hiển thị giới hạn SafeSearch |
 | Báo cáo và xóa dữ liệu | Tổng hợp, phân quyền, retention/delete-all | Usage/event, gửi lại không trùng, xóa cache | Parent/child-view, audit và tiến trình xóa |
 
-Các ca dưới tập trung vào giao diện. Nghiệm thu luồng đầy đủ cần kết quả của cả ba cột và các ca trong [hướng dẫn triển khai](../agent/windows/DEPLOYMENT.md).
+Các ca dưới tập trung vào giao diện. Nghiệm thu luồng đầy đủ cần kết quả của cả ba cột và các ca trong [hướng dẫn triển khai](../../agent/windows/DEPLOYMENT.md).
 
 1. **Unit test Frontend (`dashboard/`):** Kiểm tra validator lịch `7×48` (empty, overlap, qua nửa đêm), tính toàn vẹn bảng phân loại ≥ 200 domain và đủ 6 nhóm, `protected allowlist` bất biến, xử lý error envelope chuẩn API v1.
 2. **Unit test Tray & IPC (`agent/tests/test_tray_*.py`):**
@@ -101,4 +101,4 @@ Các ca dưới tập trung vào giao diện. Nghiệm thu luồng đầy đủ 
    - Luồng 6: Lọc web — tìm kiếm trong ≥ 200 mục / 6 nhóm, thử ghi đè `protected allowlist` bị khóa, kiểm tra cảnh báo SafeSearch chưa xác minh.
    - Luồng 7: Báo cáo + Audit + chuyển sang `child-view` (kiểm tra ẩn nút sửa) + nút xóa toàn bộ dữ liệu + banner lỗi mạng + kiểm tra giao diện mobile (`390×844`) và điều hướng bàn phím (`Tab`).
 
-Kết quả ngày 03/12 đã gồm E2E Demo và một luồng E2E với FastAPI thật; xem [bằng chứng C09](evidence/C09-e2e-results.md). Demo vẫn cần nhãn công khai trên giao diện. Kiểm thử web/API không xác nhận tác động khóa phiên, DNS hay độ chính xác usage trên Windows; các phần đó cần đối chiếu [bằng chứng Agent](evidence/README.md) trên bản tích hợp tương ứng.
+Kết quả ngày 03/12 đã gồm E2E Demo và một luồng E2E với FastAPI thật; xem [bằng chứng C09](../evidence/C09-e2e-results.md). Demo vẫn cần nhãn công khai trên giao diện. Kiểm thử web/API không xác nhận tác động khóa phiên, DNS hay độ chính xác usage trên Windows; các phần đó cần đối chiếu [bằng chứng Agent](../evidence/README.md) trên bản tích hợp tương ứng.

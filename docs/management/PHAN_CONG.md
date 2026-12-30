@@ -4,7 +4,7 @@
 
 Phân công đề xuất cho **3 sinh viên, 5 tuần, trung bình 27,2 giờ/người/tuần**. Chưa có tên và năng lực thực tế;
 thay TV1–TV3 bằng tên/MSSV/GitHub handle khi nhóm thống nhất. Lịch đã chốt: **26/10/2026–29/11/2026**, ngày địa phương UTC+7. Ngày kết thúc từng task là hạn hoàn thành trong ngày đó.
-Đã đối chiếu [PDF đề bài chính thức ngày 05/11/2026](DoAn_UD_QL_SD_PC_TreEm.pdf), ma trận truy vết và 9 ảnh prototype. PDF quy định thời lượng 6 tuần; deadline nội bộ 5 tuần 26/10–29/11 vẫn giữ theo lựa chọn trước của người dùng để hoàn thành sớm.
+Đã đối chiếu [PDF đề bài chính thức ngày 05/11/2026](../DoAn_UD_QL_SD_PC_TreEm.pdf), ma trận truy vết và 9 ảnh prototype. PDF quy định thời lượng 6 tuần; deadline nội bộ 5 tuần 26/10–29/11 vẫn giữ theo lựa chọn trước của người dùng để hoàn thành sớm.
 Mỗi dòng là một task có thể chuyển thành GitHub issue. Đây là lịch và ước lượng ban đầu; tiến độ Backend, Windows Agent và Dashboard/Tray hiện được tổng hợp trong [PROGRESS.md](PROGRESS.md), gồm cả các đợt tích hợp sau mốc 29/11.
 Ước lượng bao gồm học, code, test và tài liệu; không phải cam kết. Quỹ cũ vẫn là 136 giờ/người (408 giờ nhóm), nhưng PDF đã đưa WebSocket, SafeSearch, security và M1–M6 thành bắt buộc nên nhóm phải re-estimate; không được ngầm coi các yêu cầu mới là đã nằm trọn trong số giờ cũ.
 
@@ -21,7 +21,7 @@ Không giao toàn bộ test cho TV3: ai viết module phải viết unit/integra
 
 | Mã | Tuần | Bắt đầu | Deadline | Giờ | Phụ thuộc | Công việc và đầu ra | Kiến thức cần học | Bài thực hành / tiêu chí nghiệm thu |
 |---|---|---|---|---:|---|---|---|---|
-| A01 | 1 | 26/10/2026 | 28/10/2026 | 12 | — | Chốt SRS, ERD, API và traceability PDF; docs/SRS.md, ERD.md; contracts/schemas | Use case, privacy schema, REST, JSON Schema, ownership | Map F1–F5/NT1–NT6; fixture được TV2/TV3 review; mỗi yêu cầu có acceptance ID |
+| A01 | 1 | 26/10/2026 | 28/10/2026 | 12 | — | Chốt SRS, ERD, API và traceability PDF; docs/design/SRS.md, ERD.md; contracts/schemas | Use case, privacy schema, REST, JSON Schema, ownership | Map F1–F5/NT1–NT6; fixture được TV2/TV3 review; mỗi yêu cầu có acceptance ID |
 | A02 | 1 | 29/10/2026 | 30/10/2026 | 7 | A01 | Khởi tạo FastAPI/SQLAlchemy/Alembic, migration; server/app/db | Python typing, dependency injection, transaction, WAL/busy_timeout | Tạo DB trống bằng migration; kiểm tra khóa ngoại và concurrent read/write |
 | A03 | 1–2 | 31/10/2026 | 02/11/2026 | 10 | A02 | Login/logout/me, role parent/child-view/admin, CSRF, ownership | Argon2id/scrypt, cookie 12h, lockout/rate limit, IDOR | Mật khẩu ≥10; 5 lỗi khóa 15 phút; hai gia đình không đọc chéo; logout server-side; thiếu CSRF bị từ chối |
 | A04 | 2 | 03/11/2026 | 04/11/2026 | 7 | A03 | Enrollment 8 ký tự/10 phút, access token 15 phút + refresh/revoke | Random token, hash secret, expiry, rate limiting, transaction | Mã hết hạn/dùng lại bị từ chối; refresh/revoke đúng device; không lộ token log |

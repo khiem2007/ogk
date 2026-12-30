@@ -1,11 +1,11 @@
-"""Export all-day iCalendar schedules from docs/PHAN_CONG.md (Python stdlib)."""
+"""Export all-day iCalendar schedules from docs/management/PHAN_CONG.md (Python stdlib)."""
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'docs/calendar'
-PLAN_URL = 'https://github.com/khiem2007/ogk/blob/main/docs/PHAN_CONG.md'
+PLAN_URL = 'https://github.com/khiem2007/ogk/blob/main/docs/management/PHAN_CONG.md'
 START, END = date(2026, 10, 26), date(2026, 11, 29)
 
 
@@ -29,7 +29,7 @@ def fold(line):
 
 def tasks():
     found = []
-    for line in (ROOT / 'docs/PHAN_CONG.md').read_text(encoding='utf-8').splitlines():
+    for line in (ROOT / 'docs/management/PHAN_CONG.md').read_text(encoding='utf-8').splitlines():
         if not re.match(r'\| [ABC]\d\d \|', line):
             continue
         code, week, begin, due, hours, dependency, work, knowledge, acceptance = [v.strip() for v in line.strip('|').split('|')]

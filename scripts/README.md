@@ -5,7 +5,7 @@ Thư mục này chứa các công cụ dòng lệnh dùng để kiểm tra cấu
 > **Lưu ý về tổ chức với `agent/tests/` và `server/tests/`:**
 > Các bài kiểm thử tự động an toàn (không cần quyền Quản trị, cô lập bằng mock/`tmp_path`, chạy bởi `pytest`) nằm trong `agent/tests/` và `server/tests/`. Các script đo đạc thực tế (bind cổng 53, đổi DNS, cài/gỡ Windows Service, thao tác trên VM VirtualBox) được tách riêng vào `scripts/` để tránh vô tình tác động lên máy cá nhân hoặc CI khi chạy `pytest`.
 
-Xem quy trình chạy toàn hệ thống tại [Hướng dẫn triển khai và kiểm thử](../agent/windows/DEPLOYMENT.md) và [Hướng dẫn thực nghiệm M1–M6](../docs/HuongDanThucNghiemM1-M6.md).
+Xem quy trình chạy toàn hệ thống tại [Hướng dẫn triển khai và kiểm thử](../agent/windows/DEPLOYMENT.md) và [Hướng dẫn thực nghiệm M1–M6](../docs/guides/HuongDanThucNghiemM1-M6.md).
 
 ---
 
@@ -14,7 +14,7 @@ Xem quy trình chạy toàn hệ thống tại [Hướng dẫn triển khai và 
 | Tệp | Chức năng |
 | :--- | :--- |
 | `check_structure.py` | Kiểm tra cấu trúc thư mục, 6 tài liệu bắt buộc, 9 ảnh tham chiếu và toàn bộ liên kết Markdown nội bộ (chạy trong CI). |
-| `export_calendar.py` | Xuất lịch làm việc từ [docs/PHAN_CONG.md](../docs/PHAN_CONG.md) ra tệp iCalendar (`.ics`). |
+| `export_calendar.py` | Xuất lịch làm việc từ [docs/management/PHAN_CONG.md](../docs/management/PHAN_CONG.md) ra tệp iCalendar (`.ics`). |
 
 ---
 

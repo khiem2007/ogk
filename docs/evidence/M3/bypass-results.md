@@ -20,7 +20,7 @@ Lượt chạy lại cho kết quả trùng cả 6 quan sát trong bảng. Đây
 
 ## Quyền đổi DNS của bộ điều hợp
 
-Chưa thử. VirtualBox không liệt kê máy ảo đã đăng ký. Máy hiện tại chưa có phiên Child với Agent hoạt động để quan sát yêu cầu nâng quyền. Kết quả truy vấn trực tiếp ngày 07/12 không xác định quyền chỉnh sửa bộ điều hợp. Cần kiểm tra theo [quy trình M3](../../HuongDanThucNghiemM1-M6.md#quyền-đổi-dns-thủ-công) trong phiên Child tiêu chuẩn.
+Chưa thử. VirtualBox không liệt kê máy ảo đã đăng ký. Máy hiện tại chưa có phiên Child với Agent hoạt động để quan sát yêu cầu nâng quyền. Kết quả truy vấn trực tiếp ngày 07/12 không xác định quyền chỉnh sửa bộ điều hợp. Cần kiểm tra theo [quy trình M3](../../guides/HuongDanThucNghiemM1-M6.md#quyền-đổi-dns-thủ-công) trong phiên Child tiêu chuẩn.
 
 ## Chạy lại từ thư mục gốc
 
