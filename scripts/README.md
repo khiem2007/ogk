@@ -9,12 +9,14 @@ Xem quy trình chạy toàn hệ thống tại [Hướng dẫn triển khai và 
 
 ---
 
-## 1. Công cụ chung của dự án (2 file)
+## 1. Công cụ chung và xuất báo cáo (4 file)
 
 | Tệp | Chức năng |
 | :--- | :--- |
 | `check_structure.py` | Kiểm tra cấu trúc thư mục, 6 tài liệu bắt buộc, 9 ảnh tham chiếu và toàn bộ liên kết Markdown nội bộ (chạy trong CI). |
 | `export_calendar.py` | Xuất lịch làm việc từ [docs/management/PHAN_CONG.md](../docs/management/PHAN_CONG.md) ra tệp iCalendar (`.ics`). |
+| `build_baocao_docx.py` | Tạo tệp báo cáo tổng hợp `docs/BaoCao.docx` bằng thư viện chuẩn Python (OOXML) kèm sơ đồ PNG. |
+| `export_m1_m6_pdf.py` | Xuất phụ lục kỹ thuật [docs/BaoCaoKyThuatMang.md](../docs/BaoCaoKyThuatMang.md) sang `docs/BaoCaoKyThuatMang.pdf` chuẩn A4. |
 
 ---
 

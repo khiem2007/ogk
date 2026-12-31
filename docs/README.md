@@ -23,4 +23,5 @@ Thư mục `docs/` được tổ chức theo từng nhóm nhiệm vụ để d�
 | `management/` | Kế hoạch dự án, phân công và theo dõi tiến độ | [PHAN_CONG.md](management/PHAN_CONG.md), [PROGRESS.md](management/PROGRESS.md), [PROJECT_BRIEF.md](management/PROJECT_BRIEF.md), [KHOI_DONG_NHOM.md](management/KHOI_DONG_NHOM.md) |
 | `adr/` | Các quyết định kiến trúc (Architectural Decision Records) | [adr/README.md](adr/README.md) |
 | `evidence/` | Bằng chứng kiểm thử tự động, lab Windows và kết quả thực nghiệm M1–M6 | [evidence/README.md](evidence/README.md), `M1/`–`M6/` |
+| `hcmus-report/` | Mã nguồn LaTeX mẫu báo cáo HCMUS và bản xuất PDF/DOCX | [main.tex](hcmus-report/main.tex), [BaoCao_OpenGuardKids_HCMUS.pdf](hcmus-report/BaoCao_OpenGuardKids_HCMUS.pdf), [BaoCao_OpenGuardKids_HCMUS.docx](hcmus-report/BaoCao_OpenGuardKids_HCMUS.docx) |
 | `reference/` | 9 ảnh prototype giao diện tham chiếu từ đề bài | [reference/README.md](reference/README.md) |

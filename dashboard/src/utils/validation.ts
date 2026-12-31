@@ -36,7 +36,7 @@ export interface ScheduleValidationResult {
 }
 
 /**
- * Validate 7x48 half-open schedule slots [start, end) per docs/POLICY_RULES.md:
+ * Validate 7x48 half-open schedule slots [start, end) per docs/design/POLICY_RULES.md:
  * - No empty slots (start >= end rejected)
  * - No cross-midnight slots (must split into two frames across days)
  * - No overlapping intervals on the same day

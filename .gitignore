@@ -32,5 +32,16 @@ dashboard/e2e/results/
 test-results/
 .DS_Store
 Thumbs.db
+~$*
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.lot
+*.out
+*.synctex.gz
+*.toc
 docs/plans/
 docs/diagrams/

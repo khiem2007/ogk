@@ -4,7 +4,7 @@ The package provides a pure-Python domain policy evaluator and a loopback-only U
 
 ## Shared catalog
 
-`contracts/data/domain_catalog.json` is the canonical six-category dataset. Each entry has a normalized domain, category, age 6–11 default decision, provenance note, and optional `protected: true`. `load_catalog()` validates the schema version, all six categories, at least 200 unique entries, normalized domains, provenance, and protected entries. The dashboard's `src/data/domainCatalog.ts` exports typed views of the same JSON.
+`contracts/data/domain_catalog.json` is the canonical six-category dataset. Each entry has a normalized domain, category, age 6–11 default decision, provenance note, and optional `protected: true`. `load_catalog()` validates the schema version, all six categories, at least 200 unique entries, normalized domains, provenance, and protected entries. The dashboard's `dashboard/src/data/domainCatalog.ts` exports typed views of the same JSON.
 
 Protected catalog entries are always allowed before evaluating configurable rules. A configured hard block still wins over explicit allow for all non-protected domains. Domain matching uses IDNA ASCII normalization and label boundaries.
 
