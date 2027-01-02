@@ -45,3 +45,4 @@ Thumbs.db
 *.toc
 docs/plans/
 docs/diagrams/
+server/.ua/
